@@ -837,6 +837,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_soundboard_event_tests).step);
 
+    const public_moderation_event_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/gateway/events/moderation.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_moderation_event_tests).step);
+
     const public_builder_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/builders/message.zig"),

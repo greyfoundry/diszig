@@ -25,6 +25,7 @@ pub const users = @import("users.zig");
 pub const webhooks = @import("webhooks.zig");
 pub const scheduled = @import("scheduled.zig");
 pub const soundboard = @import("soundboard.zig");
+pub const moderation = @import("moderation.zig");
 pub const roles = @import("roles.zig");
 pub const threads = @import("threads.zig");
 
@@ -104,6 +105,10 @@ pub const Event = union(enum) {
     guild_soundboard_sound_delete: soundboard.SoundDelete,
     guild_soundboard_sounds_update: soundboard.SoundsUpdate,
     soundboard_sounds: soundboard.SoundsUpdate,
+    auto_moderation_rule_create: moderation.Rule,
+    auto_moderation_rule_update: moderation.Rule,
+    auto_moderation_rule_delete: moderation.Rule,
+    auto_moderation_action_execution: moderation.ActionExecution,
     raw: Raw,
 };
 
@@ -194,6 +199,14 @@ pub fn decode(
                 .list_sync => |sync| .{ .thread_list_sync = sync },
                 .member_update => |member| .{ .thread_member_update = member },
                 .members_update => |updated_members| .{ .thread_members_update = updated_members },
+            };
+        }
+        if (try moderation.decode(allocator, name, payload, max_bytes)) |event| {
+            return switch (event) {
+                .rule_create => |rule| .{ .auto_moderation_rule_create = rule },
+                .rule_update => |rule| .{ .auto_moderation_rule_update = rule },
+                .rule_delete => |rule| .{ .auto_moderation_rule_delete = rule },
+                .action_execution => |execution| .{ .auto_moderation_action_execution = execution },
             };
         }
         if (try soundboard.decode(allocator, name, payload, max_bytes)) |event| {
