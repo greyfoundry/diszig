@@ -4,17 +4,54 @@
 
 const std = @import("std");
 const assignment = @import("assignment.zig");
+const health = @import("health.zig");
 const Snowflake = @import("protocol").Snowflake;
 
 pub const ShardId = assignment.ShardId;
 pub const ShardSet = assignment.ShardSet;
 pub const Error = assignment.Error;
+pub const Fleet = health.Fleet;
+pub const State = health.State;
+pub const Overall = health.Overall;
 
 pub const Native = struct {
     set: assignment.ShardSet,
+    fleet: health.Fleet,
 
     pub fn init(set: assignment.ShardSet) Native {
-        return .{ .set = set };
+        return .{ .set = set, .fleet = health.Fleet.init(set) };
+    }
+
+    pub fn markReady(self: *Native, id: u16) !void {
+        try self.fleet.markReady(id);
+    }
+
+    pub fn markFailed(self: *Native, id: u16) !void {
+        try self.fleet.markFailed(id);
+    }
+
+    pub fn markStopped(self: *Native, id: u16) !void {
+        try self.fleet.setState(id, .stopped);
+    }
+
+    pub fn beginDrain(self: *Native) void {
+        self.fleet.beginDrain();
+    }
+
+    pub fn drainComplete(self: *const Native) bool {
+        return self.fleet.drainComplete();
+    }
+
+    pub fn stopAll(self: *Native) void {
+        self.fleet.stopAll();
+    }
+
+    pub fn overall(self: *const Native) health.Overall {
+        return self.fleet.overall();
+    }
+
+    pub fn shardState(self: *const Native, id: u16) health.State {
+        return self.fleet.get(id);
     }
 
     pub fn shardCount(self: Native) u16 {

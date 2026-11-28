@@ -2,8 +2,12 @@
 
 pub const assignment = @import("assignment.zig");
 pub const budgets = @import("budgets.zig");
+pub const health = @import("health.zig");
 pub const native = @import("native.zig");
 
 pub const ShardId = assignment.ShardId;
 pub const ShardSet = assignment.ShardSet;
 pub const Native = native.Native;
+pub const Fleet = health.Fleet;
+pub const Overall = health.Overall;
+pub const State = health.State;

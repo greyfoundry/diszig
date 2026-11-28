@@ -919,6 +919,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_sharding_budget_tests).step);
 
+    const public_sharding_native_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/sharding/native.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_sharding_native_tests).step);
+
     const public_builder_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/builders/message.zig"),
@@ -1025,6 +1037,20 @@ pub fn build(b: *std.Build) void {
     });
     examples_step.dependOn(&b.addInstallArtifact(voice_example, .{}).step);
     check_step.dependOn(&voice_example.step);
+
+    const native_example = b.addExecutable(.{
+        .name = "native_shards_example",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/native_shards.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    examples_step.dependOn(&b.addInstallArtifact(native_example, .{}).step);
+    check_step.dependOn(&native_example.step);
 
     const probe_step = b.step("transport-probe", "Build the local REST transport probe");
     const probe = b.addExecutable(.{
