@@ -28,6 +28,7 @@ pub const soundboard = @import("soundboard.zig");
 pub const moderation = @import("moderation.zig");
 pub const monetization = @import("monetization.zig");
 pub const voice = @import("voice.zig");
+pub const guild_updates = @import("guild_updates.zig");
 pub const roles = @import("roles.zig");
 pub const threads = @import("threads.zig");
 
@@ -123,6 +124,9 @@ pub const Event = union(enum) {
     voice_channel_status_update: voice.ChannelStatusUpdate,
     voice_channel_start_time_update: voice.ChannelStartTimeUpdate,
     voice_channel_effect_send: voice.ChannelEffectSend,
+    guild_emojis_update: guild_updates.EmojisUpdate,
+    guild_stickers_update: guild_updates.StickersUpdate,
+    guild_integrations_update: guild_updates.IntegrationsUpdate,
     raw: Raw,
 };
 
@@ -213,6 +217,13 @@ pub fn decode(
                 .list_sync => |sync| .{ .thread_list_sync = sync },
                 .member_update => |member| .{ .thread_member_update = member },
                 .members_update => |updated_members| .{ .thread_members_update = updated_members },
+            };
+        }
+        if (try guild_updates.decode(allocator, name, payload, max_bytes)) |event| {
+            return switch (event) {
+                .emojis => |update| .{ .guild_emojis_update = update },
+                .stickers => |update| .{ .guild_stickers_update = update },
+                .integrations => |update| .{ .guild_integrations_update = update },
             };
         }
         if (try voice.decode(allocator, name, payload, max_bytes)) |event| {
