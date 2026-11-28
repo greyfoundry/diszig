@@ -26,6 +26,7 @@ pub const webhooks = @import("webhooks.zig");
 pub const scheduled = @import("scheduled.zig");
 pub const soundboard = @import("soundboard.zig");
 pub const moderation = @import("moderation.zig");
+pub const monetization = @import("monetization.zig");
 pub const roles = @import("roles.zig");
 pub const threads = @import("threads.zig");
 
@@ -109,6 +110,12 @@ pub const Event = union(enum) {
     auto_moderation_rule_update: moderation.Rule,
     auto_moderation_rule_delete: moderation.Rule,
     auto_moderation_action_execution: moderation.ActionExecution,
+    entitlement_create: monetization.Entitlement,
+    entitlement_update: monetization.Entitlement,
+    entitlement_delete: monetization.Entitlement,
+    subscription_create: monetization.Subscription,
+    subscription_update: monetization.Subscription,
+    subscription_delete: monetization.Subscription,
     raw: Raw,
 };
 
@@ -199,6 +206,16 @@ pub fn decode(
                 .list_sync => |sync| .{ .thread_list_sync = sync },
                 .member_update => |member| .{ .thread_member_update = member },
                 .members_update => |updated_members| .{ .thread_members_update = updated_members },
+            };
+        }
+        if (try monetization.decode(allocator, name, payload, max_bytes)) |event| {
+            return switch (event) {
+                .entitlement_create => |entitlement| .{ .entitlement_create = entitlement },
+                .entitlement_update => |entitlement| .{ .entitlement_update = entitlement },
+                .entitlement_delete => |entitlement| .{ .entitlement_delete = entitlement },
+                .subscription_create => |subscription| .{ .subscription_create = subscription },
+                .subscription_update => |subscription| .{ .subscription_update = subscription },
+                .subscription_delete => |subscription| .{ .subscription_delete = subscription },
             };
         }
         if (try moderation.decode(allocator, name, payload, max_bytes)) |event| {

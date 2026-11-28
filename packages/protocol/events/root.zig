@@ -19,3 +19,4 @@ pub const webhooks = @import("webhooks.zig");
 pub const scheduled = @import("scheduled.zig");
 pub const soundboard = @import("soundboard.zig");
 pub const moderation = @import("moderation.zig");
+pub const monetization = @import("monetization.zig");
