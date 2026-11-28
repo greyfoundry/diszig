@@ -24,6 +24,7 @@ pub const polls = @import("polls.zig");
 pub const users = @import("users.zig");
 pub const webhooks = @import("webhooks.zig");
 pub const scheduled = @import("scheduled.zig");
+pub const soundboard = @import("soundboard.zig");
 pub const roles = @import("roles.zig");
 pub const threads = @import("threads.zig");
 
@@ -98,6 +99,11 @@ pub const Event = union(enum) {
     guild_scheduled_event_delete: scheduled.ScheduledEvent,
     guild_scheduled_event_user_add: scheduled.UserAdd,
     guild_scheduled_event_user_remove: scheduled.UserRemove,
+    guild_soundboard_sound_create: soundboard.SoundboardSound,
+    guild_soundboard_sound_update: soundboard.SoundboardSound,
+    guild_soundboard_sound_delete: soundboard.SoundDelete,
+    guild_soundboard_sounds_update: soundboard.SoundsUpdate,
+    soundboard_sounds: soundboard.SoundsUpdate,
     raw: Raw,
 };
 
@@ -188,6 +194,15 @@ pub fn decode(
                 .list_sync => |sync| .{ .thread_list_sync = sync },
                 .member_update => |member| .{ .thread_member_update = member },
                 .members_update => |updated_members| .{ .thread_members_update = updated_members },
+            };
+        }
+        if (try soundboard.decode(allocator, name, payload, max_bytes)) |event| {
+            return switch (event) {
+                .create => |sound| .{ .guild_soundboard_sound_create = sound },
+                .update => |sound| .{ .guild_soundboard_sound_update = sound },
+                .delete => |deleted| .{ .guild_soundboard_sound_delete = deleted },
+                .sounds_update => |sounds| .{ .guild_soundboard_sounds_update = sounds },
+                .sounds => |sounds| .{ .soundboard_sounds = sounds },
             };
         }
         if (try scheduled.decode(allocator, name, payload, max_bytes)) |event| {
