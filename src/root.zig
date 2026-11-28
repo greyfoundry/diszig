@@ -8,12 +8,14 @@ const protocol_mod = @import("protocol");
 const rest_mod = @import("rest");
 const gateway_mod = @import("gateway");
 const builders_mod = @import("builders");
+const sharding_mod = @import("sharding");
 const voice_mod = @import("voice");
 
 pub const protocol = protocol_mod;
 pub const rest = rest_mod;
 pub const gateway = gateway_mod;
 pub const builders = builders_mod;
+pub const sharding = sharding_mod;
 pub const voice = voice_mod;
 pub const Snowflake = protocol.Snowflake;
 pub const Timestamp = protocol.Timestamp;

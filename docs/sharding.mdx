@@ -2,7 +2,7 @@
 title: 'Sharding'
 ---
 
-Two modes are planned for the first functional client release. Native sharding runs several Gateway sessions in one process and is the default. Hybrid sharding groups shards into supervised worker processes on one host.
+Two modes are planned for the first functional client release. Native sharding runs several Gateway sessions in one process and is the default. Hybrid sharding groups shards into supervised worker processes on one host. Shard assignment and guild routing are implemented: (guild_id >> 22) % total, explicit subsets with duplicate/range validation, and shard 0 for events without a guild id. Starting sessions and supervision remain runtime work.
 
 Both modes use the same Gateway implementation. The supervisor coordinates startup budgets, shard ownership and shared REST limits across workers. Failed workers must not start competing sessions, and unknown ownership or coordinator loss must be handled conservatively. Local hybrid mode is intended to require no Redis or external coordinator.
 

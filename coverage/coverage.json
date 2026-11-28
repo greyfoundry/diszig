@@ -1415,6 +1415,27 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L816",
       "live_verified": false
+    },
+    {
+      "id": "sharding.assignment-01",
+      "kind": "sharding",
+      "status": "partial",
+      "typed": true,
+      "raw": false,
+      "symbols": [
+        "packages/sharding/assignment.zig",
+        "packages/sharding/native.zig",
+        "packages/sharding/root.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/sharding/assignment.zig",
+        "packages/sharding/native.zig",
+        "tests/sharding/assignment.zig"
+      ],
+      "docs": ["docs/sharding.mdx"],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L609",
+      "live_verified": false
     }
   ]
 }

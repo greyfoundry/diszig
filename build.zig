@@ -60,6 +60,15 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const sharding = b.addModule("sharding", .{
+        .root_source_file = b.path("packages/sharding/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "protocol", .module = protocol },
+        },
+    });
+
     // Optional voice capability report. It intentionally has no dependencies;
     // see packages/voice/root.zig and .private/reports/decisions/voice.md.
     const voice = b.addModule("voice", .{
@@ -200,6 +209,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rest", .module = rest },
             .{ .name = "gateway", .module = gateway },
             .{ .name = "builders", .module = builders },
+            .{ .name = "sharding", .module = sharding },
             .{ .name = "voice", .module = voice },
         },
     });
@@ -884,6 +894,18 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(public_guild_update_event_tests).step);
+
+    const public_sharding_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/sharding/assignment.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_sharding_tests).step);
 
     const public_builder_tests = b.addTest(.{
         .root_module = b.createModule(.{
