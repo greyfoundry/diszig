@@ -23,6 +23,7 @@ pub const reactions = @import("reactions.zig");
 pub const polls = @import("polls.zig");
 pub const users = @import("users.zig");
 pub const webhooks = @import("webhooks.zig");
+pub const scheduled = @import("scheduled.zig");
 pub const roles = @import("roles.zig");
 pub const threads = @import("threads.zig");
 
@@ -92,6 +93,11 @@ pub const Event = union(enum) {
     typing_start: users.TypingStart,
     user_update: users.UserUpdate,
     webhooks_update: webhooks.WebhooksUpdate,
+    guild_scheduled_event_create: scheduled.ScheduledEvent,
+    guild_scheduled_event_update: scheduled.ScheduledEvent,
+    guild_scheduled_event_delete: scheduled.ScheduledEvent,
+    guild_scheduled_event_user_add: scheduled.UserAdd,
+    guild_scheduled_event_user_remove: scheduled.UserRemove,
     raw: Raw,
 };
 
@@ -182,6 +188,15 @@ pub fn decode(
                 .list_sync => |sync| .{ .thread_list_sync = sync },
                 .member_update => |member| .{ .thread_member_update = member },
                 .members_update => |updated_members| .{ .thread_members_update = updated_members },
+            };
+        }
+        if (try scheduled.decode(allocator, name, payload, max_bytes)) |event| {
+            return switch (event) {
+                .create => |scheduled_event| .{ .guild_scheduled_event_create = scheduled_event },
+                .update => |scheduled_event| .{ .guild_scheduled_event_update = scheduled_event },
+                .delete => |scheduled_event| .{ .guild_scheduled_event_delete = scheduled_event },
+                .user_add => |added| .{ .guild_scheduled_event_user_add = added },
+                .user_remove => |removed| .{ .guild_scheduled_event_user_remove = removed },
             };
         }
         if (try webhooks.decode(allocator, name, payload, max_bytes)) |event| {

@@ -16,3 +16,4 @@ pub const polls = @import("polls.zig");
 pub const session = @import("session.zig");
 pub const users = @import("users.zig");
 pub const webhooks = @import("webhooks.zig");
+pub const scheduled = @import("scheduled.zig");
