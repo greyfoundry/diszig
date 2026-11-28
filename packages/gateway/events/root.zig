@@ -27,6 +27,7 @@ pub const scheduled = @import("scheduled.zig");
 pub const soundboard = @import("soundboard.zig");
 pub const moderation = @import("moderation.zig");
 pub const monetization = @import("monetization.zig");
+pub const voice = @import("voice.zig");
 pub const roles = @import("roles.zig");
 pub const threads = @import("threads.zig");
 
@@ -116,6 +117,12 @@ pub const Event = union(enum) {
     subscription_create: monetization.Subscription,
     subscription_update: monetization.Subscription,
     subscription_delete: monetization.Subscription,
+    stage_instance_create: voice.StageInstance,
+    stage_instance_update: voice.StageInstance,
+    stage_instance_delete: voice.StageInstance,
+    voice_channel_status_update: voice.ChannelStatusUpdate,
+    voice_channel_start_time_update: voice.ChannelStartTimeUpdate,
+    voice_channel_effect_send: voice.ChannelEffectSend,
     raw: Raw,
 };
 
@@ -206,6 +213,16 @@ pub fn decode(
                 .list_sync => |sync| .{ .thread_list_sync = sync },
                 .member_update => |member| .{ .thread_member_update = member },
                 .members_update => |updated_members| .{ .thread_members_update = updated_members },
+            };
+        }
+        if (try voice.decode(allocator, name, payload, max_bytes)) |event| {
+            return switch (event) {
+                .stage_create => |stage| .{ .stage_instance_create = stage },
+                .stage_update => |stage| .{ .stage_instance_update = stage },
+                .stage_delete => |stage| .{ .stage_instance_delete = stage },
+                .status_update => |status| .{ .voice_channel_status_update = status },
+                .start_time_update => |start| .{ .voice_channel_start_time_update = start },
+                .effect_send => |effect| .{ .voice_channel_effect_send = effect },
             };
         }
         if (try monetization.decode(allocator, name, payload, max_bytes)) |event| {

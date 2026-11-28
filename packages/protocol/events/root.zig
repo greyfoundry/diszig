@@ -20,3 +20,4 @@ pub const scheduled = @import("scheduled.zig");
 pub const soundboard = @import("soundboard.zig");
 pub const moderation = @import("moderation.zig");
 pub const monetization = @import("monetization.zig");
+pub const voice = @import("voice.zig");
