@@ -22,6 +22,7 @@ pub const messages = @import("messages.zig");
 pub const reactions = @import("reactions.zig");
 pub const polls = @import("polls.zig");
 pub const users = @import("users.zig");
+pub const webhooks = @import("webhooks.zig");
 pub const roles = @import("roles.zig");
 pub const threads = @import("threads.zig");
 
@@ -90,6 +91,7 @@ pub const Event = union(enum) {
     presence_update: users.PresenceUpdate,
     typing_start: users.TypingStart,
     user_update: users.UserUpdate,
+    webhooks_update: webhooks.WebhooksUpdate,
     raw: Raw,
 };
 
@@ -180,6 +182,11 @@ pub fn decode(
                 .list_sync => |sync| .{ .thread_list_sync = sync },
                 .member_update => |member| .{ .thread_member_update = member },
                 .members_update => |updated_members| .{ .thread_members_update = updated_members },
+            };
+        }
+        if (try webhooks.decode(allocator, name, payload, max_bytes)) |event| {
+            return switch (event) {
+                .update => |update| .{ .webhooks_update = update },
             };
         }
         if (try users.decode(allocator, name, payload, max_bytes)) |event| {
