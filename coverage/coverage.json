@@ -1436,6 +1436,25 @@
       "docs": ["docs/sharding.mdx"],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L609",
       "live_verified": false
+    },
+    {
+      "id": "sharding.budgets-01",
+      "kind": "sharding",
+      "status": "partial",
+      "typed": true,
+      "raw": false,
+      "symbols": [
+        "packages/sharding/budgets.zig",
+        "packages/sharding/root.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/sharding/budgets.zig",
+        "tests/sharding/budgets.zig"
+      ],
+      "docs": ["docs/sharding.mdx"],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L190",
+      "live_verified": false
     }
   ]
 }
