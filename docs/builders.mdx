@@ -66,3 +66,15 @@ validated with the shared ISO8601 parser.
 `builders.message.flags` exposes `suppress_embeds`, `ephemeral` and
 `suppress_notifications`. Flags are an explicit `u64`; the builder does not add
 any flag implicitly.
+
+## Legacy components
+
+`builders.legacy` serializes action rows with 1-5 buttons or exactly one select.
+Interactive buttons require a 1-100 character `custom_id`; link buttons require
+an http(s) URL and reject `custom_id`; premium buttons require `sku_id`.
+String selects need 1-25 options, user/role/mentionable/channel selects reject
+options and channel types where not documented, `min_values`/`max_values` are
+bounded to 0-25, and default values must stay within `max_values` and (for
+string selects) reference an existing option value. Unknown inbound component
+types are retained through `InboundComponentType` and are not converted.
+
