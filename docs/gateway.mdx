@@ -163,7 +163,7 @@ sequence) so the caller can push a dispatch without re-parsing. Control frames
 (heartbeat ACK/request, close, reconnect, invalid session) are handled before
 the event is returned; they never wait for application callbacks.
 
-`diszig.gateway.events.decode` types READY, RESUMED, the first channel batch
+`diszig.gateway.events.decode` types READY (version, user, unavailable guilds, shard, partial application), RESUMED, the first channel batch
 (CHANNEL_CREATE, CHANNEL_UPDATE, CHANNEL_DELETE, CHANNEL_INFO and
 CHANNEL_PINS_UPDATE), APPLICATION_COMMAND_PERMISSIONS_UPDATE, the first guild
 batch (GUILD_CREATE, GUILD_UPDATE, GUILD_DELETE, GUILD_AUDIT_LOG_ENTRY_CREATE,

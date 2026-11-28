@@ -1238,6 +1238,28 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L1244",
       "live_verified": false
+    },
+    {
+      "id": "gateway.events.session",
+      "kind": "gateway-event",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/events/session.zig",
+        "packages/gateway/events/root.zig",
+        "packages/protocol/events/shared.zig"
+      ],
+      "tests": [
+        "packages/protocol/events/session.zig",
+        "tests/gateway/events/session.zig"
+      ],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L464",
+      "live_verified": false
     }
   ]
 }

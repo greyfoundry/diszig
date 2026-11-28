@@ -29,6 +29,11 @@ pub const Ready = struct {
     session_id: []const u8,
     resume_gateway_url: []const u8,
     sequence: ?i64,
+    v: u8 = 0,
+    user: ?protocol.events.shared.User = null,
+    guilds: []protocol.events.session.UnavailableGuild = &.{},
+    shard: ?[2]u16 = null,
+    application: ?protocol.events.session.ReadyApplication = null,
 };
 
 pub const Raw = struct {
@@ -205,18 +210,32 @@ pub fn decode(
     try protocol.json.checkDepth(payload, 128);
     const Wire = struct {
         d: struct {
+            v: u8 = 0,
+            user: ?protocol.events.shared.User = null,
+            guilds: []protocol.events.session.UnavailableGuild = &.{},
             session_id: []const u8,
             resume_gateway_url: []const u8,
+            shard: ?[2]u16 = null,
+            application: ?protocol.events.session.ReadyApplication = null,
         },
     };
     const wire = try std.json.parseFromSliceLeaky(Wire, allocator, payload, .{
         .ignore_unknown_fields = true,
     });
-    return .{ .ready = .{
+    const ready = Ready{
         .session_id = wire.d.session_id,
         .resume_gateway_url = wire.d.resume_gateway_url,
         .sequence = sequence,
-    } };
+        .v = wire.d.v,
+        .user = wire.d.user,
+        .guilds = wire.d.guilds,
+        .shard = wire.d.shard,
+        .application = wire.d.application,
+    };
+    if (wire.d.shard) |shard| {
+        if (shard[1] == 0 or shard[0] >= shard[1]) return error.InvalidShard;
+    }
+    return .{ .ready = ready };
 }
 
 test "channel events are typed through the shared dispatcher" {
