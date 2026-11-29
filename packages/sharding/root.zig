@@ -3,6 +3,7 @@
 pub const assignment = @import("assignment.zig");
 pub const budgets = @import("budgets.zig");
 pub const health = @import("health.zig");
+pub const ipc = @import("ipc.zig");
 pub const native = @import("native.zig");
 
 pub const ShardId = assignment.ShardId;

@@ -1,0 +1,45 @@
+# Hybrid
+
+`sharding.ipc` provides the versioned control channel used by hybrid and native
+supervisors. It is a framing layer only: process launch, handshake and ownership
+fencing arrive in later packages.
+
+## Frame format
+
+Every frame has a fixed 28-byte little-endian header:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| version | u8 | exactly `1` |
+| kind | u8 | hello, ready, event, command, result, heartbeat, drain, shutdown, error, raw |
+| flags | u16 | must be zero; reserved for future compatible flags |
+| worker generation | u32 | fencing token |
+| correlation id | u64 | non-zero for pending requests |
+| deadline | u64 | absolute monotonic ms; zero means none |
+| payload length | u32 | bytes following the header |
+
+Payloads are opaque bytes. No eval, bytecode, serialized closures or function
+pointers are accepted or produced. Control frames (`hello`, `ready`,
+`heartbeat`, `drain`, `shutdown`, `error`) are limited to 64 KiB; large
+attachment bytes must use a dedicated data channel, not this queue.
+
+## Bounds and validation
+
+`encode`/`decode` reject invalid versions, unknown kinds, non-zero flags,
+truncated or trailing bytes, oversized frames and oversized control payloads.
+`Assembler` incrementally accepts partial headers and bodies into caller-owned
+storage, returns `null` until a frame is complete, rejects overflow by closing
+the stream, and keeps any trailing bytes for the next `tryNext`. A returned
+payload borrows the assembly buffer until the next call.
+
+`Mailbox` is a bounded FIFO of owned frame copies: push copies, pop transfers
+ownership, and a full queue is an explicit error. `SharedWriter` serializes
+concurrent producers with a mutex over a caller-sized buffer. `Pending` tracks
+correlation ids in fixed storage, rejects duplicates, stale generations,
+expired deadlines and unknown ids.
+
+## Status
+
+Framing, assembly, queueing, correlation bookkeeping and concurrency are
+implemented and tested. Transport sockets, worker launch, handshake and
+ownership fencing remain later hybrid packages.
