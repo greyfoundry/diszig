@@ -1,0 +1,447 @@
+//! Components V2 layout: sections, text displays, thumbnails, galleries, files,
+//! separators and containers.
+//!
+//! V2 components require the IS_COMPONENTS_V2 message flag (`1 << 15`), which
+//! cannot be removed once set. Legacy content/embeds/stickers/polls are rejected
+//! with V2 instead of being stripped or downgraded. Placement is enforced by
+//! types where possible (a Section child is only a Text Display; an accessory is
+//! only a Button or Thumbnail) and by validation for counts and media.
+
+const std = @import("std");
+const protocol = @import("protocol");
+const legacy = @import("legacy.zig");
+
+const Snowflake = protocol.Snowflake;
+
+pub const is_components_v2: u64 = 1 << 15;
+pub const max_accent_color: i64 = 0xFF_FF_FF;
+
+pub const Error = error{
+    EmptyContent,
+    ContentTooLong,
+    DescriptionTooLong,
+    InvalidUrl,
+    InvalidAttachmentReference,
+    EmptyGallery,
+    TooManyGalleryItems,
+    EmptySection,
+    TooManySectionChildren,
+    EmptyContainer,
+    InvalidAccentColor,
+    InvalidSpacing,
+    V2FlagRequired,
+    ForbiddenLegacyContent,
+    ImmutableV2,
+};
+
+/// Validation may surface legacy component errors from embedded rows/buttons.
+pub const ValidationError = Error || legacy.Error;
+
+pub const Mode = enum { legacy, v2 };
+
+/// V2 components are only valid with the flag. The flag cannot be removed from a
+/// message that already has it.
+pub fn validateMode(existing: ?Mode, requested: Mode, has_content: bool, embed_count: usize, sticker_count: usize, has_poll: bool) Error!void {
+    if (existing == .v2 and requested == .legacy) return error.ImmutableV2;
+    if (requested == .v2) {
+        if (has_content or embed_count > 0 or sticker_count > 0 or has_poll) {
+            return error.ForbiddenLegacyContent;
+        }
+    }
+}
+
+pub fn modeFromFlags(flags: u64) Mode {
+    return if ((flags & is_components_v2) != 0) .v2 else .legacy;
+}
+
+pub const MediaItem = struct {
+    url: []const u8,
+
+    pub fn validate(self: MediaItem) Error!void {
+        if (self.url.len == 0 or self.url.len > 2048) return error.InvalidUrl;
+        for (self.url) |c| {
+            if (c < 0x21 or c == 0x7f) return error.InvalidUrl;
+        }
+    }
+
+    pub fn validateAttachment(self: MediaItem) Error!void {
+        const prefix = "attachment://";
+        if (!std.mem.startsWith(u8, self.url, prefix) or self.url.len == prefix.len) {
+            return error.InvalidAttachmentReference;
+        }
+    }
+
+    pub fn writeJson(self: MediaItem, writer: anytype) !void {
+        try writer.writeAll("{\"url\":");
+        try std.json.Stringify.value(self.url, .{}, writer);
+        try writer.writeAll("}");
+    }
+};
+
+pub const TextDisplay = struct {
+    content: []const u8,
+    id: ?i64 = null,
+
+    pub fn validate(self: TextDisplay) Error!void {
+        if (self.content.len == 0) return error.EmptyContent;
+        if (self.content.len > 4000) return error.ContentTooLong;
+    }
+
+    pub fn writeJson(self: TextDisplay, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":10");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        try writer.writeAll(",\"content\":");
+        try std.json.Stringify.value(self.content, .{}, writer);
+        try writer.writeAll("}");
+    }
+};
+
+pub const Thumbnail = struct {
+    media: MediaItem,
+    description: ?[]const u8 = null,
+    spoiler: ?bool = null,
+    id: ?i64 = null,
+
+    pub fn validate(self: Thumbnail) Error!void {
+        try self.media.validate();
+        try validateDescription(self.description);
+    }
+
+    pub fn writeJson(self: Thumbnail, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":11");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        try writer.writeAll(",\"media\":");
+        try self.media.writeJson(writer);
+        if (self.description) |description| {
+            try writer.writeAll(",\"description\":");
+            try std.json.Stringify.value(description, .{}, writer);
+        }
+        if (self.spoiler) |spoiler| {
+            try writer.writeAll(",\"spoiler\":");
+            try writer.writeAll(if (spoiler) "true" else "false");
+        }
+        try writer.writeAll("}");
+    }
+};
+
+pub const GalleryItem = struct {
+    media: MediaItem,
+    description: ?[]const u8 = null,
+    spoiler: ?bool = null,
+
+    pub fn validate(self: GalleryItem) Error!void {
+        try self.media.validate();
+        try validateDescription(self.description);
+    }
+};
+
+pub const MediaGallery = struct {
+    items: []const GalleryItem,
+    id: ?i64 = null,
+
+    pub fn validate(self: MediaGallery) Error!void {
+        if (self.items.len == 0) return error.EmptyGallery;
+        if (self.items.len > 10) return error.TooManyGalleryItems;
+        for (self.items) |item| try item.validate();
+    }
+
+    pub fn writeJson(self: MediaGallery, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":12");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        try writer.writeAll(",\"items\":[");
+        for (self.items, 0..) |item, index| {
+            if (index != 0) try writer.writeAll(",");
+            try writer.writeAll("{\"media\":");
+            try item.media.writeJson(writer);
+            if (item.description) |description| {
+                try writer.writeAll(",\"description\":");
+                try std.json.Stringify.value(description, .{}, writer);
+            }
+            if (item.spoiler) |spoiler| {
+                try writer.writeAll(",\"spoiler\":");
+                try writer.writeAll(if (spoiler) "true" else "false");
+            }
+            try writer.writeAll("}");
+        }
+        try writer.writeAll("]}");
+    }
+};
+
+pub const File = struct {
+    file: MediaItem,
+    spoiler: ?bool = null,
+    id: ?i64 = null,
+
+    pub fn validate(self: File) Error!void {
+        try self.file.validateAttachment();
+    }
+
+    pub fn writeJson(self: File, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":13");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        try writer.writeAll(",\"file\":");
+        try self.file.writeJson(writer);
+        if (self.spoiler) |spoiler| {
+            try writer.writeAll(",\"spoiler\":");
+            try writer.writeAll(if (spoiler) "true" else "false");
+        }
+        try writer.writeAll("}");
+    }
+};
+
+pub const Separator = struct {
+    divider: ?bool = null,
+    spacing: ?u8 = null,
+    id: ?i64 = null,
+
+    pub fn validate(self: Separator) Error!void {
+        if (self.spacing) |spacing| {
+            if (spacing != 1 and spacing != 2) return error.InvalidSpacing;
+        }
+    }
+
+    pub fn writeJson(self: Separator, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":14");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        if (self.divider) |divider| {
+            try writer.writeAll(",\"divider\":");
+            try writer.writeAll(if (divider) "true" else "false");
+        }
+        if (self.spacing) |spacing| try writer.print(",\"spacing\":{d}", .{spacing});
+        try writer.writeAll("}");
+    }
+};
+
+pub const Accessory = union(enum) {
+    button: legacy.Button,
+    thumbnail: Thumbnail,
+};
+
+pub const Section = struct {
+    components: []const TextDisplay,
+    accessory: Accessory,
+    id: ?i64 = null,
+
+    pub fn validate(self: Section) ValidationError!void {
+        if (self.components.len == 0) return error.EmptySection;
+        if (self.components.len > 3) return error.TooManySectionChildren;
+        for (self.components) |child| try child.validate();
+        switch (self.accessory) {
+            .button => |button| try button.validate(),
+            .thumbnail => |thumbnail| try thumbnail.validate(),
+        }
+    }
+
+    pub fn writeJson(self: Section, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":9");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        try writer.writeAll(",\"components\":[");
+        for (self.components, 0..) |child, index| {
+            if (index != 0) try writer.writeAll(",");
+            try child.writeJson(writer);
+        }
+        try writer.writeAll("],\"accessory\":");
+        switch (self.accessory) {
+            .button => |button| try button.writeJson(writer),
+            .thumbnail => |thumbnail| try thumbnail.writeJson(writer),
+        }
+        try writer.writeAll("}");
+    }
+};
+
+/// Container children exclude thumbnails and nested containers by type.
+pub const Child = union(enum) {
+    action_row: legacy.ActionRow,
+    text: TextDisplay,
+    section: Section,
+    gallery: MediaGallery,
+    separator: Separator,
+    file: File,
+
+    pub fn validate(self: Child) ValidationError!void {
+        switch (self) {
+            .action_row => |row| try row.validate(),
+            .text => |text| try text.validate(),
+            .section => |section| try section.validate(),
+            .gallery => |gallery| try gallery.validate(),
+            .separator => |separator| try separator.validate(),
+            .file => |file| try file.validate(),
+        }
+    }
+
+    pub fn writeJson(self: Child, writer: anytype) !void {
+        switch (self) {
+            .action_row => |row| try row.writeJson(writer),
+            .text => |text| try text.writeJson(writer),
+            .section => |section| try section.writeJson(writer),
+            .gallery => |gallery| try gallery.writeJson(writer),
+            .separator => |separator| try separator.writeJson(writer),
+            .file => |file| try file.writeJson(writer),
+        }
+    }
+};
+
+pub const Container = struct {
+    components: []const Child,
+    accent_color: ?i64 = null,
+    spoiler: ?bool = null,
+    id: ?i64 = null,
+
+    pub fn validate(self: Container) ValidationError!void {
+        if (self.components.len == 0) return error.EmptyContainer;
+        for (self.components) |child| try child.validate();
+        if (self.accent_color) |color| {
+            if (color < 0 or color > max_accent_color) return error.InvalidAccentColor;
+        }
+    }
+
+    pub fn writeJson(self: Container, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":17");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        if (self.accent_color) |color| try writer.print(",\"accent_color\":{d}", .{color});
+        if (self.spoiler) |spoiler| {
+            try writer.writeAll(",\"spoiler\":");
+            try writer.writeAll(if (spoiler) "true" else "false");
+        }
+        try writer.writeAll(",\"components\":[");
+        for (self.components, 0..) |child, index| {
+            if (index != 0) try writer.writeAll(",");
+            try child.writeJson(writer);
+        }
+        try writer.writeAll("]}");
+    }
+};
+
+pub const TopLevel = union(enum) {
+    action_row: legacy.ActionRow,
+    text: TextDisplay,
+    section: Section,
+    thumbnail: Thumbnail,
+    gallery: MediaGallery,
+    file: File,
+    separator: Separator,
+    container: Container,
+
+    pub fn validate(self: TopLevel) ValidationError!void {
+        switch (self) {
+            .action_row => |row| try row.validate(),
+            .text => |text| try text.validate(),
+            .section => |section| try section.validate(),
+            .thumbnail => |thumbnail| try thumbnail.validate(),
+            .gallery => |gallery| try gallery.validate(),
+            .file => |file| try file.validate(),
+            .separator => |separator| try separator.validate(),
+            .container => |container| try container.validate(),
+        }
+    }
+
+    pub fn writeJson(self: TopLevel, writer: anytype) !void {
+        switch (self) {
+            .action_row => |row| try row.writeJson(writer),
+            .text => |text| try text.writeJson(writer),
+            .section => |section| try section.writeJson(writer),
+            .thumbnail => |thumbnail| try thumbnail.writeJson(writer),
+            .gallery => |gallery| try gallery.writeJson(writer),
+            .file => |file| try file.writeJson(writer),
+            .separator => |separator| try separator.writeJson(writer),
+            .container => |container| try container.writeJson(writer),
+        }
+    }
+};
+
+fn validateDescription(description: ?[]const u8) Error!void {
+    if (description) |text| {
+        if (text.len > 1024) return error.DescriptionTooLong;
+    }
+}
+
+test "text display, separator and media bounds" {
+    try (TextDisplay{ .content = "hello" }).validate();
+    try std.testing.expectError(error.EmptyContent, (TextDisplay{ .content = "" }).validate());
+    const long_content: [4001]u8 = @splat('a');
+    try std.testing.expectError(error.ContentTooLong, (TextDisplay{ .content = &long_content }).validate());
+
+    try (Separator{ .spacing = 2 }).validate();
+    try std.testing.expectError(error.InvalidSpacing, (Separator{ .spacing = 3 }).validate());
+
+    try (MediaItem{ .url = "https://example.com/a.png" }).validate();
+    try std.testing.expectError(error.InvalidUrl, (MediaItem{ .url = "" }).validate());
+    try std.testing.expectError(
+        error.InvalidAttachmentReference,
+        (File{ .file = .{ .url = "https://example.com/a" } }).validate(),
+    );
+    try (File{ .file = .{ .url = "attachment://a.png" } }).validate();
+}
+
+test "gallery accepts one to ten items" {
+    const one = [_]GalleryItem{.{ .media = .{ .url = "https://x/a.png" } }};
+    try (MediaGallery{ .items = &one }).validate();
+    try std.testing.expectError(error.EmptyGallery, (MediaGallery{ .items = &.{} }).validate());
+
+    const eleven: [11]GalleryItem = @splat(.{ .media = .{ .url = "https://x/a.png" } });
+    try std.testing.expectError(error.TooManyGalleryItems, (MediaGallery{ .items = &eleven }).validate());
+}
+
+test "section requires one to three text children and a valid accessory" {
+    const children = [_]TextDisplay{ .{ .content = "a" }, .{ .content = "b" } };
+    try (Section{
+        .components = &children,
+        .accessory = .{ .thumbnail = .{ .media = .{ .url = "attachment://t.png" } } },
+    }).validate();
+
+    const four: [4]TextDisplay = @splat(.{ .content = "a" });
+    try std.testing.expectError(
+        error.TooManySectionChildren,
+        (Section{
+            .components = &four,
+            .accessory = .{ .thumbnail = .{ .media = .{ .url = "https://x/t.png" } } },
+        }).validate(),
+    );
+    try std.testing.expectError(
+        error.EmptySection,
+        (Section{
+            .components = &.{},
+            .accessory = .{ .thumbnail = .{ .media = .{ .url = "https://x/t.png" } } },
+        }).validate(),
+    );
+}
+
+test "container validates children and accent colour" {
+    const children = [_]Child{
+        .{ .text = .{ .content = "hello" } },
+        .{ .separator = .{} },
+    };
+    try (Container{ .components = &children, .accent_color = max_accent_color }).validate();
+    try std.testing.expectError(
+        error.InvalidAccentColor,
+        (Container{ .components = &children, .accent_color = max_accent_color + 1 }).validate(),
+    );
+    try std.testing.expectError(error.EmptyContainer, (Container{ .components = &.{} }).validate());
+}
+
+test "v2 mode rejects legacy content and cannot be reversed" {
+    try validateMode(null, .v2, false, 0, 0, false);
+    try std.testing.expectError(error.ForbiddenLegacyContent, validateMode(null, .v2, true, 0, 0, false));
+    try std.testing.expectError(error.ForbiddenLegacyContent, validateMode(.legacy, .v2, false, 1, 0, false));
+    try std.testing.expectError(error.ImmutableV2, validateMode(.v2, .legacy, false, 0, 0, false));
+}
+
+test "top-level serialization keeps the documented type tags" {
+    var buffer: [1024]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    const container = TopLevel{ .container = .{
+        .components = &.{.{ .text = .{ .content = "hi" } }},
+        .accent_color = 0x123456,
+    } };
+    try container.writeJson(&writer);
+    try std.testing.expect(std.mem.startsWith(u8, writer.buffered(), "{\"type\":17"));
+    try std.testing.expect(std.mem.indexOf(u8, writer.buffered(), "\"type\":10") != null);
+    try std.testing.expect(std.mem.indexOf(u8, writer.buffered(), "\"accent_color\":1193046") != null);
+}

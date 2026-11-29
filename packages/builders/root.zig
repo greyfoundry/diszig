@@ -3,6 +3,7 @@
 pub const embed = @import("embed.zig");
 pub const legacy = @import("components/legacy.zig");
 pub const message = @import("message.zig");
+pub const v2 = @import("components/v2.zig");
 
 pub const Embed = embed.Embed;
 pub const Message = message.Message;
