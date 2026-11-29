@@ -1080,6 +1080,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_client_cache_tests).step);
 
+    const public_client_command_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/client/commands.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_client_command_tests).step);
+
     const package_check = b.addSystemCommand(&.{ "python", "tools/check_package.py" });
     const package_self_test = b.addSystemCommand(&.{ "python", "tools/check_package.py", "--self-test" });
     const repository_check = b.addSystemCommand(&.{ "python", "tools/check_repository.py" });
@@ -1216,6 +1228,26 @@ pub fn build(b: *std.Build) void {
     });
     examples_step.dependOn(&b.addInstallArtifact(basic_bot_example, .{}).step);
     check_step.dependOn(&basic_bot_example.step);
+
+    inline for (.{
+        .{ "commands_example", "examples/commands.zig" },
+        .{ "rest_only_example", "examples/rest_only.zig" },
+        .{ "components_v2_example", "examples/components_v2.zig" },
+    }) |item| {
+        const example = b.addExecutable(.{
+            .name = item[0],
+            .root_module = b.createModule(.{
+                .root_source_file = b.path(item[1]),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "diszig", .module = diszig },
+                },
+            }),
+        });
+        examples_step.dependOn(&b.addInstallArtifact(example, .{}).step);
+        check_step.dependOn(&example.step);
+    }
 
     const probe_step = b.step("transport-probe", "Build the local REST transport probe");
     const probe = b.addExecutable(.{

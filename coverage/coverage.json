@@ -1668,6 +1668,24 @@
       "docs": ["docs/client.mdx"],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx",
       "live_verified": false
+    },
+    {
+      "id": "client.commands-01",
+      "kind": "client",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/client/commands.zig",
+        "packages/client/root.zig"
+      ],
+      "tests": [
+        "packages/client/commands.zig",
+        "tests/client/commands.zig"
+      ],
+      "docs": ["docs/client.mdx"],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/receiving-and-responding.mdx",
+      "live_verified": false
     }
   ]
 }

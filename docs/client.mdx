@@ -86,3 +86,27 @@ replaces it. Caches are resource-type scoped; the message cache is globally
 bounded rather than a per-channel ring, and automatic REST refreshing is not
 performed.
 
+
+## Focused command dispatch
+
+`client.commands.Registry` maps application command names to handlers over a
+caller-supplied backing slice. Capacity is explicit, duplicate names are a
+deterministic `error.DuplicateCommand`, and a zero-length backing slice is
+rejected. Unknown names return `error.UnknownCommand` so the application can
+reply with its own message; there is no plugin discovery, dynamic loading or
+hidden persistence.
+
+Only application-command interactions dispatch by name. Components and modal
+submits return `error.NotACommand` instead of being silently coerced. Handlers
+receive the parsed interaction plus an invocation view; contexts and allocators
+stay caller-owned. The registry performs no I/O.
+
+## Compiled examples
+
+`examples/commands.zig` shows registration, duplicate/unknown handling, a
+permission check, allowed mentions, defer/followup lifecycle use and arena
+lifetime without logging in. `examples/rest_only.zig` initializes only REST.
+`examples/components_v2.zig` builds one legacy row and one V2 container. All
+examples compile in zig build examples and zig build check; none performs a
+network request or embeds a bot token.
+
