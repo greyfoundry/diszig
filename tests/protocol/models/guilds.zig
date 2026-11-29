@@ -165,3 +165,37 @@ test "allocation failure while parsing role connection metadata is leak free" {
         .{"{\"platform_name\":\"steam\",\"platform_username\":\"player\",\"metadata\":{\"a\":\"1\",\"b\":\"2\"}}"},
     );
 }
+
+test "guilds batch 3 audit, invite and my-guild models" {
+    var entry = try std.json.parseFromSlice(guilds.AuditLogEntryResponse, std.testing.allocator,
+        \\{"id":"1","action_type":10,"user_id":"2","target_id":"3","changes":[],"reason":"why"}
+    , .{ .ignore_unknown_fields = true });
+    defer entry.deinit();
+    try std.testing.expectEqualStrings("why", entry.value.reason.?);
+
+    var invite_guild = try std.json.parseFromSlice(guilds.InviteGuildResponse, std.testing.allocator,
+        \\{"id":"1","name":"Guild","splash":null,"banner":null,"description":null,"icon":null,"features":[],"verification_level":0,"vanity_url_code":null,"nsfw_level":0,"nsfw":false,"premium_subscription_count":0}
+    , .{ .ignore_unknown_fields = true });
+    defer invite_guild.deinit();
+    try std.testing.expectEqualStrings("Guild", invite_guild.value.name);
+
+    var mine = try std.json.parseFromSlice(guilds.MyGuildResponse, std.testing.allocator,
+        \\{"id":"1","name":"Mine","icon":null,"banner":null,"owner":true,"permissions":"8","features":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer mine.deinit();
+    try std.testing.expectEqual(true, mine.value.owner);
+}
+
+test "guilds batch 3 requests and templates" {
+    const invite = guilds.CreateGuildInviteRequest{ .max_age = 60, .temporary = true };
+    try std.testing.expectEqual(@as(i32, 60), invite.max_age.?);
+
+    const ban = guilds.BulkBanUsersRequest{ .user_ids = &.{}, .delete_message_seconds = 0 };
+    try std.testing.expectEqual(@as(usize, 0), ban.user_ids.len);
+
+    var role = try std.json.parseFromSlice(guilds.GuildTemplateRoleResponse, std.testing.allocator,
+        \\{"id":"1","name":"Mod","permissions":"8","color":0,"colors":{"primary_color":0,"secondary_color":null,"tertiary_color":null},"hoist":false,"mentionable":true,"icon":null,"unicode_emoji":null}
+    , .{ .ignore_unknown_fields = true });
+    defer role.deinit();
+    try std.testing.expectEqualStrings("Mod", role.value.name);
+}

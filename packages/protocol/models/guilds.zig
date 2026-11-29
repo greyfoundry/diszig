@@ -7,6 +7,11 @@
 const std = @import("std");
 const json = @import("../json.zig");
 const Timestamp = @import("../timestamp.zig").Timestamp;
+const Snowflake = @import("../snowflake.zig").Snowflake;
+const shared_models = @import("shared.zig");
+const users = @import("users.zig");
+const resources = @import("resources.zig");
+const messages = @import("messages.zig");
 
 pub const Error = error{
     MissingRequiredField,
@@ -573,3 +578,231 @@ test "role connection metadata is bounded to five string values" {
     defer empty_value.deinit();
     try std.testing.expectError(error.InvalidMetadataValue, empty_value.value.validate());
 }
+
+// Batch 3 guild requests/responses (dependency layer 1).
+pub const ApplicationRoleConnectionsMetadataItemRequest = struct {
+    type: shared_models.MetadataItemTypes,
+    key: []const u8,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+};
+
+pub const ApplicationRoleConnectionsMetadataItemResponse = struct {
+    type: json.InboundEnum(shared_models.MetadataItemTypes),
+    key: []const u8,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+};
+
+pub const AuditLogEntryResponse = struct {
+    id: Snowflake,
+    action_type: InboundAuditLogActionTypes,
+    user_id: ?Snowflake = null,
+    target_id: ?Snowflake = null,
+    changes: ?[]const AuditLogObjectChangeResponse = null,
+    options: ?std.json.Value = null,
+    reason: ?[]const u8 = null,
+};
+
+pub const BotAddGuildMemberRequest = struct {
+    access_token: []const u8,
+    deaf: ?bool = null,
+    flags: ?i32 = null,
+    mute: ?bool = null,
+    nick: ?[]const u8 = null,
+    roles: ?[]const Snowflake = null,
+};
+
+pub const BulkBanUsersRequest = struct {
+    user_ids: []const Snowflake,
+    delete_message_seconds: ?i32 = null,
+};
+
+pub const BulkBanUsersResponse = struct {
+    banned_users: []const Snowflake,
+    failed_users: []const Snowflake,
+};
+
+pub const ConnectedAccountGuildResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    icon: ?[]const u8 = null,
+};
+
+pub const CreateGuildInviteRequest = struct {
+    max_age: ?i32 = null,
+    max_uses: ?i32 = null,
+    role_ids: ?[]const Snowflake = null,
+    target_application_id: ?Snowflake = null,
+    target_type: ?resources.InviteTargetTypes = null,
+    target_user_id: ?Snowflake = null,
+    target_user_ids: ?[]const Snowflake = null,
+    temporary: ?bool = null,
+    unique: ?bool = null,
+};
+
+pub const CreateRoleRequest = struct {
+    color: ?i64 = null,
+    colors: ?RoleColors = null,
+    hoist: ?bool = null,
+    icon: ?[]const u8 = null,
+    mentionable: ?bool = null,
+    name: ?[]const u8 = null,
+    permissions: ?[]const u8 = null,
+    unicode_emoji: ?[]const u8 = null,
+};
+
+pub const GuildChannelLocation = struct {
+    id: Snowflake,
+    kind: messages.InboundEmbeddedActivityLocationKind,
+    channel_id: Snowflake,
+    guild_id: Snowflake,
+};
+
+pub const GuildPatchRequestPartial = struct {
+    afk_channel_id: ?Snowflake = null,
+    afk_timeout: ?shared_models.AfkTimeouts = null,
+    banner: ?[]const u8 = null,
+    default_message_notifications: ?users.UserNotificationSettings = null,
+    description: ?[]const u8 = null,
+    discovery_splash: ?[]const u8 = null,
+    explicit_content_filter: ?GuildExplicitContentFilterTypes = null,
+    features: ?[]const GuildFeatures = null,
+    home_header: ?[]const u8 = null,
+    icon: ?[]const u8 = null,
+    name: ?[]const u8 = null,
+    preferred_locale: ?shared_models.AvailableLocalesEnum = null,
+    premium_progress_bar_enabled: ?bool = null,
+    public_updates_channel_id: ?Snowflake = null,
+    region: ?[]const u8 = null,
+    rules_channel_id: ?Snowflake = null,
+    safety_alerts_channel_id: ?Snowflake = null,
+    splash: ?[]const u8 = null,
+    system_channel_flags: ?i32 = null,
+    system_channel_id: ?Snowflake = null,
+    verification_level: ?shared_models.VerificationLevels = null,
+};
+
+pub const GuildProductPurchaseResponse = struct {
+    listing_id: Snowflake,
+    product_name: []const u8,
+};
+
+pub const GuildRoleTagsResponse = struct {
+    available_for_purchase: ?bool = null,
+    bot_id: ?Snowflake = null,
+    guild_connections: ?bool = null,
+    integration_id: ?Snowflake = null,
+    premium_subscriber: ?bool = null,
+    subscription_listing_id: ?Snowflake = null,
+};
+
+pub const GuildScheduledEventExceptionResponse = struct {
+    event_id: Snowflake,
+    event_exception_id: Snowflake,
+    scheduled_start_time: []const u8,
+    scheduled_end_time: ?[]const u8,
+    is_canceled: bool,
+};
+
+pub const GuildSubscriptionIntegrationResponse = struct {
+    type: InboundIntegrationTypes,
+    name: []const u8,
+    account: users.AccountResponse,
+    enabled: bool,
+    id: Snowflake,
+};
+
+pub const GuildTemplateChannelTags = struct {
+    id: Snowflake,
+    name: []const u8,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+    moderated: ?bool = null,
+};
+
+pub const GuildTemplateRoleResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    permissions: []const u8,
+    color: i64,
+    colors: GuildTemplateRoleColorsResponse,
+    hoist: bool,
+    mentionable: bool,
+    icon: ?[]const u8 = null,
+    unicode_emoji: ?[]const u8 = null,
+};
+
+pub const GuildWelcomeChannel = struct {
+    channel_id: Snowflake,
+    description: []const u8,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+};
+
+pub const GuildWelcomeScreenChannelResponse = struct {
+    channel_id: Snowflake,
+    description: []const u8,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+};
+
+pub const InviteGuildResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    splash: ?[]const u8 = null,
+    banner: ?[]const u8 = null,
+    description: ?[]const u8 = null,
+    icon: ?[]const u8 = null,
+    features: []const InboundGuildFeatures,
+    verification_level: json.InboundEnum(shared_models.VerificationLevels),
+    vanity_url_code: ?[]const u8 = null,
+    nsfw_level: InboundGuildNSFWContentLevel,
+    nsfw: bool,
+    premium_subscription_count: i32,
+};
+
+pub const InviteGuildRoleResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    position: i32,
+    color: i64,
+    colors: GuildRoleColorsResponse,
+    icon: ?[]const u8 = null,
+    unicode_emoji: ?[]const u8 = null,
+    permissions: ?[]const u8 = null,
+};
+
+pub const MessageRoleSubscriptionDataResponse = struct {
+    role_subscription_listing_id: Snowflake,
+    tier_name: []const u8,
+    total_months_subscribed: i32,
+    is_renewal: bool,
+};
+
+pub const MyGuildResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    icon: ?[]const u8 = null,
+    banner: ?[]const u8 = null,
+    owner: bool,
+    permissions: []const u8,
+    features: []const InboundGuildFeatures,
+    approximate_member_count: ?i32 = null,
+    approximate_presence_count: ?i32 = null,
+};
+
+pub const OnboardingPromptOptionRequest = struct {
+    title: []const u8,
+    channel_ids: ?[]const Snowflake = null,
+    description: ?[]const u8 = null,
+    emoji_animated: ?bool = null,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+    id: ?Snowflake = null,
+    role_ids: ?[]const Snowflake = null,
+};
