@@ -1032,6 +1032,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_shared_limit_tests).step);
 
+    const public_hybrid_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/sharding/hybrid.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_hybrid_tests).step);
+
     const public_builder_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/builders/message.zig"),
@@ -1272,6 +1284,20 @@ pub fn build(b: *std.Build) void {
     });
     examples_step.dependOn(&b.addInstallArtifact(native_example, .{}).step);
     check_step.dependOn(&native_example.step);
+
+    const hybrid_example = b.addExecutable(.{
+        .name = "hybrid_shards_example",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/hybrid_shards.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    examples_step.dependOn(&b.addInstallArtifact(hybrid_example, .{}).step);
+    check_step.dependOn(&hybrid_example.step);
 
     const http_interaction_example = b.addExecutable(.{
         .name = "http_interactions_example",

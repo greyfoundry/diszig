@@ -100,10 +100,30 @@ in-process state. They must be placed behind one supervisor/coordinator domain
 (or another equivalent authority); otherwise Discord's token-global limits still
 apply but learned buckets and pauses are not shared.
 
+## Typed broadcast, health and drain
+
+`sharding.cluster.Cluster` registers up to a caller-sized worker set for multiple
+shards and rejects two live registrations for one shard until the old slot
+leaves. Typed custom messages are opt-in, bounded by the payload cap and by the
+caller's result slice. Broadcasts fill one result per worker: a sender failure,
+deadline expiry or non-ready worker becomes an explicit `failed`, `timed_out` or
+`skipped` partial result instead of being hidden.
+
+Requests/RPCs have per-worker outstanding limits and deadlines. Drain marks
+workers draining, cancels outstanding requests and refuses new work; completion
+requires the worker to stop first. `health` exposes only counts and states
+(starting, live, draining, failed, stopped, outstanding) and never tokens, URLs
+or payloads. The supervisor does not invoke bot callbacks during drain.
+
+`examples/hybrid_shards.zig` compiles four workers across multiple shards with
+one typed broadcast, the shared handler boundary used by native and hybrid
+paths, redacted health and a graceful drain. It runs offline.
+
 ## Status
 
 Framing, queueing, real worker launch, handshake, EOF shutdown, fencing, crash
-budgets and the shared REST/Identify coordinator are implemented and tested.
-Supervisor-mediated IPC delivery of coordinator decisions, typed broadcast and
-the hybrid example remain later packages.
+budgets, the shared REST/Identify coordinator, typed broadcast, health and drain
+are implemented and tested. This is a local-only coordination boundary: there is
+no multi-host failover and no exactly-once delivery claim.
+
 
