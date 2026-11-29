@@ -38,30 +38,50 @@ concurrent producers with a mutex over a caller-sized buffer. `Pending` tracks
 correlation ids in fixed storage, rejects duplicates, stale generations,
 expired deadlines and unknown ids.
 
-## Status
-
-Framing, assembly, queueing, correlation bookkeeping and concurrency are
-implemented and tested. Transport sockets, worker launch, handshake and
-ownership fencing remain later hybrid packages.
-
 ## Worker launch and handshake
 
 `sharding.supervisor.Worker` launches a real child process with only the
 executable path, generation argument and caller-supplied non-secret args in
-argv. The credential travels inside the first hello frame over the child's
+argv. The credential travels inside the first `hello` frame over the child's
 stdin pipe and is never placed in argv or the environment. The worker replies
-with eady carrying the same generation and correlation id; a mismatch or any
+with `ready` carrying the same generation and correlation id; a mismatch or any
 other frame fails before session ownership is granted.
 
 `sharding.worker.serve` reads exactly one handshake, discards the credential
-without logging it, and then serves command/result and heartbeat frames. Closing
-the parent's stdin end gives the child EOF, which is the shutdown signal; if the
+without logging it, then serves command/result and heartbeat frames. Closing the
+parent's stdin end gives the child EOF, which is the shutdown signal; if the
 parent dies, the OS closes the pipe and the child exits the same way. Calling
-shutdown closes stdin and reaps the child, while deinit kills a worker that
+`shutdown` closes stdin and reaps the child, while `deinit` kills a worker that
 never completed the handshake.
 
-xamples/worker_fixture.zig is the real child used by the process test. Tests
+`examples/worker_fixture.zig` is the real child used by the process test. Tests
 spawn it, complete a generation handshake, verify a bad executable produces no
 ready worker, and confirm a wrong generation is rejected. No test credentials
 appear in argv or logs.
 
+## Ownership fencing and crash budgets
+
+`sharding.ownership.Fence` grants at most one live owner per shard. A generation
+is only a label: ownership moves through `beginStart` then `confirmReady`, and a
+ready from a retired or older generation is rejected as stale. A live owner
+blocks a new start; a draining owner blocks it until `confirmExit` proves the
+exact generation exited.
+
+An uncertain worker (unkillable, missing exit confirmation or a crashed start)
+blocks replacement with `error.OwnershipUncertain`. Only an external exit
+confirmation for that exact generation moves it to retired. Supervisor callers
+should use `Worker.shutdownConfirmed`, which requires a successful process
+termination, before confirming exit.
+
+Restarts are bounded: each crash charges the budget and schedules exponential
+backoff up to a cap; exhausted budgets fail closed, and a stable live period
+resets the counter. Shard-count changes use `Rolling`: every old owner must
+drain and exit and the fence must be empty before new shards may spawn, so
+rolling reassignment cannot create duplicate live sessions.
+
+## Status
+
+Framing, assembly, queueing, correlation bookkeeping, concurrency, real worker
+launch, handshake, EOF shutdown and the fencing state machine are implemented
+and tested. Transport sockets, fleet supervision, shared REST/Identify
+coordination and typed broadcast remain later hybrid packages.

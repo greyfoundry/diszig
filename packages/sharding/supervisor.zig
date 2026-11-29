@@ -98,6 +98,13 @@ pub const Worker = struct {
         return self.child.wait(self.io);
     }
 
+    /// Replacement callers must use this before transferring ownership; a
+    /// non-successful term means the old worker did not exit cleanly.
+    pub fn shutdownConfirmed(self: *Worker) !bool {
+        const term = try self.shutdown();
+        return term.success();
+    }
+
     pub fn deinit(self: *Worker) void {
         if (self.child.stdin) |stdin| {
             stdin.close(self.io);
