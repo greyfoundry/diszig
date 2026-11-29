@@ -43,3 +43,81 @@ test "unknown inbound channel enums are retained" {
     try std.testing.expectEqual(@as(?channels.ThreadSearchTagSetting, null), string.value.known());
     try std.testing.expectEqualStrings("future", string.value.raw);
 }
+
+test "channel batch 2 responses parse required, nullable and unknown fields" {
+    var overwrite = try std.json.parseFromSlice(
+        channels.ChannelPermissionOverwriteResponse,
+        std.testing.allocator,
+        "{\"id\":\"1\",\"type\":0,\"allow\":\"1024\",\"deny\":\"0\"}",
+        .{ .ignore_unknown_fields = true },
+    );
+    defer overwrite.deinit();
+    try std.testing.expectEqual(@as(u64, 1024), overwrite.value.allow.bits);
+    try std.testing.expectEqual(channels.ChannelPermissionOverwrites.role, overwrite.value.type.known().?);
+
+    var tag = try std.json.parseFromSlice(
+        channels.ForumTagResponse,
+        std.testing.allocator,
+        "{\"id\":\"2\",\"name\":\"bug\",\"moderated\":false,\"emoji_id\":null,\"emoji_name\":null}",
+        .{ .ignore_unknown_fields = true },
+    );
+    defer tag.deinit();
+    try std.testing.expect(tag.value.emoji_id == null);
+    try std.testing.expect(tag.value.emoji_name == null);
+
+    var metadata = try std.json.parseFromSlice(
+        channels.ThreadMetadataResponse,
+        std.testing.allocator,
+        "{\"archived\":true,\"archive_timestamp\":\"2024-01-01T00:00:00Z\",\"auto_archive_duration\":1440,\"locked\":false}",
+        .{ .ignore_unknown_fields = true },
+    );
+    defer metadata.deinit();
+    try std.testing.expectEqual(channels.ThreadAutoArchiveDuration.one_day, metadata.value.auto_archive_duration.known().?);
+    try std.testing.expect(metadata.value.create_timestamp == null);
+
+    var mention = try std.json.parseFromSlice(
+        channels.MessageMentionChannelResponse,
+        std.testing.allocator,
+        "{\"id\":\"1\",\"name\":\"general\",\"type\":99,\"guild_id\":\"2\"}",
+        .{ .ignore_unknown_fields = true },
+    );
+    defer mention.deinit();
+    try std.testing.expectEqual(@as(?channels.ChannelTypes, null), mention.value.type.known());
+}
+
+test "required response fields are rejected when missing" {
+    try std.testing.expectError(
+        error.MissingField,
+        std.json.parseFromSlice(
+            channels.ChannelFollowerResponse,
+            std.testing.allocator,
+            "{\"channel_id\":\"1\"}",
+            .{ .ignore_unknown_fields = true },
+        ),
+    );
+    try std.testing.expectError(
+        error.MissingField,
+        std.json.parseFromSlice(
+            channels.WidgetChannel,
+            std.testing.allocator,
+            "{\"id\":\"1\",\"name\":\"widget\"}",
+            .{ .ignore_unknown_fields = true },
+        ),
+    );
+}
+
+test "partial update requests keep omitted fields separate" {
+    var update = try std.json.parseFromSlice(
+        channels.UpdateThreadRequestPartial,
+        std.testing.allocator,
+        "{\"archived\":true,\"name\":\"renamed\"}",
+        .{ .ignore_unknown_fields = true },
+    );
+    defer update.deinit();
+    try std.testing.expectEqual(true, update.value.archived.?);
+    try std.testing.expect(update.value.locked == null);
+    try std.testing.expect(update.value.rtc_region == null);
+
+    const request = channels.CreateTextThreadWithoutMessageRequest{ .name = "thread" };
+    try std.testing.expectEqualStrings("thread", request.name);
+}

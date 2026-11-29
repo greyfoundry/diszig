@@ -91,3 +91,136 @@ test "unknown inbound channel enums are retained" {
     try std.testing.expectEqual(@as(?ThreadSortingMode, null), string.value.known());
     try std.testing.expectEqualStrings("future_mode", string.value.raw);
 }
+
+// Batch 2 response/request objects. Slices are borrowed from the parsed JSON.
+const Snowflake = @import("../snowflake.zig").Snowflake;
+const messages = @import("messages.zig");
+const shared_models = @import("shared.zig");
+
+/// Shared inbound permission-bitfield parser from the event layer.
+pub const PermissionBits = @import("../events/shared.zig").PermissionBits;
+
+pub const ChannelFollowerResponse = struct {
+    channel_id: Snowflake,
+    webhook_id: Snowflake,
+};
+
+pub const ChannelPermissionOverwriteRequest = struct {
+    id: Snowflake,
+    allow: ?[]const u8 = null,
+    deny: ?[]const u8 = null,
+    type: ?InboundChannelPermissionOverwrites = null,
+};
+
+pub const ChannelPermissionOverwriteResponse = struct {
+    id: Snowflake,
+    type: InboundChannelPermissionOverwrites,
+    allow: PermissionBits,
+    deny: PermissionBits,
+};
+
+pub const CreateOrUpdateThreadTagRequest = struct {
+    name: []const u8,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+    moderated: ?bool = null,
+};
+
+pub const CreatePrivateChannelRequest = struct {
+    access_tokens: ?[]const []const u8 = null,
+    nicks: ?std.json.Value = null,
+    recipient_id: ?Snowflake = null,
+};
+
+pub const CreateTextThreadWithMessageRequest = struct {
+    name: []const u8,
+    auto_archive_duration: ?ThreadAutoArchiveDuration = null,
+    rate_limit_per_user: ?i32 = null,
+};
+
+pub const CreateTextThreadWithoutMessageRequest = struct {
+    name: []const u8,
+    auto_archive_duration: ?ThreadAutoArchiveDuration = null,
+    invitable: ?bool = null,
+    rate_limit_per_user: ?i32 = null,
+    type: ?InboundChannelTypes = null,
+};
+
+pub const FlagToChannelActionMetadata = struct {
+    channel_id: Snowflake,
+};
+
+pub const FlagToChannelActionMetadataResponse = struct {
+    channel_id: Snowflake,
+};
+
+pub const ForumTagResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    moderated: bool,
+    /// Required but nullable in the schema.
+    emoji_id: ?Snowflake,
+    emoji_name: ?[]const u8,
+};
+
+pub const InviteChannelRecipientResponse = struct {
+    id: Snowflake,
+    username: []const u8,
+    avatar: ?[]const u8,
+};
+
+pub const MessageMentionChannelResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    type: InboundChannelTypes,
+    guild_id: Snowflake,
+};
+
+pub const PrivateChannelLocation = struct {
+    id: Snowflake,
+    kind: messages.InboundEmbeddedActivityLocationKind,
+    channel_id: Snowflake,
+};
+
+pub const ThreadMetadataResponse = struct {
+    archived: bool,
+    archive_timestamp: []const u8,
+    auto_archive_duration: InboundThreadAutoArchiveDuration,
+    locked: bool,
+    create_timestamp: ?[]const u8 = null,
+    invitable: ?bool = null,
+};
+
+pub const UpdateThreadRequestPartial = struct {
+    applied_tags: ?[]const Snowflake = null,
+    archived: ?bool = null,
+    auto_archive_duration: ?ThreadAutoArchiveDuration = null,
+    bitrate: ?i32 = null,
+    flags: ?i32 = null,
+    invitable: ?bool = null,
+    locked: ?bool = null,
+    name: ?[]const u8 = null,
+    rate_limit_per_user: ?i32 = null,
+    rtc_region: ?[]const u8 = null,
+    user_limit: ?i32 = null,
+    video_quality_mode: ?shared_models.VideoQualityModes = null,
+};
+
+pub const UpdateThreadTagRequest = struct {
+    name: []const u8,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+    id: ?Snowflake = null,
+    moderated: ?bool = null,
+};
+
+pub const WebhookSourceChannelResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+};
+
+pub const WidgetChannel = struct {
+    id: Snowflake,
+    name: []const u8,
+    position: i32,
+};
