@@ -69,3 +69,29 @@ test "shared batch 3 gateway, github, form and error models" {
     defer vanity.deinit();
     try std.testing.expectEqual(@as(i32, 2), vanity.value.uses);
 }
+
+test "shared batch 4 check run, recurrence, slack and widget models" {
+    var run = try std.json.parseFromSlice(shared.GithubCheckRun, std.testing.allocator,
+        \\{"name":"ci","html_url":"https://x","check_suite":{"head_sha":"abc","app":{"name":"app"}}}
+    , .{ .ignore_unknown_fields = true });
+    defer run.deinit();
+    try std.testing.expectEqualStrings("abc", run.value.check_suite.head_sha);
+
+    var rule = try std.json.parseFromSlice(shared.RecurrenceRuleResponse, std.testing.allocator,
+        \\{"start":"2024-01-01T00:00:00Z","frequency":2,"interval":1,"by_weekday":[0],"by_n_weekday":[],"by_month":[],"by_month_day":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer rule.deinit();
+    try std.testing.expectEqual(@as(i32, 1), rule.value.interval);
+
+    var slack = try std.json.parseFromSlice(shared.SlackWebhook, std.testing.allocator,
+        \\{"text":"hi","username":"bot","attachments":[{"text":"a"}]}
+    , .{ .ignore_unknown_fields = true });
+    defer slack.deinit();
+    try std.testing.expectEqual(@as(usize, 1), slack.value.attachments.?.len);
+
+    var widget = try std.json.parseFromSlice(shared.WidgetResponse, std.testing.allocator,
+        \\{"id":"1","name":"Guild","instant_invite":null,"channels":[],"members":[],"presence_count":3}
+    , .{ .ignore_unknown_fields = true });
+    defer widget.deinit();
+    try std.testing.expectEqual(@as(i32, 3), widget.value.presence_count);
+}

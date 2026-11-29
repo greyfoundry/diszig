@@ -507,3 +507,75 @@ pub const WidgetSettingsResponse = struct {
     enabled: bool,
     channel_id: ?SnowflakeType = null,
 };
+
+// Batch 4 shared objects. Cross-layer object refs that would create import
+// cycles are retained raw; evidence records their owning types.
+pub const ErrorDetails = std.json.Value;
+
+pub const GithubCheckRun = struct {
+    name: []const u8,
+    html_url: []const u8,
+    check_suite: GithubCheckSuite,
+    conclusion: ?[]const u8 = null,
+    details_url: ?[]const u8 = null,
+    output: ?GithubCheckRunOutput = null,
+    pull_requests: ?[]const GithubCheckPullRequest = null,
+};
+
+pub const MediaGalleryItemResponse = struct {
+    /// Raw map mapped to `components.UnfurledMediaResponse`.
+    media: std.json.Value,
+    description: []const u8,
+    spoiler: bool,
+};
+
+pub const PurchaseNotificationResponse = struct {
+    type: json.InboundEnum(PurchaseType),
+    /// Raw map mapped to `guilds.GuildProductPurchaseResponse`.
+    guild_product_purchase: ?std.json.Value = null,
+};
+
+pub const RecurrenceRule = struct {
+    start: []const u8,
+    frequency: json.InboundEnum(RecurrenceRuleFrequencies),
+    by_month: ?[]const json.InboundEnum(RecurrenceRuleMonths) = null,
+    by_month_day: ?[]const i32 = null,
+    by_n_weekday: ?[]const ByNWeekday = null,
+    by_weekday: ?[]const json.InboundEnum(RecurrenceRuleWeekdays) = null,
+    by_year_day: ?[]const i32 = null,
+    count: ?i32 = null,
+    end: ?[]const u8 = null,
+    interval: ?i32 = null,
+};
+
+pub const RecurrenceRuleResponse = struct {
+    start: []const u8,
+    frequency: json.InboundEnum(RecurrenceRuleFrequencies),
+    interval: i32,
+    by_weekday: []const json.InboundEnum(RecurrenceRuleWeekdays),
+    by_n_weekday: []const ByNWeekdayResponse,
+    by_month: []const json.InboundEnum(RecurrenceRuleMonths),
+    by_month_day: []const i32,
+    by_year_day: ?[]const i32 = null,
+    count: ?i32 = null,
+    end: ?[]const u8 = null,
+};
+
+pub const SlackWebhook = struct {
+    /// Raw attachment maps mapped to `messages.WebhookSlackEmbed`.
+    attachments: ?[]std.json.Value = null,
+    icon_url: ?[]const u8 = null,
+    text: ?[]const u8 = null,
+    username: ?[]const u8 = null,
+};
+
+pub const WidgetResponse = struct {
+    id: SnowflakeType,
+    name: []const u8,
+    instant_invite: ?[]const u8 = null,
+    /// Raw maps mapped to `channels.WidgetChannel`.
+    channels: []std.json.Value,
+    /// Raw widget member maps; no owned member model is assigned here.
+    members: []std.json.Value,
+    presence_count: i32,
+};
