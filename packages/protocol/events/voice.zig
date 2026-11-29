@@ -4,6 +4,7 @@ const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
 const voice_control = @import("../models/voice_control.zig");
+const shared = @import("shared.zig");
 
 pub const PrivacyLevel = json.InboundEnum(voice_control.StageInstancesPrivacyLevels);
 
@@ -43,6 +44,50 @@ pub const ChannelEffectSend = struct {
     sound_id: ?std.json.Value = null,
     sound_volume: ?f64 = null,
 };
+
+/// Sent when someone joins, leaves or moves voice channels. `channel_id` is
+/// explicitly null when the user is disconnected; `guild_id` is absent for
+/// direct-message calls.
+pub const VoiceState = struct {
+    guild_id: ?Snowflake = null,
+    channel_id: ?Snowflake = null,
+    user_id: Snowflake,
+    member: ?shared.Member = null,
+    session_id: []const u8,
+    deaf: bool,
+    mute: bool,
+    self_deaf: bool,
+    self_mute: bool,
+    self_stream: ?bool = null,
+    self_video: bool,
+    suppress: bool,
+    request_to_speak_timestamp: ?[]const u8 = null,
+};
+
+/// Sent when a guild's voice server changes. A null endpoint means the current
+/// allocation is gone; callers must disconnect and wait for a new update. The
+/// token is a credential and must never be logged.
+pub const VoiceServerUpdate = struct {
+    token: []const u8,
+    guild_id: Snowflake,
+    endpoint: ?[]const u8,
+};
+
+test "voice state and server updates parse nullable and partial fields" {
+    var state = try std.json.parseFromSlice(VoiceState, std.testing.allocator,
+        \\{"channel_id":null,"user_id":"1","session_id":"s","deaf":false,"mute":false,"self_deaf":false,"self_mute":true,"self_video":false,"suppress":false,"request_to_speak_timestamp":null}
+    , .{ .ignore_unknown_fields = true });
+    defer state.deinit();
+    try std.testing.expect(state.value.channel_id == null);
+    try std.testing.expect(state.value.request_to_speak_timestamp == null);
+
+    var server = try std.json.parseFromSlice(VoiceServerUpdate, std.testing.allocator,
+        \\{"token":"t","guild_id":"1","endpoint":null}
+    , .{ .ignore_unknown_fields = true });
+    defer server.deinit();
+    try std.testing.expect(server.value.endpoint == null);
+    try std.testing.expectEqualStrings("t", server.value.token);
+}
 
 test "stage instance and voice channel updates parse" {
     var stage = try std.json.parseFromSlice(StageInstance, std.testing.allocator,

@@ -1395,6 +1395,26 @@
       "live_verified": false
     },
     {
+      "id": "gateway.events.voice-state-server",
+      "kind": "gateway-event",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/events/voice.zig",
+        "packages/gateway/events/voice.zig",
+        "packages/gateway/events/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/events/voice.zig",
+        "packages/gateway/events/voice.zig",
+        "tests/gateway/events/voice.zig"
+      ],
+      "docs": ["docs/gateway.mdx"],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L1530",
+      "live_verified": false
+    },
+    {
       "id": "gateway.events.guild-updates",
       "kind": "gateway-event",
       "status": "implemented",
@@ -1627,6 +1647,26 @@
       ],
       "docs": ["docs/client.mdx"],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "client.managers-01",
+      "kind": "client",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/client/cache.zig",
+        "packages/client/managers.zig",
+        "packages/client/root.zig"
+      ],
+      "tests": [
+        "packages/client/cache.zig",
+        "packages/client/managers.zig",
+        "tests/client/cache.zig"
+      ],
+      "docs": ["docs/client.mdx"],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx",
       "live_verified": false
     }
   ]

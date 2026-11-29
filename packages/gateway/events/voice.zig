@@ -8,6 +8,8 @@ pub const StageInstance = models.StageInstance;
 pub const ChannelStatusUpdate = models.ChannelStatusUpdate;
 pub const ChannelStartTimeUpdate = models.ChannelStartTimeUpdate;
 pub const ChannelEffectSend = models.ChannelEffectSend;
+pub const VoiceState = models.VoiceState;
+pub const VoiceServerUpdate = models.VoiceServerUpdate;
 
 pub const Event = union(enum) {
     stage_create: StageInstance,
@@ -16,6 +18,8 @@ pub const Event = union(enum) {
     status_update: ChannelStatusUpdate,
     start_time_update: ChannelStartTimeUpdate,
     effect_send: ChannelEffectSend,
+    state_update: VoiceState,
+    server_update: VoiceServerUpdate,
 };
 
 pub fn decode(
@@ -41,6 +45,12 @@ pub fn decode(
     }
     if (std.mem.eql(u8, name, "VOICE_CHANNEL_EFFECT_SEND")) {
         return .{ .effect_send = try parseD(ChannelEffectSend, allocator, envelope, max_bytes) };
+    }
+    if (std.mem.eql(u8, name, "VOICE_STATE_UPDATE")) {
+        return .{ .state_update = try parseD(VoiceState, allocator, envelope, max_bytes) };
+    }
+    if (std.mem.eql(u8, name, "VOICE_SERVER_UPDATE")) {
+        return .{ .server_update = try parseD(VoiceServerUpdate, allocator, envelope, max_bytes) };
     }
     return null;
 }

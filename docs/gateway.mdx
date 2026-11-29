@@ -172,7 +172,7 @@ INTEGRATION_UPDATE, INTEGRATION_DELETE), INTERACTION_CREATE, the invite batch
 (INVITE_CREATE, INVITE_DELETE), the member batch (GUILD_MEMBER_ADD,
 GUILD_MEMBER_UPDATE, GUILD_MEMBER_REMOVE, GUILD_MEMBERS_CHUNK), the message
 batch (MESSAGE_CREATE, MESSAGE_UPDATE, MESSAGE_DELETE, MESSAGE_DELETE_BULK) and
-the role batch (GUILD_ROLE_CREATE, GUILD_ROLE_UPDATE, GUILD_ROLE_DELETE), the thread batch (THREAD_CREATE, THREAD_UPDATE, THREAD_DELETE, THREAD_LIST_SYNC, THREAD_MEMBER_UPDATE, THREAD_MEMBERS_UPDATE), the reaction batch (MESSAGE_REACTION_ADD, MESSAGE_REACTION_REMOVE, MESSAGE_REACTION_REMOVE_ALL, MESSAGE_REACTION_REMOVE_EMOJI), the poll vote batch (MESSAGE_POLL_VOTE_ADD, MESSAGE_POLL_VOTE_REMOVE), the user batch (PRESENCE_UPDATE, TYPING_START, USER_UPDATE), WEBHOOKS_UPDATE, the scheduled-event batch (GUILD_SCHEDULED_EVENT_CREATE/UPDATE/DELETE/USER_ADD/USER_REMOVE), the soundboard batch (sound create/update/delete, sounds update, SOUNDBOARD_SOUNDS) the auto-moderation batch (rule create/update/delete and action execution) the monetization batch (entitlement and subscription create/update/delete) the voice-related batch (stage instance create/update/delete, voice channel status/start-time updates, voice channel effect send) and the guild-updates batch (GUILD_EMOJIS_UPDATE, GUILD_STICKERS_UPDATE, GUILD_INTEGRATIONS_UPDATE).
+the role batch (GUILD_ROLE_CREATE, GUILD_ROLE_UPDATE, GUILD_ROLE_DELETE), the thread batch (THREAD_CREATE, THREAD_UPDATE, THREAD_DELETE, THREAD_LIST_SYNC, THREAD_MEMBER_UPDATE, THREAD_MEMBERS_UPDATE), the reaction batch (MESSAGE_REACTION_ADD, MESSAGE_REACTION_REMOVE, MESSAGE_REACTION_REMOVE_ALL, MESSAGE_REACTION_REMOVE_EMOJI), the poll vote batch (MESSAGE_POLL_VOTE_ADD, MESSAGE_POLL_VOTE_REMOVE), the user batch (PRESENCE_UPDATE, TYPING_START, USER_UPDATE), WEBHOOKS_UPDATE, the scheduled-event batch (GUILD_SCHEDULED_EVENT_CREATE/UPDATE/DELETE/USER_ADD/USER_REMOVE), the soundboard batch (sound create/update/delete, sounds update, SOUNDBOARD_SOUNDS) the auto-moderation batch (rule create/update/delete and action execution) the monetization batch (entitlement and subscription create/update/delete) the voice-related batch (stage instance create/update/delete, voice channel status/start-time updates, voice channel effect send, voice state update, voice server update) and the guild-updates batch (GUILD_EMOJIS_UPDATE, GUILD_STICKERS_UPDATE, GUILD_INTEGRATIONS_UPDATE).
 Every other event is `.raw` with the original gateway envelope; EVENT-* packages
 add typed payloads.
 
@@ -240,3 +240,13 @@ and there is no HTTP status or global flag.
 Automatic reconnect orchestration, typed event payloads beyond READY/RESUMED,
 worker pools, sharding and the client facade. None of those are claimed by this
 page.
+
+The voice batch also types VOICE_STATE_UPDATE and VOICE_SERVER_UPDATE.'n
+VOICE_STATE_UPDATE is delivered under the GUILD_VOICE_STATES intent. Its
+channel_id is explicitly null when the user disconnects, and guild_id is
+absent for direct-message calls; equest_to_speak_timestamp is nullable.
+VOICE_SERVER_UPDATE carries a voice connection token that must never be
+logged, plus a nullable endpoint. A null endpoint means the current allocation
+is gone: disconnect and wait for a new update instead of reconnecting to the
+stale host. Voice state updates are not cached by the client managers.
+

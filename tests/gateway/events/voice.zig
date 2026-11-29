@@ -37,6 +37,31 @@ test "voice-related events decode through the dispatcher" {
     try std.testing.expect(effect == .voice_channel_effect_send);
 }
 
+test "voice state and voice server updates decode through the dispatcher" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const state = try events.decode(
+        arena.allocator(),
+        "VOICE_STATE_UPDATE",
+        5,
+        "{\"op\":0,\"t\":\"VOICE_STATE_UPDATE\",\"s\":5,\"d\":{\"channel_id\":null,\"user_id\":\"1\",\"session_id\":\"s\",\"deaf\":false,\"mute\":false,\"self_deaf\":false,\"self_mute\":true,\"self_video\":false,\"suppress\":false,\"request_to_speak_timestamp\":null}}",
+        1024,
+    );
+    try std.testing.expect(state == .voice_state_update);
+    try std.testing.expect(state.voice_state_update.channel_id == null);
+
+    const server = try events.decode(
+        arena.allocator(),
+        "VOICE_SERVER_UPDATE",
+        6,
+        "{\"op\":0,\"t\":\"VOICE_SERVER_UPDATE\",\"s\":6,\"d\":{\"token\":\"t\",\"guild_id\":\"1\",\"endpoint\":null}}",
+        512,
+    );
+    try std.testing.expect(server == .voice_server_update);
+    try std.testing.expect(server.voice_server_update.endpoint == null);
+}
+
 test "unknown voice-like names stay raw" {
     const event = try events.decode(
         std.testing.allocator,

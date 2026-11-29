@@ -124,6 +124,8 @@ pub const Event = union(enum) {
     voice_channel_status_update: voice.ChannelStatusUpdate,
     voice_channel_start_time_update: voice.ChannelStartTimeUpdate,
     voice_channel_effect_send: voice.ChannelEffectSend,
+    voice_state_update: voice.VoiceState,
+    voice_server_update: voice.VoiceServerUpdate,
     guild_emojis_update: guild_updates.EmojisUpdate,
     guild_stickers_update: guild_updates.StickersUpdate,
     guild_integrations_update: guild_updates.IntegrationsUpdate,
@@ -234,6 +236,8 @@ pub fn decode(
                 .status_update => |status| .{ .voice_channel_status_update = status },
                 .start_time_update => |start| .{ .voice_channel_start_time_update = start },
                 .effect_send => |effect| .{ .voice_channel_effect_send = effect },
+                .state_update => |state| .{ .voice_state_update = state },
+                .server_update => |server| .{ .voice_server_update = server },
             };
         }
         if (try monetization.decode(allocator, name, payload, max_bytes)) |event| {
