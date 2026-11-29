@@ -95,3 +95,25 @@ per component here; the combined message limit is checked when components are
 attached to a message. Modal-only V2 components are out of scope for this
 batch.
 
+
+## Modal components
+
+`builders.modal` models modal payloads: Label (type 18) wraps exactly one
+Text Input, any select variant, File Upload, Radio Group, Checkbox Group or
+Checkbox. A modal has 1-5 labels, a 1-100 character custom id and a 1-45
+character title; message-only layouts cannot be represented as label children.
+
+Bounds follow the pinned reference: Text Input lengths 0-4000 and placeholder
+100; File Upload 1-10 files, 10 file filters and the required/min_values rule;
+Radio Group 2-10 unique options with at most one default; Checkbox Group 1-10
+options with min/max and defaults inside the bound; Checkbox is always optional.
+Selects accept the modal-only `required` field through `modal.Select`; message
+serialization never emits it.
+
+`modal.Submission` resolves MODAL_SUBMIT values against the declared child:
+text and radio values are strings, checkbox values are booleans, selects and
+checkbox groups carry value arrays, and file uploads carry attachment ids that
+must exist in the caller-supplied attachment set. Missing required values,
+unknown radio/select options, undeclared custom ids and foreign attachments fail
+closed; a submitted `false` checkbox stays distinct from an absent one.
+

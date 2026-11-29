@@ -231,6 +231,12 @@ pub const Select = struct {
     }
 
     pub fn writeJson(self: Select, writer: anytype) !void {
+        try self.writeJsonWith(writer, null);
+    }
+
+    /// `required` is modal-only. Message serialization passes null so the field
+    /// never appears in a message component payload.
+    pub fn writeJsonWith(self: Select, writer: anytype, required: ?bool) !void {
         try self.validate();
         try writer.writeAll("{\"type\":");
         try writer.print("{d}", .{self.kind.componentType()});
@@ -285,6 +291,10 @@ pub const Select = struct {
                 try std.json.Stringify.value(value, .{}, writer);
             }
             try writer.writeAll("]");
+        }
+        if (required) |value| {
+            try writer.writeAll(",\"required\":");
+            try writer.writeAll(if (value) "true" else "false");
         }
         try writer.writeAll("}");
     }
