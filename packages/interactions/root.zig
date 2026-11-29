@@ -1,6 +1,7 @@
 //! Application command definitions and permissions.
 
 pub const commands = @import("commands.zig");
+pub const lifecycle = @import("lifecycle.zig");
 
 pub const Command = commands.Command;
 pub const CommandType = commands.CommandType;

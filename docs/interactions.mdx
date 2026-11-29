@@ -59,3 +59,25 @@ Definitions, validation, localization, contexts and permission payloads are
 implemented and unit-tested. Command registration endpoints, response
 lifecycle, autocomplete responses and submitted-value routing are later
 batches.
+
+## Response lifecycle
+
+`interactions.lifecycle` tracks one interaction using injected monotonic
+milliseconds. The documented callback types are modelled (PONG, message, deferred
+message, deferred update, update, autocomplete result, modal, deprecated premium
+required and launch activity). A tracker accepts exactly one initial
+acknowledgement within the 3-second deadline; a second call returns
+`error.AlreadyAcknowledged` and a late call returns `error.DeadlineExceeded`.
+
+The 15-minute token lifetime is measured from the interaction's creation time.
+Editing, deleting and followups fail with `error.TokenExpired` after it. Update
+callbacks are limited to component and modal-submit interactions and cannot be
+ephemeral; deferred ephemeral replies keep their visibility, and an attempted
+visibility change returns `error.EphemeralMismatch`. Modal, pong and
+autocomplete acknowledgements cannot be edited as messages.
+
+`Response` validates which callback can answer which interaction type and the
+documented data form (none, message, autocomplete choices or modal). Message and
+modal payload content is validated by the builders; the lifecycle never sends a
+response or changes developer intent on its own.
+

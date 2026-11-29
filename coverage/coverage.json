@@ -1552,6 +1552,25 @@
       "docs": ["docs/interactions.mdx"],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/application-commands.mdx",
       "live_verified": false
+    },
+    {
+      "id": "interactions.lifecycle-01",
+      "kind": "interactions",
+      "status": "partial",
+      "typed": true,
+      "raw": false,
+      "symbols": [
+        "packages/interactions/lifecycle.zig",
+        "packages/interactions/root.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/interactions/lifecycle.zig",
+        "tests/interactions/lifecycle.zig"
+      ],
+      "docs": ["docs/interactions.mdx"],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/receiving-and-responding.mdx",
+      "live_verified": false
     }
   ]
 }
