@@ -127,3 +127,41 @@ test "allocation failure while parsing embed author strings is leak free" {
         .{"{\"name\":\"author\",\"url\":\"https://x\",\"icon_url\":\"https://i\"}"},
     );
 }
+
+test "messages batch 3 reference, sticker and poll models" {
+    var reference = try std.json.parseFromSlice(messages.MessageReferenceResponse, std.testing.allocator,
+        \\{"type":0,"channel_id":"1","guild_id":null,"message_id":"2"}
+    , .{ .ignore_unknown_fields = true });
+    defer reference.deinit();
+    try std.testing.expectEqual(messages.MessageReferenceType.default, reference.value.type.known().?);
+
+    var sticker = try std.json.parseFromSlice(messages.MessageStickerItemResponse, std.testing.allocator,
+        \\{"id":"1","name":"wave","format_type":1}
+    , .{ .ignore_unknown_fields = true });
+    defer sticker.deinit();
+    try std.testing.expectEqualStrings("wave", sticker.value.name);
+
+    var poll = try std.json.parseFromSlice(messages.PollResultsResponse, std.testing.allocator,
+        \\{"answer_counts":[{"id":1,"count":2,"me_voted":true}],"is_finalized":false}
+    , .{ .ignore_unknown_fields = true });
+    defer poll.deinit();
+    try std.testing.expectEqual(@as(usize, 1), poll.value.answer_counts.len);
+}
+
+test "messages batch 3 rich embed and slack embed parse" {
+    var embed = try std.json.parseFromSlice(messages.RichEmbed, std.testing.allocator,
+        \\{"title":"T","description":"D","color":1,"fields":[{"name":"n","value":"v","inline":true}]}
+    , .{ .ignore_unknown_fields = true });
+    defer embed.deinit();
+    try std.testing.expectEqualStrings("T", embed.value.title.?);
+    try std.testing.expectEqual(@as(usize, 1), embed.value.fields.?.len);
+
+    var slack = try std.json.parseFromSlice(messages.WebhookSlackEmbed, std.testing.allocator,
+        \\{"text":"hi","fields":[{"title":"t","value":"v","short":true}]}
+    , .{ .ignore_unknown_fields = true });
+    defer slack.deinit();
+    try std.testing.expectEqualStrings("hi", slack.value.text.?);
+
+    const attachment = messages.MessageAttachmentRequest{ .id = try diszig.Snowflake.parse("1"), .filename = "a.txt" };
+    try std.testing.expectEqualStrings("a.txt", attachment.filename.?);
+}

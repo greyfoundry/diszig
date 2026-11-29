@@ -2,6 +2,11 @@
 
 const std = @import("std");
 const json = @import("../json.zig");
+const Snowflake = @import("../snowflake.zig").Snowflake;
+const shared = @import("shared.zig");
+const components = @import("components.zig");
+const resources = @import("resources.zig");
+const users = @import("users.zig");
 
 pub const Error = error{
     TextTooLong,
@@ -373,3 +378,146 @@ test "unknown inbound message enums are retained" {
     defer parsed.deinit();
     try std.testing.expectEqual(@as(?MessageType, null), parsed.value.known());
 }
+
+// Batch 3 message request/response objects.
+pub const BlockMessageAction = struct {
+    type: shared.AutomodActionType,
+    metadata: ?BlockMessageActionMetadata = null,
+};
+
+pub const BlockMessageActionResponse = struct {
+    type: json.InboundEnum(shared.AutomodActionType),
+    metadata: BlockMessageActionMetadataResponse,
+};
+
+pub const DefaultReactionEmojiResponse = struct {
+    emoji_id: ?Snowflake,
+    emoji_name: ?[]const u8,
+};
+
+pub const MediaGalleryItemForMessageRequest = struct {
+    media: components.UnfurledMediaRequest,
+    description: ?[]const u8 = null,
+    spoiler: ?bool = null,
+};
+
+pub const MessageActivityResponse = struct {
+    type: json.InboundEnum(users.ActivityActionTypes),
+    party_id: ?[]const u8 = null,
+};
+
+pub const MessageAllowedMentionsRequest = struct {
+    parse: ?[]const AllowedMentionTypes = null,
+    replied_user: ?bool = null,
+    roles: ?[]const Snowflake = null,
+    users: ?[]const Snowflake = null,
+};
+
+pub const MessageAttachmentRequest = struct {
+    id: Snowflake,
+    description: ?[]const u8 = null,
+    duration_secs: ?f64 = null,
+    filename: ?[]const u8 = null,
+    is_spoiler: ?bool = null,
+    title: ?[]const u8 = null,
+    waveform: ?[]const u8 = null,
+};
+
+pub const MessageCallResponse = struct {
+    participants: []const Snowflake,
+    ended_timestamp: ?[]const u8 = null,
+};
+
+pub const MessageEmbedImageResponse = struct {
+    content_type: ?[]const u8 = null,
+    description: ?[]const u8 = null,
+    flags: ?u32 = null,
+    height: ?i32 = null,
+    placeholder: ?[]const u8 = null,
+    placeholder_version: ?i32 = null,
+    proxy_url: ?[]const u8 = null,
+    url: ?[]const u8 = null,
+    width: ?i32 = null,
+};
+
+/// Pinned schemas are identical; recorded alias rather than a duplicate struct.
+pub const MessageEmbedVideoResponse = MessageEmbedImageResponse;
+
+pub const MessageReactionEmojiResponse = struct {
+    id: ?Snowflake,
+    name: ?[]const u8,
+    animated: ?bool = null,
+};
+
+pub const MessageReferenceRequest = struct {
+    message_id: Snowflake,
+    channel_id: ?Snowflake = null,
+    fail_if_not_exists: ?bool = null,
+    guild_id: ?Snowflake = null,
+    type: ?MessageReferenceType = null,
+};
+
+pub const MessageReferenceResponse = struct {
+    type: InboundMessageReferenceType,
+    channel_id: Snowflake,
+    guild_id: ?Snowflake = null,
+    message_id: ?Snowflake = null,
+};
+
+pub const MessageStickerItemResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    format_type: json.InboundEnum(resources.StickerFormatTypes),
+};
+
+pub const PollEmoji = struct {
+    animated: ?bool = null,
+    id: ?Snowflake = null,
+    name: ?[]const u8 = null,
+};
+
+pub const PollEmojiCreateRequest = PollEmoji;
+
+pub const PollResultsResponse = struct {
+    answer_counts: []const PollResultsEntryResponse,
+    is_finalized: bool,
+};
+
+pub const RichEmbed = struct {
+    audio: ?RichEmbedAudio = null,
+    author: ?RichEmbedAuthor = null,
+    color: ?i32 = null,
+    description: ?[]const u8 = null,
+    fields: ?[]const RichEmbedField = null,
+    footer: ?RichEmbedFooter = null,
+    image: ?RichEmbedImage = null,
+    provider: ?RichEmbedProvider = null,
+    thumbnail: ?RichEmbedThumbnail = null,
+    timestamp: ?[]const u8 = null,
+    title: ?[]const u8 = null,
+    type: ?[]const u8 = null,
+    url: ?[]const u8 = null,
+    video: ?RichEmbedVideo = null,
+};
+
+pub const UpdateDefaultReactionEmojiRequest = struct {
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+};
+
+pub const WebhookSlackEmbed = struct {
+    author_icon: ?[]const u8 = null,
+    author_link: ?[]const u8 = null,
+    author_name: ?[]const u8 = null,
+    color: ?i32 = null,
+    fields: ?[]const WebhookSlackEmbedField = null,
+    footer: ?[]const u8 = null,
+    footer_icon: ?[]const u8 = null,
+    image_url: ?[]const u8 = null,
+    pretext: ?[]const u8 = null,
+    text: ?[]const u8 = null,
+    thumb_url: ?[]const u8 = null,
+    title: ?[]const u8 = null,
+    title_link: ?[]const u8 = null,
+    ts: ?[]const u8 = null,
+};
