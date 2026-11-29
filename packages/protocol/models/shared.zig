@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const permissions = @import("../permissions.zig");
+const json = @import("../json.zig");
 
 pub const ActionTypes = []const u8;
 pub const AvailableLocalesEnum = []const u8;
@@ -355,3 +356,154 @@ test "keyword metadata arrays decode with ownership by the parse arena" {
     try std.testing.expectEqualStrings("two", parsed.value.keyword_filter[1]);
     try std.testing.expectEqual(@as(usize, 0), parsed.value.allow_list.len);
 }
+
+// Batch 3 shared objects. Cross-layer enums are represented as strings/raw to
+// avoid import cycles; mappings are recorded in evidence.
+pub const ByNWeekday = struct {
+    n: i32,
+    day: json.InboundEnum(RecurrenceRuleWeekdays),
+};
+
+pub const ByNWeekdayResponse = ByNWeekday;
+
+pub const CustomClientThemeResponse = struct {
+    colors: []const []const u8,
+    gradient_angle: i32,
+    base_mix: i32,
+    base_theme: []const u8,
+};
+
+pub const CustomClientThemeShareRequest = struct {
+    colors: []const []const u8,
+    gradient_angle: i32,
+    base_mix: i32,
+    base_theme: ?[]const u8 = null,
+};
+
+pub const DefaultKeywordListTriggerMetadata = struct {
+    allow_list: ?[]const []const u8 = null,
+    presets: ?[]const json.InboundEnum(AutomodKeywordPresetType) = null,
+};
+
+pub const DefaultKeywordListTriggerMetadataResponse = struct {
+    allow_list: []const []const u8,
+    presets: []const json.InboundEnum(AutomodKeywordPresetType),
+};
+
+pub const GatewayBotResponse = struct {
+    url: []const u8,
+    session_start_limit: GatewayBotSessionStartLimitResponse,
+    shards: i32,
+};
+
+pub const GithubUser = struct {
+    id: i64,
+    username: []const u8,
+    avatar_url: ?[]const u8 = null,
+    html_url: ?[]const u8 = null,
+};
+
+pub const GithubCheckSuite = struct {
+    head_sha: []const u8,
+    app: GithubCheckApp,
+    conclusion: ?[]const u8 = null,
+    head_branch: ?[]const u8 = null,
+    pull_requests: ?[]const GithubCheckPullRequest = null,
+};
+
+pub const GithubComment = struct {
+    id: i64,
+    html_url: []const u8,
+    user: GithubUser,
+    body: []const u8,
+    commit_id: ?[]const u8 = null,
+};
+
+pub const GithubCommit = struct {
+    id: []const u8,
+    url: []const u8,
+    message: []const u8,
+    author: GithubAuthor,
+};
+
+pub const GithubDiscussion = struct {
+    title: []const u8,
+    number: i32,
+    html_url: []const u8,
+    user: GithubUser,
+    answer_html_url: ?[]const u8 = null,
+    body: ?[]const u8 = null,
+};
+
+pub const GithubIssue = struct {
+    id: i64,
+    number: i32,
+    html_url: []const u8,
+    user: GithubUser,
+    title: []const u8,
+    body: ?[]const u8 = null,
+    pull_request: ?std.json.Value = null,
+};
+
+pub const GithubRelease = struct {
+    id: i64,
+    tag_name: []const u8,
+    html_url: []const u8,
+    author: GithubUser,
+};
+
+pub const GithubReview = struct {
+    user: GithubUser,
+    html_url: []const u8,
+    state: []const u8,
+    body: ?[]const u8 = null,
+};
+
+pub const InnerErrors = struct {
+    _errors: []const Error,
+};
+
+pub const MultipleChoiceFormFieldResponse = struct {
+    field_type: []const u8,
+    choices: []const []const u8,
+    description: ?[]const u8 = null,
+    label: ?[]const u8 = null,
+    required: ?bool = null,
+    response: ?i32 = null,
+};
+
+pub const ParagraphFormFieldResponse = struct {
+    field_type: []const u8,
+    description: ?[]const u8 = null,
+    label: ?[]const u8 = null,
+    placeholder: ?[]const u8 = null,
+    required: ?bool = null,
+    response: ?[]const u8 = null,
+};
+
+pub const RatelimitedResponse = struct {
+    code: i32,
+    message: []const u8,
+    retry_after: f64,
+    global: bool,
+};
+
+pub const TermsFormFieldResponse = struct {
+    field_type: []const u8,
+    values: []const []const u8,
+    description: ?[]const u8 = null,
+    label: ?[]const u8 = null,
+    required: ?bool = null,
+    response: ?bool = null,
+};
+
+pub const VanityURLResponse = struct {
+    uses: i32,
+    code: ?[]const u8 = null,
+    @"error": ?VanityURLErrorResponse = null,
+};
+
+pub const WidgetSettingsResponse = struct {
+    enabled: bool,
+    channel_id: ?SnowflakeType = null,
+};
