@@ -69,6 +69,15 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const interactions = b.addModule("interactions", .{
+        .root_source_file = b.path("packages/interactions/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "protocol", .module = protocol },
+        },
+    });
+
     // Optional voice capability report. It intentionally has no dependencies;
     // see packages/voice/root.zig and .private/reports/decisions/voice.md.
     const voice = b.addModule("voice", .{
@@ -210,6 +219,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "gateway", .module = gateway },
             .{ .name = "builders", .module = builders },
             .{ .name = "sharding", .module = sharding },
+            .{ .name = "interactions", .module = interactions },
             .{ .name = "voice", .module = voice },
         },
     });
@@ -217,6 +227,9 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run unit tests");
     const protocol_tests = b.addTest(.{ .root_module = protocol });
     test_step.dependOn(&b.addRunArtifact(protocol_tests).step);
+
+    const interactions_tests = b.addTest(.{ .root_module = interactions });
+    test_step.dependOn(&b.addRunArtifact(interactions_tests).step);
     const root_tests = b.addTest(.{ .root_module = diszig });
     test_step.dependOn(&b.addRunArtifact(root_tests).step);
 
@@ -978,6 +991,18 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(public_modal_builder_tests).step);
+
+    const public_command_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/interactions/commands.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_command_tests).step);
 
     const package_check = b.addSystemCommand(&.{ "python", "tools/check_package.py" });
     const package_self_test = b.addSystemCommand(&.{ "python", "tools/check_package.py", "--self-test" });
