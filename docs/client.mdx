@@ -51,3 +51,38 @@ URLs and more than one listener slot per registration. `ownsGuild` exposes the
 documented shard routing without opening a connection. REST and Gateway errors
 propagate from their packages unchanged; the facade does not downgrade protocol
 versions or retry ambiguous writes.
+
+## Resource managers and caches
+
+`client.Managers` owns fixed-capacity caches for users, guilds, channels,
+members, messages and roles. Each cache is bounded at construction, evicts the
+least-recently-used entry on insert, and never allocates or performs I/O during
+a read. A miss returns `.miss` and null; it never fetches from REST. Fetching
+is an explicit caller action using the existing endpoint contracts.
+
+`client.cache.Lookup` distinguishes `miss`, `present`, `partial`,
+`deleted`, `unavailable` and `stale`. Deleted and unavailable entries are
+tombstones: the cache reports why the value is absent instead of pretending the
+resource was never seen. Optional `ttl_ms` marks older entries stale without
+evicting them.
+
+Borrowed values are valid until the next cache mutation or `deinit`. Use
+`snapshot` to clone a value that must outlive an event callback or an
+insertion that may evict it. All cache values own their strings; event arenas
+can be released immediately after `applyGatewayEvent`.
+
+## Event application
+
+`applyGatewayEvent` applies typed guild, channel, thread create/delete, member,
+message, role and user events. Guild deletion with `unavailable: true` becomes
+`.unavailable` and is not treated as permanent deletion; an ordinary delete
+becomes `.deleted`. Message creates store the body, message updates merge only
+the fields present in the payload, and deletes leave tombstones.
+
+Because inbound models use `Presence`, absent, explicit null and values stay
+distinct. `applyMessagePatch` exposes the same rule for caller-driven changes:
+an absent field is preserved, `clear` stores explicit null and `value`
+replaces it. Caches are resource-type scoped; the message cache is globally
+bounded rather than a per-channel ring, and automatic REST refreshing is not
+performed.
+

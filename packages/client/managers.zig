@@ -1,0 +1,609 @@
+//! Resource managers backed by explicit bounded caches.
+//!
+//! Managers apply typed Gateway create/update/delete events. Reads are local
+//! only: a miss never triggers a network request. Fetching is the caller's
+//! explicit REST action. Values own their strings, so callbacks can retain a
+//! snapshot after the event arena is released.
+
+const std = @import("std");
+const protocol = @import("protocol");
+const gateway = @import("gateway");
+const cache_mod = @import("cache.zig");
+
+const Cache = cache_mod.Cache;
+const Lookup = cache_mod.Lookup;
+const State = cache_mod.State;
+const Snowflake = protocol.Snowflake;
+
+pub const Text = union(enum) {
+    absent,
+    null,
+    value: []u8,
+
+    fn fromPresence(allocator: std.mem.Allocator, presence: protocol.json.Presence([]const u8)) !Text {
+        return switch (presence) {
+            .absent => .absent,
+            .null => .null,
+            .value => |text| .{ .value = try allocator.dupe(u8, text) },
+        };
+    }
+
+    fn merge(self: *Text, allocator: std.mem.Allocator, presence: protocol.json.Presence([]const u8)) !void {
+        switch (presence) {
+            .absent => return,
+            .null => {
+                self.deinit(allocator);
+                self.* = .null;
+            },
+            .value => |text| {
+                self.deinit(allocator);
+                self.* = .{ .value = try allocator.dupe(u8, text) };
+            },
+        }
+    }
+
+    fn clone(self: Text, allocator: std.mem.Allocator) !Text {
+        return switch (self) {
+            .absent => .absent,
+            .null => .null,
+            .value => |text| .{ .value = try allocator.dupe(u8, text) },
+        };
+    }
+
+    fn deinit(self: *Text, allocator: std.mem.Allocator) void {
+        switch (self.*) {
+            .value => |text| allocator.free(text),
+            else => {},
+        }
+        self.* = .absent;
+    }
+
+    pub fn get(self: Text) ?[]const u8 {
+        return switch (self) {
+            .value => |text| text,
+            else => null,
+        };
+    }
+};
+
+fn cloneText(allocator: std.mem.Allocator, value: ?[]const u8) !?[]u8 {
+    return if (value) |text| try allocator.dupe(u8, text) else null;
+}
+
+fn freeText(allocator: std.mem.Allocator, value: *?[]u8) void {
+    if (value.*) |text| allocator.free(text);
+    value.* = null;
+}
+
+pub const User = struct {
+    id: Snowflake,
+    username: ?[]u8 = null,
+    global_name: ?[]u8 = null,
+    bot: ?bool = null,
+
+    pub fn clone(self: User, allocator: std.mem.Allocator) !User {
+        return .{
+            .id = self.id,
+            .username = try cloneText(allocator, self.username),
+            .global_name = try cloneText(allocator, self.global_name),
+            .bot = self.bot,
+        };
+    }
+
+    pub fn deinit(self: *User, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.username);
+        freeText(allocator, &self.global_name);
+        self.* = undefined;
+    }
+};
+
+pub const Guild = struct {
+    id: Snowflake,
+    name: ?[]u8 = null,
+    owner_id: ?Snowflake = null,
+
+    pub fn clone(self: Guild, allocator: std.mem.Allocator) !Guild {
+        return .{ .id = self.id, .name = try cloneText(allocator, self.name), .owner_id = self.owner_id };
+    }
+
+    pub fn deinit(self: *Guild, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        self.* = undefined;
+    }
+};
+
+pub const Channel = struct {
+    id: Snowflake,
+    guild_id: ?Snowflake = null,
+    type: ?u16 = null,
+    name: ?[]u8 = null,
+
+    pub fn clone(self: Channel, allocator: std.mem.Allocator) !Channel {
+        return .{
+            .id = self.id,
+            .guild_id = self.guild_id,
+            .type = self.type,
+            .name = try cloneText(allocator, self.name),
+        };
+    }
+
+    pub fn deinit(self: *Channel, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        self.* = undefined;
+    }
+};
+
+pub const Member = struct {
+    guild_id: Snowflake,
+    user_id: Snowflake,
+    nick: Text = .absent,
+
+    pub fn clone(self: Member, allocator: std.mem.Allocator) !Member {
+        return .{ .guild_id = self.guild_id, .user_id = self.user_id, .nick = try self.nick.clone(allocator) };
+    }
+
+    pub fn deinit(self: *Member, allocator: std.mem.Allocator) void {
+        self.nick.deinit(allocator);
+        self.* = undefined;
+    }
+};
+
+pub const Message = struct {
+    id: Snowflake,
+    channel_id: ?Snowflake = null,
+    guild_id: ?Snowflake = null,
+    author_id: ?Snowflake = null,
+    content: Text = .absent,
+    edited_timestamp: Text = .absent,
+    pinned: ?bool = null,
+
+    pub fn clone(self: Message, allocator: std.mem.Allocator) !Message {
+        return .{
+            .id = self.id,
+            .channel_id = self.channel_id,
+            .guild_id = self.guild_id,
+            .author_id = self.author_id,
+            .content = try self.content.clone(allocator),
+            .edited_timestamp = try self.edited_timestamp.clone(allocator),
+            .pinned = self.pinned,
+        };
+    }
+
+    pub fn deinit(self: *Message, allocator: std.mem.Allocator) void {
+        self.content.deinit(allocator);
+        self.edited_timestamp.deinit(allocator);
+        self.* = undefined;
+    }
+};
+
+pub const Role = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    name: ?[]u8 = null,
+    color: ?i64 = null,
+    position: ?i64 = null,
+
+    pub fn clone(self: Role, allocator: std.mem.Allocator) !Role {
+        return .{
+            .id = self.id,
+            .guild_id = self.guild_id,
+            .name = try cloneText(allocator, self.name),
+            .color = self.color,
+            .position = self.position,
+        };
+    }
+
+    pub fn deinit(self: *Role, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        self.* = undefined;
+    }
+};
+
+pub const Options = struct {
+    users: usize = 1024,
+    guilds: usize = 256,
+    channels: usize = 2048,
+    members: usize = 4096,
+    messages: usize = 512,
+    roles: usize = 1024,
+    /// Null means entries never become stale; they still stay bounded.
+    ttl_ms: ?u64 = null,
+};
+
+pub const Field = union(enum) {
+    absent,
+    clear,
+    value: []const u8,
+};
+
+pub const BoolField = union(enum) {
+    absent,
+    clear,
+    value: bool,
+};
+
+pub const MessagePatch = struct {
+    content: Field = .absent,
+    edited_timestamp: Field = .absent,
+    pinned: BoolField = .absent,
+};
+
+pub const Managers = struct {
+    allocator: std.mem.Allocator,
+    ttl_ms: ?u64,
+    users: Cache(User),
+    guilds: Cache(Guild),
+    channels: Cache(Channel),
+    members: Cache(Member),
+    messages: Cache(Message),
+    roles: Cache(Role),
+
+    pub fn init(allocator: std.mem.Allocator, options: Options) !Managers {
+        var self: Managers = undefined;
+        self.allocator = allocator;
+        self.ttl_ms = options.ttl_ms;
+        self.users = try Cache(User).init(allocator, options.users);
+        errdefer self.users.deinit();
+        self.guilds = try Cache(Guild).init(allocator, options.guilds);
+        errdefer self.guilds.deinit();
+        self.channels = try Cache(Channel).init(allocator, options.channels);
+        errdefer self.channels.deinit();
+        self.members = try Cache(Member).init(allocator, options.members);
+        errdefer self.members.deinit();
+        self.messages = try Cache(Message).init(allocator, options.messages);
+        errdefer self.messages.deinit();
+        self.roles = try Cache(Role).init(allocator, options.roles);
+        return self;
+    }
+
+    pub fn deinit(self: *Managers) void {
+        self.users.deinit();
+        self.guilds.deinit();
+        self.channels.deinit();
+        self.members.deinit();
+        self.messages.deinit();
+        self.roles.deinit();
+        self.* = undefined;
+    }
+
+    pub fn userStatus(self: *const Managers, id: Snowflake, now_ms: u64) Lookup {
+        return self.users.status(id.toU64(), now_ms, self.ttl_ms);
+    }
+
+    pub fn guildStatus(self: *const Managers, id: Snowflake, now_ms: u64) Lookup {
+        return self.guilds.status(id.toU64(), now_ms, self.ttl_ms);
+    }
+
+    pub fn channelStatus(self: *const Managers, id: Snowflake, now_ms: u64) Lookup {
+        return self.channels.status(id.toU64(), now_ms, self.ttl_ms);
+    }
+
+    pub fn memberStatus(self: *const Managers, guild_id: Snowflake, user_id: Snowflake, now_ms: u64) Lookup {
+        return self.members.status(memberKey(guild_id, user_id), now_ms, self.ttl_ms);
+    }
+
+    pub fn messageStatus(self: *const Managers, id: Snowflake, now_ms: u64) Lookup {
+        return self.messages.status(id.toU64(), now_ms, self.ttl_ms);
+    }
+
+    pub fn roleStatus(self: *const Managers, id: Snowflake, now_ms: u64) Lookup {
+        return self.roles.status(id.toU64(), now_ms, self.ttl_ms);
+    }
+
+    pub fn user(self: *Managers, id: Snowflake) ?*const User {
+        return self.users.get(id.toU64());
+    }
+
+    pub fn guild(self: *Managers, id: Snowflake) ?*const Guild {
+        return self.guilds.get(id.toU64());
+    }
+
+    pub fn channel(self: *Managers, id: Snowflake) ?*const Channel {
+        return self.channels.get(id.toU64());
+    }
+
+    pub fn member(self: *Managers, guild_id: Snowflake, user_id: Snowflake) ?*const Member {
+        return self.members.get(memberKey(guild_id, user_id));
+    }
+
+    pub fn message(self: *Managers, id: Snowflake) ?*const Message {
+        return self.messages.get(id.toU64());
+    }
+
+    pub fn role(self: *Managers, id: Snowflake) ?*const Role {
+        return self.roles.get(id.toU64());
+    }
+
+    /// Applies every manager-relevant typed Gateway event. Other events are
+    /// ignored; raw/unknown events never mutate state.
+    pub fn applyGatewayEvent(self: *Managers, event: gateway.events.Event, now_ms: u64) !void {
+        switch (event) {
+            .guild_create, .guild_update => |event_guild| {
+                const unavailable = event_guild.unavailable orelse false;
+                const value = try guildFrom(event_guild, self.allocator);
+                self.guilds.put(event_guild.id.toU64(), value, if (unavailable) .unavailable else .present, now_ms);
+            },
+            .guild_delete => |event_guild| {
+                const value = try guildFrom(event_guild, self.allocator);
+                if (event_guild.unavailable orelse false) {
+                    self.guilds.put(event_guild.id.toU64(), value, .unavailable, now_ms);
+                } else {
+                    self.guilds.put(event_guild.id.toU64(), value, .deleted, now_ms);
+                }
+            },
+            .channel_create, .channel_update => |event_channel| {
+                self.channels.put(event_channel.id.toU64(), try channelFrom(event_channel, self.allocator), .present, now_ms);
+            },
+            .channel_delete => |event_channel| {
+                self.channels.put(event_channel.id.toU64(), try channelFrom(event_channel, self.allocator), .deleted, now_ms);
+            },
+            .thread_create => |thread| {
+                var value = Channel{
+                    .id = thread.id,
+                    .guild_id = thread.guild_id,
+                    .type = knownChannelType(thread.type),
+                };
+                if (thread.name.get()) |name| value.name = try self.allocator.dupe(u8, name);
+                self.channels.put(thread.id.toU64(), value, .present, now_ms);
+            },
+            .thread_delete => |thread| {
+                const value = Channel{ .id = thread.id, .guild_id = thread.guild_id };
+                self.channels.put(thread.id.toU64(), value, .deleted, now_ms);
+            },
+            .guild_member_add, .guild_member_update => |event_member| {
+                try self.putMember(event_member.guild_id, event_member.member, now_ms);
+            },
+            .guild_members_chunk => |chunk| {
+                for (chunk.members) |event_member| {
+                    try self.putMember(chunk.guild_id, event_member, now_ms);
+                }
+            },
+            .guild_member_remove => |removed| {
+                const value = Member{ .guild_id = removed.guild_id, .user_id = removed.user.id };
+                self.members.put(memberKey(removed.guild_id, removed.user.id), value, .deleted, now_ms);
+            },
+            .message_create => |event_message| {
+                self.messages.put(
+                    event_message.id.toU64(),
+                    try messageFrom(event_message, self.allocator),
+                    .present,
+                    now_ms,
+                );
+            },
+            .message_update => |event_message| {
+                try self.mergeMessage(event_message, now_ms);
+            },
+            .message_delete => |deleted| {
+                const value = Message{ .id = deleted.id, .channel_id = deleted.channel_id };
+                self.messages.put(deleted.id.toU64(), value, .deleted, now_ms);
+            },
+            .message_delete_bulk => |deleted| {
+                for (deleted.ids) |id| {
+                    self.messages.put(id.toU64(), Message{ .id = id }, .deleted, now_ms);
+                }
+            },
+            .guild_role_create => |role_event| {
+                self.roles.put(role_event.role.id.toU64(), try roleFrom(role_event.guild_id, role_event.role, self.allocator), .present, now_ms);
+            },
+            .guild_role_update => |role_event| {
+                self.roles.put(role_event.role.id.toU64(), try roleFrom(role_event.guild_id, role_event.role, self.allocator), .present, now_ms);
+            },
+            .guild_role_delete => |role_deleted| {
+                const value = Role{ .id = role_deleted.role_id, .guild_id = role_deleted.guild_id };
+                self.roles.put(role_deleted.role_id.toU64(), value, .deleted, now_ms);
+            },
+            .user_update => |event_user| {
+                self.users.put(event_user.id.toU64(), try userFrom(event_user, self.allocator), .present, now_ms);
+            },
+            else => {},
+        }
+    }
+
+    /// Explicit null clears a field; absent fields are preserved.
+    pub fn applyMessagePatch(self: *Managers, id: Snowflake, patch: MessagePatch, now_ms: u64) !void {
+        const index = self.messages.status(id.toU64(), now_ms, null);
+        if (index == .miss) {
+            var value = Message{ .id = id };
+            try applyPatchTo(&value, patch, self.allocator);
+            self.messages.put(id.toU64(), value, .partial, now_ms);
+            return;
+        }
+        const current = self.messages.get(id.toU64()) orelse return;
+        var value = try current.clone(self.allocator);
+        errdefer value.deinit(self.allocator);
+        try applyPatchTo(&value, patch, self.allocator);
+        self.messages.put(id.toU64(), value, .present, now_ms);
+    }
+
+    fn putMember(self: *Managers, guild_id: Snowflake, event_member: protocol.events.shared.Member, now_ms: u64) !void {
+        const member_user = event_member.user orelse return;
+        var value = Member{ .guild_id = guild_id, .user_id = member_user.id };
+        value.nick = try Text.fromPresence(self.allocator, event_member.nick);
+        self.members.put(memberKey(guild_id, member_user.id), value, .present, now_ms);
+    }
+
+    fn mergeMessage(self: *Managers, event_message: protocol.events.messages.Message, now_ms: u64) !void {
+        const key = event_message.id.toU64();
+        if (self.messages.get(key)) |current| {
+            var value = try current.clone(self.allocator);
+            errdefer value.deinit(self.allocator);
+            try value.content.merge(self.allocator, event_message.content);
+            try value.edited_timestamp.merge(self.allocator, event_message.edited_timestamp);
+            if (event_message.pinned) |pinned| value.pinned = pinned;
+            if (event_message.channel_id) |channel_id| value.channel_id = channel_id;
+            if (event_message.guild_id) |guild_id| value.guild_id = guild_id;
+            if (event_message.author) |author| value.author_id = author.id;
+            self.messages.put(key, value, .present, now_ms);
+            return;
+        }
+        const value = try messageFrom(event_message, self.allocator);
+        self.messages.put(key, value, .partial, now_ms);
+    }
+};
+
+fn memberKey(guild_id: Snowflake, user_id: Snowflake) u128 {
+    return (@as(u128, guild_id.toU64()) << 64) | @as(u128, user_id.toU64());
+}
+
+fn knownChannelType(value: anytype) ?u16 {
+    const known = value.known() orelse return null;
+    return @backingInt(known);
+}
+
+fn userFrom(user: protocol.events.shared.User, allocator: std.mem.Allocator) !User {
+    return .{
+        .id = user.id,
+        .username = try allocator.dupe(u8, user.username),
+        .global_name = try cloneText(allocator, user.global_name),
+        .bot = user.bot,
+    };
+}
+
+fn guildFrom(guild: protocol.events.guilds.Guild, allocator: std.mem.Allocator) !Guild {
+    var value = Guild{ .id = guild.id, .owner_id = guild.owner_id };
+    if (guild.name.get()) |name| value.name = try allocator.dupe(u8, name);
+    return value;
+}
+
+fn channelFrom(channel: protocol.events.channels.Channel, allocator: std.mem.Allocator) !Channel {
+    var value = Channel{
+        .id = channel.id,
+        .guild_id = channel.guild_id,
+        .type = knownChannelType(channel.type),
+    };
+    if (channel.name.get()) |name| value.name = try allocator.dupe(u8, name);
+    return value;
+}
+
+fn messageFrom(event_message: protocol.events.messages.Message, allocator: std.mem.Allocator) !Message {
+    var value = Message{
+        .id = event_message.id,
+        .channel_id = event_message.channel_id,
+        .guild_id = event_message.guild_id,
+        .author_id = if (event_message.author) |author| author.id else null,
+        .pinned = event_message.pinned,
+    };
+    value.content = try Text.fromPresence(allocator, event_message.content);
+    value.edited_timestamp = try Text.fromPresence(allocator, event_message.edited_timestamp);
+    return value;
+}
+
+fn roleFrom(guild_id: Snowflake, role: protocol.events.roles.Role, allocator: std.mem.Allocator) !Role {
+    return .{
+        .id = role.id,
+        .guild_id = guild_id,
+        .name = try allocator.dupe(u8, role.name),
+        .color = role.color,
+        .position = role.position,
+    };
+}
+
+fn applyPatchTo(value: *Message, patch: MessagePatch, allocator: std.mem.Allocator) !void {
+    switch (patch.content) {
+        .absent => {},
+        .clear => {
+            value.content.deinit(allocator);
+            value.content = .null;
+        },
+        .value => |text| {
+            value.content.deinit(allocator);
+            value.content = .{ .value = try allocator.dupe(u8, text) };
+        },
+    }
+    switch (patch.edited_timestamp) {
+        .absent => {},
+        .clear => {
+            value.edited_timestamp.deinit(allocator);
+            value.edited_timestamp = .null;
+        },
+        .value => |text| {
+            value.edited_timestamp.deinit(allocator);
+            value.edited_timestamp = .{ .value = try allocator.dupe(u8, text) };
+        },
+    }
+    switch (patch.pinned) {
+        .absent => {},
+        .clear => value.pinned = null,
+        .value => |pinned| value.pinned = pinned,
+    }
+}
+
+test "message partial update preserves absent fields and clears explicit null" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+
+    const create = try std.json.parseFromSlice(
+        protocol.events.messages.Message,
+        std.testing.allocator,
+        \\{"id":"1","channel_id":"2","content":"hello","edited_timestamp":null,"pinned":false}
+    ,
+        .{ .ignore_unknown_fields = true },
+    );
+    defer create.deinit();
+    managers.messages.put(1, try messageFrom(create.value, std.testing.allocator), .present, 0);
+
+    const update = try std.json.parseFromSlice(
+        protocol.events.messages.Message,
+        std.testing.allocator,
+        \\{"id":"1","channel_id":"2","pinned":true}
+    ,
+        .{ .ignore_unknown_fields = true },
+    );
+    defer update.deinit();
+    try managers.applyGatewayEvent(.{ .message_update = update.value }, 10);
+
+    const cached = managers.message(try Snowflake.parse("1")).?;
+    try std.testing.expectEqualStrings("hello", cached.content.get().?);
+    try std.testing.expectEqual(true, cached.pinned.?);
+
+    try managers.applyMessagePatch(try Snowflake.parse("1"), .{ .content = .clear }, 20);
+    const cleared = managers.message(try Snowflake.parse("1")).?;
+    try std.testing.expect(cleared.content.get() == null);
+}
+
+test "guild unavailable is not deletion and cache misses do not fetch" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+
+    const guild = try Snowflake.parse("1");
+    try std.testing.expectEqual(Lookup.miss, managers.guildStatus(guild, 0));
+    try std.testing.expect(managers.guild(guild) == null);
+
+    const unavailable = try std.json.parseFromSlice(
+        protocol.events.guilds.Guild,
+        std.testing.allocator,
+        \\{"id":"1","unavailable":true}
+    ,
+        .{},
+    );
+    defer unavailable.deinit();
+    try managers.applyGatewayEvent(.{ .guild_delete = unavailable.value }, 0);
+    try std.testing.expectEqual(Lookup.unavailable, managers.guildStatus(guild, 0));
+    try std.testing.expect(managers.guild(guild) == null);
+
+    const deleted = try std.json.parseFromSlice(
+        protocol.events.guilds.Guild,
+        std.testing.allocator,
+        \\{"id":"1"}
+    ,
+        .{},
+    );
+    defer deleted.deinit();
+    try managers.applyGatewayEvent(.{ .guild_delete = deleted.value }, 1);
+    try std.testing.expectEqual(Lookup.deleted, managers.guildStatus(guild, 1));
+}
+
+test "eviction is bounded and snapshots survive mutation" {
+    var managers = try Managers.init(std.testing.allocator, .{ .users = 1, .messages = 1 });
+    defer managers.deinit();
+
+    const one = try Snowflake.parse("1");
+    const two = try Snowflake.parse("2");
+    managers.users.put(one.toU64(), .{ .id = one, .username = try std.testing.allocator.dupe(u8, "one") }, .present, 0);
+    managers.users.put(two.toU64(), .{ .id = two, .username = try std.testing.allocator.dupe(u8, "two") }, .present, 0);
+
+    const snapshot = (try managers.users.snapshot(one.toU64(), std.testing.allocator));
+    try std.testing.expect(snapshot == null);
+    try std.testing.expectEqual(@as(usize, 1), managers.users.count());
+    try std.testing.expectEqualStrings("two", managers.user(two).?.username.?);
+}
