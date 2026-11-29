@@ -143,3 +143,217 @@ test "unknown inbound command enum is retained" {
     try std.testing.expectEqual(@as(?ApplicationCommandType, null), parsed.value.known());
     try std.testing.expectEqual(@as(i64, 99), parsed.value.raw.integer);
 }
+
+// Batch 2 option, permission and autocomplete objects. Slices borrow JSON.
+const Snowflake = @import("../snowflake.zig").Snowflake;
+const channels = @import("channels.zig");
+
+pub const ApplicationCommandOptionIntegerChoice = struct {
+    name: []const u8,
+    name_localizations: ?std.json.Value = null,
+    value: i64,
+};
+
+pub const ApplicationCommandOptionIntegerChoiceResponse = struct {
+    name: []const u8,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    value: i64,
+};
+
+pub const ApplicationCommandAttachmentOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    file_types: ?[]const []const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandAttachmentOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    file_types: ?[]const []const u8 = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandBooleanOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandBooleanOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandChannelOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    channel_types: ?[]const channels.ChannelTypes = null,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandChannelOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    channel_types: ?[]const channels.InboundChannelTypes = null,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandMentionableOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandMentionableOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandNumberOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    autocomplete: ?bool = null,
+    choices: ?[]const ApplicationCommandOptionNumberChoice = null,
+    description_localizations: ?std.json.Value = null,
+    max_value: ?f64 = null,
+    min_value: ?f64 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandNumberOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    autocomplete: ?bool = null,
+    choices: ?[]const ApplicationCommandOptionNumberChoiceResponse = null,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    max_value: ?f64 = null,
+    min_value: ?f64 = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandRoleOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandRoleOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandStringOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    autocomplete: ?bool = null,
+    choices: ?[]const ApplicationCommandOptionStringChoice = null,
+    description_localizations: ?std.json.Value = null,
+    max_length: ?i64 = null,
+    min_length: ?i64 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandStringOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    autocomplete: ?bool = null,
+    choices: ?[]const ApplicationCommandOptionStringChoiceResponse = null,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    max_length: ?i64 = null,
+    min_length: ?i64 = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandUserOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandUserOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandPermission = struct {
+    id: Snowflake,
+    type: InboundApplicationCommandPermissionType,
+    permission: bool,
+};
+
+/// The schema's response shape is identical to `ApplicationCommandPermission`.
+pub const CommandPermissionResponse = ApplicationCommandPermission;
+
+pub const InteractionApplicationCommandAutocompleteCallbackNumberData = struct {
+    choices: ?[]const ApplicationCommandOptionNumberChoice = null,
+};
+
+pub const InteractionApplicationCommandAutocompleteCallbackStringData = struct {
+    choices: ?[]const ApplicationCommandOptionStringChoice = null,
+};

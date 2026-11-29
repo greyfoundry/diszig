@@ -3,6 +3,7 @@
 const std = @import("std");
 const diszig = @import("diszig");
 const commands = diszig.protocol.models.commands;
+const channels = diszig.protocol.models.channels;
 
 test "every listed schema is exported" {
     _ = commands.ApplicationCommandHandler;
@@ -96,4 +97,60 @@ test "allocation failure while parsing localizations is leak free" {
         parseChoice,
         .{"{\"name\":\"choice\",\"name_localizations\":{\"fr\":\"choix\",\"de\":\"auswahl\"},\"value\":\"v\"}"},
     );
+}
+
+test "batch 2 option responses preserve unknown channel types" {
+    var channel = try std.json.parseFromSlice(commands.ApplicationCommandChannelOptionResponse, std.testing.allocator,
+        \\{"type":7,"name":"where","description":"Channel","channel_types":[0,99],"required":true}
+    , .{ .ignore_unknown_fields = true });
+    defer channel.deinit();
+    try std.testing.expectEqual(commands.ApplicationCommandOptionType.channel, channel.value.type.known().?);
+    try std.testing.expectEqual(@as(usize, 2), channel.value.channel_types.?.len);
+    try std.testing.expectEqual(@as(?channels.ChannelTypes, null), channel.value.channel_types.?[1].known());
+}
+
+test "batch 2 number, string and attachment options parse" {
+    var number = try std.json.parseFromSlice(commands.ApplicationCommandNumberOptionResponse, std.testing.allocator,
+        \\{"type":10,"name":"amount","description":"Amount","min_value":1.5,"max_value":9.5,"autocomplete":false}
+    , .{ .ignore_unknown_fields = true });
+    defer number.deinit();
+    try std.testing.expectEqual(@as(f64, 9.5), number.value.max_value.?);
+    try std.testing.expectEqual(false, number.value.autocomplete.?);
+
+    var string = try std.json.parseFromSlice(commands.ApplicationCommandStringOption, std.testing.allocator,
+        \\{"type":3,"name":"text","description":"Text","min_length":1,"max_length":100}
+    , .{ .ignore_unknown_fields = true });
+    defer string.deinit();
+    try std.testing.expectEqual(@as(i64, 100), string.value.max_length.?);
+
+    var attachment = try std.json.parseFromSlice(commands.ApplicationCommandAttachmentOption, std.testing.allocator,
+        \\{"type":11,"name":"file","description":"File","file_types":["image",".pdf"]}
+    , .{ .ignore_unknown_fields = true });
+    defer attachment.deinit();
+    try std.testing.expectEqual(@as(usize, 2), attachment.value.file_types.?.len);
+}
+
+test "batch 2 required fields and permissions are explicit" {
+    try std.testing.expectError(
+        error.MissingField,
+        std.json.parseFromSlice(commands.ApplicationCommandBooleanOptionResponse, std.testing.allocator,
+            \\{"type":5,"description":"Missing name"}
+        , .{ .ignore_unknown_fields = true }),
+    );
+
+    var permission = try std.json.parseFromSlice(commands.CommandPermissionResponse, std.testing.allocator,
+        \\{"id":"1","type":3,"permission":false}
+    , .{ .ignore_unknown_fields = true });
+    defer permission.deinit();
+    try std.testing.expectEqual(commands.ApplicationCommandPermissionType.channel, permission.value.type.known().?);
+    try std.testing.expectEqual(false, permission.value.permission);
+
+    var autocomplete = try std.json.parseFromSlice(
+        commands.InteractionApplicationCommandAutocompleteCallbackStringData,
+        std.testing.allocator,
+        "{\"choices\":[{\"name\":\"a\",\"value\":\"b\"}]}",
+        .{ .ignore_unknown_fields = true },
+    );
+    defer autocomplete.deinit();
+    try std.testing.expectEqual(@as(usize, 1), autocomplete.value.choices.?.len);
 }
