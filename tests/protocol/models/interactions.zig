@@ -101,9 +101,7 @@ test "allocation failure while parsing eligibility is leak free" {
 }
 
 test "interactions batch 3 social eligibility callback request" {
-    var parsed = try std.json.parseFromSlice(
-        interactions.SocialLayerSKUPurchaseEligibilityInteractionCallbackRequest,
-        std.testing.allocator,
+    var parsed = try std.json.parseFromSlice(interactions.SocialLayerSKUPurchaseEligibilityInteractionCallbackRequest, std.testing.allocator,
         \\{"type":13,"data":{"eligible":true}}
     , .{ .ignore_unknown_fields = true });
     defer parsed.deinit();
