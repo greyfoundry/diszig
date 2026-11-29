@@ -1,0 +1,272 @@
+//! Thin client facade.
+//!
+//! One `Client` owns one REST client and, optionally, one Gateway session. It
+//! composes the existing packages and does not reimplement protocol logic. A
+//! REST-only client never initializes WebSocket code. Multi-shard applications
+//! create one facade per shard and keep the same callbacks; hybrid process
+//! management remains a separate package.
+//!
+//! Ownership: every option slice and token is borrowed for the client lifetime.
+//! `deinit` stops the heartbeat thread, joins it, releases the session, closes
+//! the REST client and drops listeners. Listener callbacks borrow decoded event
+//! data only for the call.
+
+const std = @import("std");
+const protocol = @import("protocol");
+const rest = @import("rest");
+const gateway = @import("gateway");
+const sharding = @import("sharding");
+
+pub const max_listeners = 16;
+pub const default_max_event_bytes: usize = 1024 * 1024;
+
+pub const Error = error{
+    MultipleShardsUnsupported,
+    RestOnly,
+    TooManyListeners,
+} || sharding.assignment.Error;
+
+pub const Callback = *const fn (context: *anyopaque, event: gateway.events.Event) anyerror!void;
+
+pub const Listener = struct {
+    context: *anyopaque,
+    callback: Callback,
+};
+
+pub const GatewayOptions = struct {
+    /// Borrowed for the lifetime of the client.
+    url: []const u8,
+    identify: gateway.Identify,
+    compression: gateway.Compression = .none,
+    max_payload_bytes: usize = 16 * 1024 * 1024,
+    handshake_timeout_ms: u32 = 10_000,
+    initial_jitter: ?f64 = null,
+    start_heartbeat: bool = true,
+};
+
+pub const Options = struct {
+    rest: rest.client.Options = .{},
+    /// Null keeps the client REST-only; no WebSocket initialization occurs.
+    gateway: ?GatewayOptions = null,
+    shard_id: u16 = 0,
+    shard_total: u16 = 1,
+    max_event_bytes: usize = default_max_event_bytes,
+};
+
+pub const PumpResult = enum {
+    handled,
+    ignored,
+    closed,
+    reconnect_required,
+};
+
+pub const Client = struct {
+    allocator: std.mem.Allocator,
+    io: std.Io,
+    rest: rest.client.Client,
+    gateway: ?*gateway.Session,
+    shard: sharding.ShardId,
+    shard_set: sharding.ShardSet,
+    max_event_bytes: usize,
+    listeners: [max_listeners]Listener = undefined,
+    listener_count: usize = 0,
+
+    pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
+        const shard = try sharding.ShardId.init(options.shard_id, options.shard_total);
+        const shard_set = try sharding.ShardSet.subset(options.shard_total, &.{options.shard_id});
+
+        var self = Client{
+            .allocator = allocator,
+            .io = io,
+            .rest = try rest.client.Client.init(allocator, io, options.rest),
+            .gateway = null,
+            .shard = shard,
+            .shard_set = shard_set,
+            .max_event_bytes = options.max_event_bytes,
+        };
+        errdefer self.rest.deinit();
+
+        if (options.gateway) |gateway_options| {
+            const url = try gateway.Url.parse(gateway_options.url);
+            const session = try allocator.create(gateway.Session);
+            session.* = gateway.Session.connect(allocator, io, .{
+                .transport = .{
+                    .url = url,
+                    .compression = gateway_options.compression,
+                    .max_message_bytes = gateway_options.max_payload_bytes,
+                    .handshake_timeout_ms = gateway_options.handshake_timeout_ms,
+                },
+                .initial_jitter = gateway_options.initial_jitter,
+                .max_payload_bytes = gateway_options.max_payload_bytes,
+            }) catch |err| {
+                allocator.destroy(session);
+                return err;
+            };
+            errdefer {
+                session.deinit();
+                allocator.destroy(session);
+            }
+
+            var identify = gateway_options.identify;
+            identify.shard = .{ shard.id, shard.total };
+            try session.sendIdentify(identify);
+            if (gateway_options.start_heartbeat) try session.startHeartbeat();
+            self.gateway = session;
+        }
+
+        return self;
+    }
+
+    pub fn deinit(self: *Client) void {
+        if (self.gateway) |session| {
+            session.deinit();
+            self.allocator.destroy(session);
+            self.gateway = null;
+        }
+        self.rest.deinit();
+        self.listener_count = 0;
+        self.* = undefined;
+    }
+
+    pub fn isRestOnly(self: *const Client) bool {
+        return self.gateway == null;
+    }
+
+    pub fn shardId(self: *const Client) sharding.ShardId {
+        return self.shard;
+    }
+
+    pub fn ownsGuild(self: *const Client, guild_id: protocol.Snowflake) bool {
+        return self.shard_set.routeOwned(guild_id) != null;
+    }
+
+    pub fn subscribe(self: *Client, context: *anyopaque, callback: Callback) Error!void {
+        if (self.listener_count == max_listeners) return error.TooManyListeners;
+        self.listeners[self.listener_count] = .{ .context = context, .callback = callback };
+        self.listener_count += 1;
+    }
+
+    /// Decodes one dispatch and calls listeners in registration order. An empty
+    /// registry is a safe no-op. Unknown events are delivered as `.raw`.
+    pub fn dispatch(self: *Client, allocator: std.mem.Allocator, event: gateway.dispatch.Event) !usize {
+        var arena = std.heap.ArenaAllocator.init(allocator);
+        defer arena.deinit();
+        const decoded = try gateway.events.decode(
+            arena.allocator(),
+            event.name,
+            event.sequence,
+            event.payload,
+            self.max_event_bytes,
+        );
+        var called: usize = 0;
+        for (self.listeners[0..self.listener_count]) |listener| {
+            try listener.callback(listener.context, decoded);
+            called += 1;
+        }
+        return called;
+    }
+
+    /// Reads one Gateway frame. The caller owns the I/O thread; no handler blocks
+    /// the acknowledgement because Gateway has no HTTP acknowledgement.
+    pub fn pump(self: *Client, allocator: std.mem.Allocator) !PumpResult {
+        const session = self.gateway orelse return error.RestOnly;
+        const detailed = try session.nextDetailed();
+        switch (detailed.message.kind) {
+            .close => return .closed,
+            .binary => return .ignored,
+            .text => {
+                const parsed = detailed.parsed orelse return .ignored;
+                switch (parsed.kind) {
+                    .dispatch => {
+                        _ = try self.dispatch(allocator, .{
+                            .name = parsed.name(),
+                            .sequence = parsed.sequence,
+                            .payload = detailed.message.data,
+                        });
+                        return .handled;
+                    },
+                    .reconnect, .invalid_session => return .reconnect_required,
+                    else => return .ignored,
+                }
+            },
+        }
+    }
+};
+
+const TestListener = struct {
+    calls: usize = 0,
+    raw: bool = false,
+    name: []const u8 = "",
+};
+
+fn testCallback(context: *anyopaque, event: gateway.events.Event) anyerror!void {
+    const state: *TestListener = @ptrCast(@alignCast(context));
+    state.calls += 1;
+    switch (event) {
+        .raw => |raw| {
+            state.raw = true;
+            state.name = raw.name;
+        },
+        else => {},
+    }
+}
+
+test "REST-only init never initializes a session" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+    try std.testing.expect(client.isRestOnly());
+    try std.testing.expectEqual(@as(u16, 0), client.shardId().id);
+    try std.testing.expectEqual(@as(u16, 1), client.shardId().total);
+    try std.testing.expectError(error.RestOnly, client.pump(std.testing.allocator));
+}
+
+test "unknown events dispatch as raw and an empty registry is safe" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    const raw_event = gateway.dispatch.Event{
+        .name = "FUTURE_EVENT",
+        .sequence = 7,
+        .payload = "{\"op\":0,\"t\":\"FUTURE_EVENT\",\"s\":7,\"d\":{}}",
+    };
+    try std.testing.expectEqual(@as(usize, 0), try client.dispatch(std.testing.allocator, raw_event));
+
+    var state = TestListener{};
+    try client.subscribe(&state, testCallback);
+    try std.testing.expectEqual(@as(usize, 1), try client.dispatch(std.testing.allocator, raw_event));
+    try std.testing.expect(state.raw);
+    try std.testing.expectEqualStrings("FUTURE_EVENT", state.name);
+}
+
+test "listener bound and shard validation" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    var marker: u8 = 0;
+    var index: usize = 0;
+    while (index < max_listeners) : (index += 1) {
+        try client.subscribe(&marker, testCallback);
+    }
+    try std.testing.expectError(error.TooManyListeners, client.subscribe(&marker, testCallback));
+
+    try std.testing.expectError(
+        error.InvalidTotal,
+        Client.init(std.testing.allocator, std.testing.io, .{ .shard_total = 0 }),
+    );
+    try std.testing.expectError(
+        error.OutOfRangeShard,
+        Client.init(std.testing.allocator, std.testing.io, .{ .shard_id = 2, .shard_total = 2 }),
+    );
+}
+
+test "guild ownership uses the documented shard formula" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{
+        .shard_id = 1,
+        .shard_total = 2,
+    });
+    defer client.deinit();
+
+    const guild = try protocol.Snowflake.parse("41771983423143937");
+    const expected = (41771983423143937 >> 22) % 2;
+    try std.testing.expectEqual(expected == 1, client.ownsGuild(guild));
+}

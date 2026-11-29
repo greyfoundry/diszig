@@ -78,6 +78,18 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const client_mod = b.addModule("client", .{
+        .root_source_file = b.path("packages/client/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "protocol", .module = protocol },
+            .{ .name = "rest", .module = rest },
+            .{ .name = "gateway", .module = gateway },
+            .{ .name = "sharding", .module = sharding },
+        },
+    });
+
     // Optional voice capability report. It intentionally has no dependencies;
     // see packages/voice/root.zig and .private/reports/decisions/voice.md.
     const voice = b.addModule("voice", .{
@@ -220,6 +232,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "builders", .module = builders },
             .{ .name = "sharding", .module = sharding },
             .{ .name = "interactions", .module = interactions },
+            .{ .name = "client", .module = client_mod },
             .{ .name = "voice", .module = voice },
         },
     });
@@ -230,6 +243,9 @@ pub fn build(b: *std.Build) void {
 
     const interactions_tests = b.addTest(.{ .root_module = interactions });
     test_step.dependOn(&b.addRunArtifact(interactions_tests).step);
+
+    const client_tests = b.addTest(.{ .root_module = client_mod });
+    test_step.dependOn(&b.addRunArtifact(client_tests).step);
     const root_tests = b.addTest(.{ .root_module = diszig });
     test_step.dependOn(&b.addRunArtifact(root_tests).step);
 
@@ -1040,6 +1056,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_application_webhook_tests).step);
 
+    const public_client_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/client/client.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_client_tests).step);
+
     const package_check = b.addSystemCommand(&.{ "python", "tools/check_package.py" });
     const package_self_test = b.addSystemCommand(&.{ "python", "tools/check_package.py", "--self-test" });
     const repository_check = b.addSystemCommand(&.{ "python", "tools/check_repository.py" });
@@ -1162,6 +1190,20 @@ pub fn build(b: *std.Build) void {
     });
     examples_step.dependOn(&b.addInstallArtifact(http_interaction_example, .{}).step);
     check_step.dependOn(&http_interaction_example.step);
+
+    const basic_bot_example = b.addExecutable(.{
+        .name = "basic_bot_example",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/basic_bot.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    examples_step.dependOn(&b.addInstallArtifact(basic_bot_example, .{}).step);
+    check_step.dependOn(&basic_bot_example.step);
 
     const probe_step = b.step("transport-probe", "Build the local REST transport probe");
     const probe = b.addExecutable(.{

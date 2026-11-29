@@ -1,0 +1,53 @@
+# Client
+
+`client.Client` is a thin facade over the existing REST, Gateway, sharding and
+interaction layers. It does not duplicate protocol parsing, rate limiting,
+heartbeat or builder logic.
+
+## Modes
+
+`Client.init` always creates a REST client. When `Options.gateway` is null the
+facade is REST-only and never initializes a WebSocket or heartbeat thread.
+Supplying `GatewayOptions` parses the borrowed URL, connects one Gateway
+session, sends the documented Identify with the configured shard and starts the
+heartbeat by default. One client owns one shard; applications create one facade
+per shard with the same callbacks. Hybrid process supervision remains a
+separate package.
+
+REST-only, HTTP interaction and bot entrypoints share the same root import:
+`@import("diszig").client.Client`.
+
+## Ownership and shutdown
+
+All option slices, URLs, tokens and listener contexts are borrowed for the
+client lifetime. `deinit` stops and joins the heartbeat thread, releases the
+session, closes the REST client and clears the listener list. No handler runs
+during shutdown; close the session from the owner that is blocked in `pump` if
+the caller needs immediate cancellation.
+
+The facade has no hidden global state, telemetry or mandatory voice/hybrid
+initialization.
+
+## Events
+
+`subscribe` registers up to 16 listeners with a context pointer and a callback
+receiving `gateway.events.Event`. Listener order is registration order and
+`dispatch` stops at the first error. Decoded data is arena-scoped to the
+callback; copy it to retain it.
+
+`dispatch` decodes an already-received dispatch queue event. Unknown names
+arrive as `.raw` with the original envelope, so new Discord events never fail
+the dispatcher. An empty listener list is a deliberate no-op.
+
+`pump` reads one Gateway frame on the caller's I/O thread. Dispatch frames go
+through the same `dispatch` path; close returns `.closed`, Reconnect and
+Invalid Session return `.reconnect_required`, and other frames are `.ignored`.
+A REST-only client returns `error.RestOnly` instead of blocking.
+
+## Errors and shards
+
+Construction rejects zero/out-of-range shard totals and ids, malformed Gateway
+URLs and more than one listener slot per registration. `ownsGuild` exposes the
+documented shard routing without opening a connection. REST and Gateway errors
+propagate from their packages unchanged; the facade does not downgrade protocol
+versions or retry ambiguous writes.
