@@ -357,3 +357,42 @@ pub const InteractionApplicationCommandAutocompleteCallbackNumberData = struct {
 pub const InteractionApplicationCommandAutocompleteCallbackStringData = struct {
     choices: ?[]const ApplicationCommandOptionStringChoice = null,
 };
+
+pub const ApplicationCommandIntegerOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    autocomplete: ?bool = null,
+    choices: ?[]const ApplicationCommandOptionIntegerChoice = null,
+    description_localizations: ?std.json.Value = null,
+    max_value: ?i64 = null,
+    min_value: ?i64 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandIntegerOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    autocomplete: ?bool = null,
+    choices: ?[]const ApplicationCommandOptionIntegerChoiceResponse = null,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    max_value: ?i64 = null,
+    min_value: ?i64 = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    required: ?bool = null,
+};
+
+pub const CommandPermissionsResponse = struct {
+    id: Snowflake,
+    application_id: Snowflake,
+    guild_id: Snowflake,
+    permissions: []const CommandPermissionResponse,
+};
+
+pub const InteractionApplicationCommandAutocompleteCallbackIntegerData = struct {
+    choices: ?[]const ApplicationCommandOptionIntegerChoice = null,
+};

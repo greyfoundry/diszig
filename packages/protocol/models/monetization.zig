@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const json = @import("../json.zig");
+const Snowflake = @import("../snowflake.zig").Snowflake;
 
 pub const EntitlementOwnerTypes = enum(u8) {
     guild = 1,
@@ -70,3 +71,39 @@ test "unknown inbound monetization enum is retained" {
     try std.testing.expectEqual(@as(?EntitlementTypes, null), parsed.value.known());
     try std.testing.expectEqual(@as(i64, 99), parsed.value.raw.integer);
 }
+
+pub const CreateEntitlementRequestData = struct {
+    sku_id: Snowflake,
+    owner_id: Snowflake,
+    owner_type: EntitlementOwnerTypes,
+};
+
+pub const EntitlementResponse = struct {
+    id: Snowflake,
+    sku_id: Snowflake,
+    application_id: Snowflake,
+    type: InboundEntitlementTypes,
+    deleted: bool,
+    starts_at: ?[]const u8,
+    ends_at: ?[]const u8,
+    user_id: ?Snowflake,
+    consumed: ?bool = null,
+    fulfilled_at: ?[]const u8 = null,
+    fulfillment_status: ?InboundEntitlementTenantFulfillmentStatusResponse = null,
+    gifter_user_id: ?Snowflake = null,
+    guild_id: ?Snowflake = null,
+    parent_id: ?Snowflake = null,
+};
+
+pub const SubscriptionResponse = struct {
+    id: Snowflake,
+    user_id: Snowflake,
+    sku_ids: []const Snowflake,
+    renewal_sku_ids: []const Snowflake,
+    entitlement_ids: []const Snowflake,
+    current_period_start: []const u8,
+    current_period_end: []const u8,
+    status: InboundSubscriptionResponseStatusType,
+    canceled_at: ?[]const u8,
+    country: ?[]const u8 = null,
+};

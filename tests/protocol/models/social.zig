@@ -73,3 +73,14 @@ test "allocation failure while parsing user info strings is leak free" {
         .{"{\"sub\":\"s\",\"email\":\"a@b\",\"preferred_username\":\"u\",\"picture\":\"https://x\",\"locale\":\"en-US\"}"},
     );
 }
+
+test "social batch 2 lobby member models parse" {
+    var member = try std.json.parseFromSlice(social.LobbyMemberResponse, std.testing.allocator,
+        \\{"id":"1","metadata":{"x":"y"},"flags":0,"additional_name":"Nick"}
+    , .{ .ignore_unknown_fields = true });
+    defer member.deinit();
+    try std.testing.expectEqual(@as(i32, 0), member.value.flags);
+
+    const request = social.BulkLobbyMemberRequest{ .id = try diszig.Snowflake.parse("1"), .remove_member = true };
+    try std.testing.expectEqual(true, request.remove_member.?);
+}

@@ -99,3 +99,14 @@ test "allocation failure while parsing eligibility is leak free" {
         .{"{\"eligible\":false,\"ineligible_reason_description\":\"already owned\"}"},
     );
 }
+
+test "interactions batch 3 social eligibility callback request" {
+    var parsed = try std.json.parseFromSlice(
+        interactions.SocialLayerSKUPurchaseEligibilityInteractionCallbackRequest,
+        std.testing.allocator,
+        \\{"type":13,"data":{"eligible":true}}
+    , .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+    try std.testing.expectEqual(interactions.InteractionCallbackTypes.social_layer_sku_purchase_eligibility, parsed.value.type);
+    try std.testing.expectEqual(true, parsed.value.data.eligible);
+}

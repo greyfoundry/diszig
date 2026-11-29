@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const json = @import("../json.zig");
+const Snowflake = @import("../snowflake.zig").Snowflake;
 
 /// Target metadata for a stage-instance entity. The pinned schema defines no
 /// properties, so the struct is a marker with room for additive fields later.
@@ -60,3 +61,44 @@ test "unknown inbound privacy level is retained" {
     try std.testing.expectEqual(@as(?StageInstancesPrivacyLevels, null), parsed.value.known());
     try std.testing.expectEqual(@as(i64, 99), parsed.value.raw.integer);
 }
+
+pub const SoundboardCreateRequest = struct {
+    name: []const u8,
+    sound: []const u8,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+    volume: ?f64 = null,
+};
+
+pub const SoundboardPatchRequestPartial = struct {
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+    name: ?[]const u8 = null,
+    volume: ?f64 = null,
+};
+
+pub const SoundboardSoundSendRequest = struct {
+    sound_id: Snowflake,
+    source_guild_id: ?Snowflake = null,
+};
+
+pub const StageInstanceResponse = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    channel_id: Snowflake,
+    topic: []const u8,
+    privacy_level: InboundStageInstancesPrivacyLevels,
+    discoverable_disabled: bool,
+    guild_scheduled_event_id: ?Snowflake = null,
+};
+
+pub const UpdateSelfVoiceStateRequestPartial = struct {
+    channel_id: ?Snowflake = null,
+    request_to_speak_timestamp: ?[]const u8 = null,
+    suppress: ?bool = null,
+};
+
+pub const UpdateVoiceStateRequestPartial = struct {
+    channel_id: ?Snowflake = null,
+    suppress: ?bool = null,
+};

@@ -164,3 +164,17 @@ test "allocation failure across profile arrays is leak free" {
         .{"{\"keyword_filter\":[\"a\",\"b\"],\"regex_patterns\":[\"r\"],\"allow_list\":[\"x\",\"y\",\"z\"]}"},
     );
 }
+
+test "users batch 3 new member action and collectibles" {
+    var action = try std.json.parseFromSlice(users.NewMemberActionResponse, std.testing.allocator,
+        \\{"channel_id":"1","action_type":0,"title":"Welcome","description":"Say hi"}
+    , .{ .ignore_unknown_fields = true });
+    defer action.deinit();
+    try std.testing.expectEqualStrings("Welcome", action.value.title);
+
+    var collectibles = try std.json.parseFromSlice(users.UserCollectiblesResponse, std.testing.allocator,
+        \\{"nameplate":{"sku_id":"1","asset":"a","label":"L","palette":"crimson"}}
+    , .{ .ignore_unknown_fields = true });
+    defer collectibles.deinit();
+    try std.testing.expectEqualStrings("L", collectibles.value.nameplate.label);
+}

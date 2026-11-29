@@ -132,3 +132,13 @@ test "settings emoji and standard sticker parse" {
         }).validate(),
     );
 }
+
+pub const StickerPackResponse = struct {
+    id: Snowflake,
+    sku_id: Snowflake,
+    name: []const u8,
+    description: []const u8,
+    stickers: []const StandardStickerResponse,
+    banner_asset_id: ?Snowflake = null,
+    cover_sticker_id: ?Snowflake = null,
+};

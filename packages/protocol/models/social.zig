@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const json = @import("../json.zig");
+const Snowflake = @import("../snowflake.zig").Snowflake;
 
 pub const ApplicationIdentityProviderAuthType = enum {
     OIDC,
@@ -120,3 +121,25 @@ test "allocation failure while parsing token and scopes is leak free" {
         .{"{\"token_type\":\"Bearer\",\"access_token\":\"a\",\"expires_in\":1,\"scope\":\"s\",\"id_token\":\"i\",\"scopes\":[\"identify\",\"email\"]}"},
     );
 }
+
+pub const BulkLobbyMemberRequest = struct {
+    id: Snowflake,
+    additional_name: ?[]const u8 = null,
+    flags: ?i32 = null,
+    metadata: ?std.json.Value = null,
+    remove_member: ?bool = null,
+};
+
+pub const LobbyMemberRequest = struct {
+    id: Snowflake,
+    additional_name: ?[]const u8 = null,
+    flags: ?i32 = null,
+    metadata: ?std.json.Value = null,
+};
+
+pub const LobbyMemberResponse = struct {
+    id: Snowflake,
+    metadata: std.json.Value,
+    flags: i32,
+    additional_name: ?[]const u8 = null,
+};

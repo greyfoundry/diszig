@@ -127,3 +127,12 @@ test "allocation failure while parsing a standard sticker is leak free" {
         .{"{\"id\":\"1\",\"name\":\"wave\",\"tags\":\"wave\",\"type\":1,\"format_type\":1,\"description\":null,\"pack_id\":\"2\",\"sort_value\":0}"},
     );
 }
+
+test "resources batch 3 sticker pack parses" {
+    var pack = try std.json.parseFromSlice(resources.StickerPackResponse, std.testing.allocator,
+        \\{"id":"1","sku_id":"2","name":"Pack","description":"Desc","stickers":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer pack.deinit();
+    try std.testing.expectEqualStrings("Pack", pack.value.name);
+    try std.testing.expectEqual(@as(usize, 0), pack.value.stickers.len);
+}

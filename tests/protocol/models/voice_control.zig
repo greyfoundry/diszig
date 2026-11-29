@@ -68,3 +68,17 @@ test "allocation failure while parsing a voice region is leak free" {
         .{"{\"id\":\"us-east\",\"name\":\"US East\",\"custom\":false,\"deprecated\":false,\"optimal\":true}"},
     );
 }
+
+test "voice control batch 2 soundboard and stage models" {
+    const create = voice_control.SoundboardCreateRequest{ .name = "Thunder", .sound = "https://x/t.mp3" };
+    try std.testing.expectEqualStrings("Thunder", create.name);
+
+    var stage = try std.json.parseFromSlice(voice_control.StageInstanceResponse, std.testing.allocator,
+        \\{"id":"1","guild_id":"2","channel_id":"3","topic":"Live","privacy_level":2,"discoverable_disabled":false,"guild_scheduled_event_id":null}
+    , .{ .ignore_unknown_fields = true });
+    defer stage.deinit();
+    try std.testing.expectEqual(voice_control.StageInstancesPrivacyLevels.guild_only, stage.value.privacy_level.known().?);
+
+    const update = voice_control.UpdateSelfVoiceStateRequestPartial{ .channel_id = null, .suppress = true };
+    try std.testing.expectEqual(true, update.suppress.?);
+}

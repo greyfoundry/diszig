@@ -450,3 +450,18 @@ test "widget member parses and validates its discriminator" {
     defer invalid.deinit();
     try std.testing.expectError(error.InvalidDiscriminator, invalid.value.validate());
 }
+
+const resources = @import("resources.zig");
+
+pub const NewMemberActionResponse = struct {
+    channel_id: shared.SnowflakeType,
+    action_type: NewMemberActionType,
+    title: []const u8,
+    description: []const u8,
+    emoji: ?resources.SettingsEmojiResponse = null,
+    icon: ?[]const u8 = null,
+};
+
+pub const UserCollectiblesResponse = struct {
+    nameplate: UserNameplateResponse,
+};

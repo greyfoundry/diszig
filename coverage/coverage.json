@@ -1881,6 +1881,102 @@
       "docs": ["docs/hybrid.mdx"],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx",
       "live_verified": false
+    },
+    {
+      "id": "protocol.models-commands-03",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": ["packages/protocol/models/commands.zig"],
+      "tests": ["tests/protocol/models/commands.zig"],
+      "docs": ["docs/architecture.mdx"],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-interactions-03",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": false,
+      "symbols": ["packages/protocol/models/interactions.zig"],
+      "tests": ["tests/protocol/models/interactions.zig"],
+      "docs": ["docs/architecture.mdx"],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-channels-03",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": ["packages/protocol/models/channels.zig"],
+      "tests": ["tests/protocol/models/channels.zig"],
+      "docs": ["docs/architecture.mdx"],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-resources-03",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": false,
+      "symbols": ["packages/protocol/models/resources.zig"],
+      "tests": ["tests/protocol/models/resources.zig"],
+      "docs": ["docs/architecture.mdx"],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-users-03",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": ["packages/protocol/models/users.zig"],
+      "tests": ["tests/protocol/models/users.zig"],
+      "docs": ["docs/architecture.mdx"],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-voice-control-02",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": ["packages/protocol/models/voice_control.zig"],
+      "tests": ["tests/protocol/models/voice_control.zig"],
+      "docs": ["docs/architecture.mdx"],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-monetization-02",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": ["packages/protocol/models/monetization.zig"],
+      "tests": ["tests/protocol/models/monetization.zig"],
+      "docs": ["docs/architecture.mdx"],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-social-02",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": ["packages/protocol/models/social.zig"],
+      "tests": ["tests/protocol/models/social.zig"],
+      "docs": ["docs/architecture.mdx"],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
     }
   ]
 }

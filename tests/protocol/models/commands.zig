@@ -154,3 +154,23 @@ test "batch 2 required fields and permissions are explicit" {
     defer autocomplete.deinit();
     try std.testing.expectEqual(@as(usize, 1), autocomplete.value.choices.?.len);
 }
+
+test "commands batch 3 integer option, permissions and autocomplete" {
+    var option = try std.json.parseFromSlice(commands.ApplicationCommandIntegerOptionResponse, std.testing.allocator,
+        \\{"type":4,"name":"count","description":"Count","min_value":0,"max_value":10}
+    , .{ .ignore_unknown_fields = true });
+    defer option.deinit();
+    try std.testing.expectEqual(@as(i64, 10), option.value.max_value.?);
+
+    var permissions = try std.json.parseFromSlice(commands.CommandPermissionsResponse, std.testing.allocator,
+        \\{"id":"1","application_id":"2","guild_id":"3","permissions":[{"id":"4","type":1,"permission":true}]}
+    , .{ .ignore_unknown_fields = true });
+    defer permissions.deinit();
+    try std.testing.expectEqual(@as(usize, 1), permissions.value.permissions.len);
+
+    var data = try std.json.parseFromSlice(commands.InteractionApplicationCommandAutocompleteCallbackIntegerData, std.testing.allocator,
+        \\{"choices":[{"name":"one","value":1}]}
+    , .{ .ignore_unknown_fields = true });
+    defer data.deinit();
+    try std.testing.expectEqual(@as(i64, 1), data.value.choices.?[0].value);
+}

@@ -121,3 +121,23 @@ test "partial update requests keep omitted fields separate" {
     const request = channels.CreateTextThreadWithoutMessageRequest{ .name = "thread" };
     try std.testing.expectEqualStrings("thread", request.name);
 }
+
+test "channels batch 3 invite, resource and flag action models" {
+    var invite = try std.json.parseFromSlice(channels.InviteChannelResponse, std.testing.allocator,
+        \\{"id":"1","type":0,"name":"general","recipients":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer invite.deinit();
+    try std.testing.expectEqual(channels.ChannelTypes.guild_text, invite.value.type.known().?);
+
+    var resource = try std.json.parseFromSlice(channels.ResourceChannelResponse, std.testing.allocator,
+        \\{"channel_id":"1","title":"Rules","description":"Read me"}
+    , .{ .ignore_unknown_fields = true });
+    defer resource.deinit();
+    try std.testing.expectEqualStrings("Rules", resource.value.title);
+
+    const action = channels.FlagToChannelAction{
+        .type = .flag_to_channel,
+        .metadata = .{ .channel_id = try diszig.Snowflake.parse("9") },
+    };
+    try std.testing.expectEqual(@as(u64, 9), action.metadata.channel_id.toU64());
+}

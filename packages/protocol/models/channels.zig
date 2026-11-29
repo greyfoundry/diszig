@@ -224,3 +224,32 @@ pub const WidgetChannel = struct {
     name: []const u8,
     position: i32,
 };
+
+const resources = @import("resources.zig");
+
+pub const FlagToChannelAction = struct {
+    type: shared_models.AutomodActionType,
+    metadata: FlagToChannelActionMetadata,
+};
+
+pub const FlagToChannelActionResponse = struct {
+    type: json.InboundEnum(shared_models.AutomodActionType),
+    metadata: FlagToChannelActionMetadataResponse,
+};
+
+pub const InviteChannelResponse = struct {
+    id: Snowflake,
+    type: InboundChannelTypes,
+    name: []const u8,
+    icon: ?[]const u8 = null,
+    nsfw: ?bool = null,
+    recipients: ?[]const InviteChannelRecipientResponse = null,
+};
+
+pub const ResourceChannelResponse = struct {
+    channel_id: Snowflake,
+    title: []const u8,
+    description: []const u8,
+    emoji: ?resources.SettingsEmojiResponse = null,
+    icon: ?[]const u8 = null,
+};

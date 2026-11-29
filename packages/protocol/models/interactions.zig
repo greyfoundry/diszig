@@ -157,3 +157,8 @@ test "sku eligibility callback data validates its description" {
     try parsed.value.validate();
     try std.testing.expectEqual(@as(?monetization.SKUIneligibilityReason, null), parsed.value.ineligible_reason);
 }
+
+pub const SocialLayerSKUPurchaseEligibilityInteractionCallbackRequest = struct {
+    type: InteractionCallbackTypes,
+    data: SocialLayerSKUPurchaseEligibilityCallbackData,
+};
