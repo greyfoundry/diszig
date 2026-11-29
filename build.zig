@@ -1020,6 +1020,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_fencing_tests).step);
 
+    const public_shared_limit_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/sharding/shared_limits.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_shared_limit_tests).step);
+
     const public_builder_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/builders/message.zig"),

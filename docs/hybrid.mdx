@@ -79,9 +79,31 @@ resets the counter. Shard-count changes use `Rolling`: every old owner must
 drain and exit and the fence must be empty before new shards may spawn, so
 rolling reassignment cannot create duplicate live sessions.
 
+## Shared REST and Identify coordination
+
+`sharding.rest_coordinator.Coordinator` is the authoritative local-limiter option
+for workers in one supervisor: one token-global bucket map, global 429 pause,
+Identify budget and ambiguous-write ledger. Callers serialize access (one
+supervisor thread or a mutex). `grantRest` refills learned buckets at their reset
+window, `reportGlobal429` pauses every route, and `grantIdentify` shares the
+existing per-shard session-start budget. `close` makes every new governed request
+fail closed.
+
+Ambiguous writes are recorded in a bounded ledger: a lost reply makes the key
+non-retriable until an authoritative read reconciles it. If the ledger cannot
+remember another key it fails closed globally instead of risking a duplicate
+POST. Uploads only take a bounded concurrency slot; payload bytes never enter the
+coordinator or the control bus, and completion or cancellation reclaims the slot.
+
+Independently deployed consumers that share a token are not coordinated by this
+in-process state. They must be placed behind one supervisor/coordinator domain
+(or another equivalent authority); otherwise Discord's token-global limits still
+apply but learned buckets and pauses are not shared.
+
 ## Status
 
-Framing, assembly, queueing, correlation bookkeeping, concurrency, real worker
-launch, handshake, EOF shutdown and the fencing state machine are implemented
-and tested. Transport sockets, fleet supervision, shared REST/Identify
-coordination and typed broadcast remain later hybrid packages.
+Framing, queueing, real worker launch, handshake, EOF shutdown, fencing, crash
+budgets and the shared REST/Identify coordinator are implemented and tested.
+Supervisor-mediated IPC delivery of coordinator decisions, typed broadcast and
+the hybrid example remain later packages.
+
