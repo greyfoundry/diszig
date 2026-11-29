@@ -1016,6 +1016,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_lifecycle_tests).step);
 
+    const public_signature_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/interactions/signature.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_signature_tests).step);
+
     const package_check = b.addSystemCommand(&.{ "python", "tools/check_package.py" });
     const package_self_test = b.addSystemCommand(&.{ "python", "tools/check_package.py", "--self-test" });
     const repository_check = b.addSystemCommand(&.{ "python", "tools/check_repository.py" });
@@ -1124,6 +1136,20 @@ pub fn build(b: *std.Build) void {
     });
     examples_step.dependOn(&b.addInstallArtifact(native_example, .{}).step);
     check_step.dependOn(&native_example.step);
+
+    const http_interaction_example = b.addExecutable(.{
+        .name = "http_interactions_example",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/http_interactions.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    examples_step.dependOn(&b.addInstallArtifact(http_interaction_example, .{}).step);
+    check_step.dependOn(&http_interaction_example.step);
 
     const probe_step = b.step("transport-probe", "Build the local REST transport probe");
     const probe = b.addExecutable(.{

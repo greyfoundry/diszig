@@ -81,3 +81,25 @@ documented data form (none, message, autocomplete choices or modal). Message and
 modal payload content is validated by the builders; the lifecycle never sends a
 response or changes developer intent on its own.
 
+
+## Signed HTTP delivery
+
+`interactions.http` implements Discord's signed-webhook verification without
+requiring a server. `Verifier` holds the application's Ed25519 public key and
+verifies `X-Signature-Ed25519` over the exact bytes of
+`X-Signature-Timestamp ++ raw body` before any JSON parsing. Header shapes are
+bounded (128 hex signature characters, 32 timestamp characters, digits only) and
+the body has a configurable 1 MiB default limit. Failures return explicit
+errors and never invoke a callback or include the key or body in the error.
+
+Discord does not publish a replay window. The default therefore performs no
+freshness check; callers that want one set `max_timestamp_skew_ms` and stale
+requests fail with `error.StaleTimestamp`. Do not describe that optional policy
+as an upstream guarantee.
+
+`classify` parses an already-verified body into an interaction type and rejects
+unknown types. `dispatch` is a minimal hosting adapter: PING returns the
+documented PONG body without calling the handler, other verified interactions
+are delegated to the caller's callback with the original body. xamples/http_interactions.zig shows the verified-body path; it does not
+contain a server or a signing key.
+

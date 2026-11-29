@@ -1571,6 +1571,25 @@
       "docs": ["docs/interactions.mdx"],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/receiving-and-responding.mdx",
       "live_verified": false
+    },
+    {
+      "id": "interactions.http-01",
+      "kind": "interactions",
+      "status": "partial",
+      "typed": true,
+      "raw": false,
+      "symbols": [
+        "packages/interactions/http.zig",
+        "packages/interactions/root.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/interactions/http.zig",
+        "tests/interactions/signature.zig"
+      ],
+      "docs": ["docs/interactions.mdx"],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/overview.mdx",
+      "live_verified": false
     }
   ]
 }
