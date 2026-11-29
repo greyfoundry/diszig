@@ -90,6 +90,11 @@ pub fn encode(buffer: []u8, header: Header, payload: []const u8) Error![]const u
     return buffer[0 .. header_size + payload.len];
 }
 
+/// Parses a header without requiring the payload to be present.
+pub fn parse(bytes: []const u8) Error!Header {
+    return parseHeader(bytes);
+}
+
 fn parseHeader(bytes: []const u8) Error!Header {
     if (bytes.len < header_size) return error.InvalidFrame;
     if (bytes[0] != version) return error.InvalidVersion;

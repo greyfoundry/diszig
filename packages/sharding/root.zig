@@ -5,6 +5,8 @@ pub const budgets = @import("budgets.zig");
 pub const health = @import("health.zig");
 pub const ipc = @import("ipc.zig");
 pub const native = @import("native.zig");
+pub const supervisor = @import("supervisor.zig");
+pub const worker = @import("worker.zig");
 
 pub const ShardId = assignment.ShardId;
 pub const ShardSet = assignment.ShardSet;

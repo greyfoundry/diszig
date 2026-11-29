@@ -43,3 +43,25 @@ expired deadlines and unknown ids.
 Framing, assembly, queueing, correlation bookkeeping and concurrency are
 implemented and tested. Transport sockets, worker launch, handshake and
 ownership fencing remain later hybrid packages.
+
+## Worker launch and handshake
+
+`sharding.supervisor.Worker` launches a real child process with only the
+executable path, generation argument and caller-supplied non-secret args in
+argv. The credential travels inside the first hello frame over the child's
+stdin pipe and is never placed in argv or the environment. The worker replies
+with eady carrying the same generation and correlation id; a mismatch or any
+other frame fails before session ownership is granted.
+
+`sharding.worker.serve` reads exactly one handshake, discards the credential
+without logging it, and then serves command/result and heartbeat frames. Closing
+the parent's stdin end gives the child EOF, which is the shutdown signal; if the
+parent dies, the OS closes the pipe and the child exits the same way. Calling
+shutdown closes stdin and reaps the child, while deinit kills a worker that
+never completed the handshake.
+
+xamples/worker_fixture.zig is the real child used by the process test. Tests
+spawn it, complete a generation handshake, verify a bad executable produces no
+ready worker, and confirm a wrong generation is rejected. No test credentials
+appear in argv or logs.
+

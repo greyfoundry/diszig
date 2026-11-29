@@ -237,6 +237,27 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const fixture_name = if (target.result.os.tag == .windows) "worker_fixture.exe" else "worker_fixture";
+    const process_options = b.addOptions();
+    process_options.addOption(
+        []const u8,
+        "worker_fixture",
+        b.fmt("zig-out/bin/{s}", .{fixture_name}),
+    );
+
+    const worker_fixture = b.addExecutable(.{
+        .name = "worker_fixture",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/worker_fixture.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    const install_worker_fixture = b.addInstallArtifact(worker_fixture, .{});
+
     const test_step = b.step("test", "Run unit tests");
     const protocol_tests = b.addTest(.{ .root_module = protocol });
     test_step.dependOn(&b.addRunArtifact(protocol_tests).step);
@@ -972,6 +993,21 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_ipc_tests).step);
 
+    const process_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/sharding/processes.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+                .{ .name = "build_options", .module = process_options.createModule() },
+            },
+        }),
+    });
+    const run_process_tests = b.addRunArtifact(process_tests);
+    run_process_tests.step.dependOn(&install_worker_fixture.step);
+    test_step.dependOn(&run_process_tests.step);
+
     const public_builder_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/builders/message.zig"),
@@ -1240,6 +1276,8 @@ pub fn build(b: *std.Build) void {
     });
     examples_step.dependOn(&b.addInstallArtifact(basic_bot_example, .{}).step);
     check_step.dependOn(&basic_bot_example.step);
+
+    check_step.dependOn(&worker_fixture.step);
 
     inline for (.{
         .{ "commands_example", "examples/commands.zig" },
