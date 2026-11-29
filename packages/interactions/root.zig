@@ -3,6 +3,7 @@
 pub const commands = @import("commands.zig");
 pub const http = @import("http.zig");
 pub const lifecycle = @import("lifecycle.zig");
+pub const webhook_events = @import("webhook_events.zig");
 
 pub const Command = commands.Command;
 pub const CommandType = commands.CommandType;

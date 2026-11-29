@@ -103,3 +103,23 @@ documented PONG body without calling the handler, other verified interactions
 are delegated to the caller's callback with the original body. xamples/http_interactions.zig shows the verified-body path; it does not
 contain a server or a signing key.
 
+
+## Application webhook events
+
+`interactions.webhook_events` covers Discord-to-app outreach events, separate
+from incoming webhook execution and interaction callbacks. `parse` accepts only
+version 1, keeps the exact event type string, validates the ISO8601 timestamp and
+retains unknown `data` as a JSON value. PING envelopes must not carry an event.
+Unknown event type strings are preserved with `kind = null` and a bounded raw
+policy instead of being treated as generic bot events.
+
+`accept` uses the same Ed25519 verification as interactions before parsing and
+returns the documented `204` with an empty body. It does not invoke user
+handlers, so application work cannot delay the acknowledgement; queue the returned
+`Accepted` value in a bounded worker. Deduper is a caller-sized ring of
+delivery fingerprints for retry handling; record the key after queueing.
+
+Event gates are explicit: Quest enrollment is currently unavailable, lobby and
+game direct-message events require the Social SDK product, and unknown types are
+gated as raw. They are never silently downgraded to ordinary bot events.
+

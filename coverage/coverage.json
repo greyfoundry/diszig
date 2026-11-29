@@ -1590,6 +1590,25 @@
       "docs": ["docs/interactions.mdx"],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/overview.mdx",
       "live_verified": false
+    },
+    {
+      "id": "interactions.webhook-events-01",
+      "kind": "interactions",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/interactions/webhook_events.zig",
+        "packages/interactions/root.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/interactions/webhook_events.zig",
+        "tests/interactions/webhook_events.zig"
+      ],
+      "docs": ["docs/interactions.mdx"],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/webhook-events.mdx",
+      "live_verified": false
     }
   ]
 }
