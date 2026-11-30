@@ -199,3 +199,26 @@ test "guilds batch 3 requests and templates" {
     defer role.deinit();
     try std.testing.expectEqualStrings("Mod", role.value.name);
 }
+
+test "guilds batch 4 integrations, role updates and welcome models" {
+    var integration = try std.json.parseFromSlice(guilds.PartialExternalConnectionIntegrationResponse, std.testing.allocator,
+        \\{"id":"1","type":"twitch","name":"twitch","account":{"id":"2","name":"acct"}}
+    , .{ .ignore_unknown_fields = true });
+    defer integration.deinit();
+    try std.testing.expectEqualStrings("twitch", integration.value.name);
+
+    const prune = guilds.PruneGuildRequest{ .days = 7, .compute_prune_count = true };
+    try std.testing.expectEqual(@as(i32, 7), prune.days.?);
+
+    const positions = [_]guilds.UpdateRolePositionsRequest{.{ .id = try diszig.Snowflake.parse("1"), .position = 2 }};
+    try std.testing.expectEqual(@as(i32, 2), positions[0].position.?);
+
+    const role_update = guilds.UpdateRoleRequestPartial{ .name = "New", .mentionable = true };
+    try std.testing.expectEqualStrings("New", role_update.name.?);
+
+    var welcome = try std.json.parseFromSlice(guilds.WelcomeMessageResponse, std.testing.allocator,
+        \\{"author_ids":["1","2"],"message":"hi"}
+    , .{ .ignore_unknown_fields = true });
+    defer welcome.deinit();
+    try std.testing.expectEqual(@as(usize, 2), welcome.value.author_ids.len);
+}

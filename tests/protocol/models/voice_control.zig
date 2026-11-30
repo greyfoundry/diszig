@@ -82,3 +82,16 @@ test "voice control batch 2 soundboard and stage models" {
     const update = voice_control.UpdateSelfVoiceStateRequestPartial{ .channel_id = null, .suppress = true };
     try std.testing.expectEqual(true, update.suppress.?);
 }
+
+test "voice control batch 3 scheduled event requests" {
+    const stage = voice_control.StageScheduledEventCreateRequest{
+        .name = "Stage",
+        .scheduled_start_time = "2024-01-01T00:00:00Z",
+        .privacy_level = 2,
+        .entity_type = 1,
+    };
+    try std.testing.expectEqualStrings("Stage", stage.name);
+
+    const patch = voice_control.VoiceScheduledEventPatchRequestPartial{ .name = "New", .status = 2 };
+    try std.testing.expectEqual(@as(i32, 2), patch.status.?);
+}

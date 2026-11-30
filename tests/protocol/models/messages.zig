@@ -165,3 +165,26 @@ test "messages batch 3 rich embed and slack embed parse" {
     const attachment = messages.MessageAttachmentRequest{ .id = try diszig.Snowflake.parse("1"), .filename = "a.txt" };
     try std.testing.expectEqualStrings("a.txt", attachment.filename.?);
 }
+
+test "messages batch 4 reaction, poll media and activity models" {
+    var reaction = try std.json.parseFromSlice(messages.MessageReactionResponse, std.testing.allocator,
+        \\{"emoji":{"id":null,"name":"x"},"count":2,"count_details":{"burst":0,"normal":2},"burst_colors":[],"me_burst":false,"me":true}
+    , .{ .ignore_unknown_fields = true });
+    defer reaction.deinit();
+    try std.testing.expectEqual(@as(i32, 2), reaction.value.count);
+
+    var media = try std.json.parseFromSlice(messages.PollMediaResponse, std.testing.allocator,
+        \\{"emoji":{"id":null,"name":"x"},"text":"choice"}
+    , .{ .ignore_unknown_fields = true });
+    defer media.deinit();
+    try std.testing.expectEqualStrings("choice", media.value.text.?);
+
+    const activity = messages.EmbeddedActivityInstance{
+        .application_id = try diszig.Snowflake.parse("1"),
+        .instance_id = try diszig.Snowflake.parse("2"),
+        .launch_id = try diszig.Snowflake.parse("3"),
+        .location = .{ .string = "lobby" },
+        .users = &.{},
+    };
+    try std.testing.expectEqual(@as(u64, 2), activity.instance_id.toU64());
+}

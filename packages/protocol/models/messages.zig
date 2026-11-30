@@ -521,3 +521,37 @@ pub const WebhookSlackEmbed = struct {
     title_link: ?[]const u8 = null,
     ts: ?[]const u8 = null,
 };
+
+pub const EmbeddedActivityInstance = struct {
+    application_id: Snowflake,
+    instance_id: Snowflake,
+    launch_id: Snowflake,
+    /// Raw map mapped to guild/private channel location models.
+    location: std.json.Value,
+    /// Raw user list; no owned activity-user model is assigned here.
+    users: []const std.json.Value,
+};
+
+pub const MessageReactionResponse = struct {
+    emoji: MessageReactionEmojiResponse,
+    count: i32,
+    count_details: MessageReactionCountDetailsResponse,
+    burst_colors: []const []const u8,
+    me_burst: bool,
+    me: bool,
+};
+
+pub const PollMedia = struct {
+    emoji: ?PollEmoji = null,
+    text: ?[]const u8 = null,
+};
+
+pub const PollMediaCreateRequest = struct {
+    emoji: ?PollEmojiCreateRequest = null,
+    text: ?[]const u8 = null,
+};
+
+pub const PollMediaResponse = struct {
+    emoji: ?MessageReactionEmojiResponse = null,
+    text: ?[]const u8 = null,
+};

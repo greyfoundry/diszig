@@ -136,3 +136,20 @@ test "resources batch 3 sticker pack parses" {
     try std.testing.expectEqualStrings("Pack", pack.value.name);
     try std.testing.expectEqual(@as(usize, 0), pack.value.stickers.len);
 }
+
+test "resources batch 4 scheduled event and sticker collection models" {
+    const event = resources.ExternalScheduledEventCreateRequest{
+        .name = "Meetup",
+        .scheduled_start_time = "2024-01-01T00:00:00Z",
+        .privacy_level = 2,
+        .entity_type = 3,
+        .entity_metadata = .{ .location = "Park" },
+    };
+    try std.testing.expectEqualStrings("Park", event.entity_metadata.location);
+
+    var collection = try std.json.parseFromSlice(resources.StickerPackCollectionResponse, std.testing.allocator,
+        \\{"sticker_packs":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer collection.deinit();
+    try std.testing.expectEqual(@as(usize, 0), collection.value.sticker_packs.len);
+}

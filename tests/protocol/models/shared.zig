@@ -95,3 +95,31 @@ test "shared batch 4 check run, recurrence, slack and widget models" {
     defer widget.deinit();
     try std.testing.expectEqual(@as(i32, 3), widget.value.presence_count);
 }
+
+test "shared batch 5 automod rules, errors and github webhook" {
+    var rule = try std.json.parseFromSlice(shared.KeywordRuleResponse, std.testing.allocator,
+        \\{"id":"1","guild_id":"2","creator_id":"3","name":"rule","event_type":1,"actions":[],"trigger_type":1,"enabled":true,"exempt_roles":[],"exempt_channels":[],"trigger_metadata":{"keyword_filter":["bad"],"regex_patterns":[],"allow_list":[]}}
+    , .{ .ignore_unknown_fields = true });
+    defer rule.deinit();
+    try std.testing.expectEqual(@as(usize, 1), rule.value.trigger_metadata.keyword_filter.len);
+
+    const upsert = shared.KeywordUpsertRequest{
+        .name = "rule",
+        .event_type = .message_send,
+        .trigger_type = .keyword,
+        .trigger_metadata = .{ .keyword_filter = &.{"bad"} },
+    };
+    try std.testing.expectEqualStrings("rule", upsert.name);
+
+    var error_response = try std.json.parseFromSlice(shared.ErrorResponse, std.testing.allocator,
+        \\{"code":50035,"message":"invalid","errors":{"field":{"_errors":[{"code":1,"message":"bad"}]}}}
+    , .{ .ignore_unknown_fields = true });
+    defer error_response.deinit();
+    try std.testing.expectEqual(@as(i32, 50035), error_response.value.code);
+
+    var hook = try std.json.parseFromSlice(shared.GithubWebhook, std.testing.allocator,
+        \\{"sender":{"id":1,"username":"u"},"action":"opened","issue":{"id":2,"number":3,"html_url":"https://x","user":{"id":1,"username":"u"},"title":"bug"}}
+    , .{ .ignore_unknown_fields = true });
+    defer hook.deinit();
+    try std.testing.expectEqualStrings("opened", hook.value.action.?);
+}

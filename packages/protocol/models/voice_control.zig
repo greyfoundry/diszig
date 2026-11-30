@@ -3,6 +3,7 @@
 const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
+const shared = @import("shared.zig");
 
 /// Target metadata for a stage-instance entity. The pinned schema defines no
 /// properties, so the struct is a marker with room for additive fields later.
@@ -101,4 +102,58 @@ pub const UpdateSelfVoiceStateRequestPartial = struct {
 pub const UpdateVoiceStateRequestPartial = struct {
     channel_id: ?Snowflake = null,
     suppress: ?bool = null,
+};
+
+pub const StageScheduledEventCreateRequest = struct {
+    name: []const u8,
+    scheduled_start_time: []const u8,
+    privacy_level: i32,
+    entity_type: i32,
+    channel_id: ?Snowflake = null,
+    description: ?[]const u8 = null,
+    entity_metadata: ?EntityMetadataStageInstance = null,
+    image: ?[]const u8 = null,
+    recurrence_rule: ?shared.RecurrenceRule = null,
+    scheduled_end_time: ?[]const u8 = null,
+};
+
+pub const StageScheduledEventPatchRequestPartial = struct {
+    channel_id: ?Snowflake = null,
+    description: ?[]const u8 = null,
+    entity_metadata: ?EntityMetadataStageInstance = null,
+    entity_type: ?i32 = null,
+    image: ?[]const u8 = null,
+    name: ?[]const u8 = null,
+    privacy_level: ?i32 = null,
+    recurrence_rule: ?shared.RecurrenceRule = null,
+    scheduled_end_time: ?[]const u8 = null,
+    scheduled_start_time: ?[]const u8 = null,
+    status: ?i32 = null,
+};
+
+pub const VoiceScheduledEventCreateRequest = struct {
+    name: []const u8,
+    scheduled_start_time: []const u8,
+    privacy_level: i32,
+    entity_type: i32,
+    channel_id: ?Snowflake = null,
+    description: ?[]const u8 = null,
+    entity_metadata: ?EntityMetadataVoice = null,
+    image: ?[]const u8 = null,
+    recurrence_rule: ?shared.RecurrenceRule = null,
+    scheduled_end_time: ?[]const u8 = null,
+};
+
+pub const VoiceScheduledEventPatchRequestPartial = struct {
+    channel_id: ?Snowflake = null,
+    description: ?[]const u8 = null,
+    entity_metadata: ?EntityMetadataVoice = null,
+    entity_type: ?i32 = null,
+    image: ?[]const u8 = null,
+    name: ?[]const u8 = null,
+    privacy_level: ?i32 = null,
+    recurrence_rule: ?shared.RecurrenceRule = null,
+    scheduled_end_time: ?[]const u8 = null,
+    scheduled_start_time: ?[]const u8 = null,
+    status: ?i32 = null,
 };

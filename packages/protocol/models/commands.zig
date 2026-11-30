@@ -396,3 +396,62 @@ pub const CommandPermissionsResponse = struct {
 pub const InteractionApplicationCommandAutocompleteCallbackIntegerData = struct {
     choices: ?[]const ApplicationCommandOptionIntegerChoice = null,
 };
+
+const interactions = @import("interactions.zig");
+
+pub const AutocompleteCallbackData = union(enum) {
+    integer: InteractionApplicationCommandAutocompleteCallbackIntegerData,
+    number: InteractionApplicationCommandAutocompleteCallbackNumberData,
+    string: InteractionApplicationCommandAutocompleteCallbackStringData,
+};
+
+pub const ApplicationCommandAutocompleteCallbackRequest = struct {
+    type: interactions.InteractionCallbackTypes,
+    data: AutocompleteCallbackData,
+};
+
+pub const ApplicationCommandSubcommandChildRequest = union(enum) {
+    attachment: ApplicationCommandAttachmentOption,
+    boolean: ApplicationCommandBooleanOption,
+    channel: ApplicationCommandChannelOption,
+    integer: ApplicationCommandIntegerOption,
+    mentionable: ApplicationCommandMentionableOption,
+    number: ApplicationCommandNumberOption,
+    role: ApplicationCommandRoleOption,
+    string: ApplicationCommandStringOption,
+    user: ApplicationCommandUserOption,
+};
+
+pub const ApplicationCommandSubcommandChildResponse = union(enum) {
+    attachment: ApplicationCommandAttachmentOptionResponse,
+    boolean: ApplicationCommandBooleanOptionResponse,
+    channel: ApplicationCommandChannelOptionResponse,
+    integer: ApplicationCommandIntegerOptionResponse,
+    mentionable: ApplicationCommandMentionableOptionResponse,
+    number: ApplicationCommandNumberOptionResponse,
+    role: ApplicationCommandRoleOptionResponse,
+    string: ApplicationCommandStringOptionResponse,
+    user: ApplicationCommandUserOptionResponse,
+};
+
+pub const ApplicationCommandSubcommandOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    options: ?[]const ApplicationCommandSubcommandChildRequest = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandSubcommandOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    options: ?[]const ApplicationCommandSubcommandChildResponse = null,
+    required: ?bool = null,
+};

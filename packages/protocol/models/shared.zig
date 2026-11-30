@@ -579,3 +579,88 @@ pub const WidgetResponse = struct {
     members: []std.json.Value,
     presence_count: i32,
 };
+
+pub const ErrorResponse = struct {
+    code: i32,
+    message: []const u8,
+    errors: ?ErrorDetails = null,
+};
+
+pub const GithubWebhook = struct {
+    sender: GithubUser,
+    action: ?[]const u8 = null,
+    check_run: ?GithubCheckRun = null,
+    check_suite: ?GithubCheckSuite = null,
+    comment: ?GithubComment = null,
+    commits: ?[]const GithubCommit = null,
+    compare: ?[]const u8 = null,
+    discussion: ?GithubDiscussion = null,
+    forced: ?bool = null,
+    forkee: ?std.json.Value = null,
+    head_commit: ?GithubCommit = null,
+    issue: ?GithubIssue = null,
+    member: ?std.json.Value = null,
+    pull_request: ?std.json.Value = null,
+    ref: ?[]const u8 = null,
+    ref_type: ?[]const u8 = null,
+    release: ?GithubRelease = null,
+    repository: ?std.json.Value = null,
+    review: ?GithubReview = null,
+};
+
+fn RuleResponse(comptime Trigger: type) type {
+    return struct {
+        id: SnowflakeType,
+        guild_id: SnowflakeType,
+        creator_id: SnowflakeType,
+        name: []const u8,
+        event_type: json.InboundEnum(AutomodEventType),
+        /// Raw action maps mapped to messages/channels action models.
+        actions: []std.json.Value,
+        trigger_type: json.InboundEnum(AutomodTriggerType),
+        enabled: bool,
+        exempt_roles: []SnowflakeType,
+        exempt_channels: []SnowflakeType,
+        trigger_metadata: Trigger,
+    };
+}
+
+fn RuleUpsert(comptime Trigger: type) type {
+    return struct {
+        name: []const u8,
+        event_type: AutomodEventType,
+        trigger_type: AutomodTriggerType,
+        trigger_metadata: Trigger,
+        actions: ?[]std.json.Value = null,
+        enabled: ?bool = null,
+        exempt_channels: ?[]SnowflakeType = null,
+        exempt_roles: ?[]SnowflakeType = null,
+    };
+}
+
+fn RuleUpsertPartial(comptime Trigger: type) type {
+    return struct {
+        actions: ?[]std.json.Value = null,
+        enabled: ?bool = null,
+        event_type: ?AutomodEventType = null,
+        exempt_channels: ?[]SnowflakeType = null,
+        exempt_roles: ?[]SnowflakeType = null,
+        name: ?[]const u8 = null,
+        trigger_metadata: ?Trigger = null,
+        trigger_type: ?AutomodTriggerType = null,
+    };
+}
+
+pub const DefaultKeywordRuleResponse = RuleResponse(DefaultKeywordListTriggerMetadataResponse);
+pub const KeywordRuleResponse = RuleResponse(KeywordTriggerMetadataResponse);
+pub const MLSpamRuleResponse = RuleResponse(MLSpamTriggerMetadataResponse);
+pub const MentionSpamRuleResponse = RuleResponse(MentionSpamTriggerMetadataResponse);
+
+pub const DefaultKeywordListUpsertRequest = RuleUpsert(DefaultKeywordListTriggerMetadata);
+pub const DefaultKeywordListUpsertRequestPartial = RuleUpsertPartial(DefaultKeywordListTriggerMetadata);
+pub const KeywordUpsertRequest = RuleUpsert(KeywordTriggerMetadata);
+pub const KeywordUpsertRequestPartial = RuleUpsertPartial(KeywordTriggerMetadata);
+pub const MLSpamUpsertRequest = RuleUpsert(MLSpamTriggerMetadata);
+pub const MLSpamUpsertRequestPartial = RuleUpsertPartial(MLSpamTriggerMetadata);
+pub const MentionSpamUpsertRequest = RuleUpsert(MentionSpamTriggerMetadata);
+pub const MentionSpamUpsertRequestPartial = RuleUpsertPartial(MentionSpamTriggerMetadata);

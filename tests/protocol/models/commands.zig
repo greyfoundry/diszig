@@ -174,3 +174,24 @@ test "commands batch 3 integer option, permissions and autocomplete" {
     defer data.deinit();
     try std.testing.expectEqual(@as(i64, 1), data.value.choices.?[0].value);
 }
+
+test "commands batch 4 autocomplete and subcommand models" {
+    const request = commands.ApplicationCommandAutocompleteCallbackRequest{
+        .type = .application_command_autocomplete_result,
+        .data = .{ .string = .{ .choices = &.{} } },
+    };
+    _ = request;
+
+    const subcommand = commands.ApplicationCommandSubcommandOption{
+        .type = .sub_command,
+        .name = "run",
+        .description = "Run",
+        .options = &.{.{ .integer = .{
+            .type = .integer,
+            .name = "count",
+            .description = "Count",
+        } }},
+    };
+    try std.testing.expectEqual(@as(usize, 1), subcommand.options.?.len);
+    _ = request;
+}

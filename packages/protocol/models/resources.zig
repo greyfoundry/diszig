@@ -3,6 +3,7 @@
 const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
+const shared = @import("shared.zig");
 
 pub const Error = error{
     InvalidMaxAge,
@@ -141,4 +142,35 @@ pub const StickerPackResponse = struct {
     stickers: []const StandardStickerResponse,
     banner_asset_id: ?Snowflake = null,
     cover_sticker_id: ?Snowflake = null,
+};
+
+pub const ExternalScheduledEventCreateRequest = struct {
+    name: []const u8,
+    scheduled_start_time: []const u8,
+    privacy_level: i32,
+    entity_type: i32,
+    entity_metadata: shared.EntityMetadataExternal,
+    channel_id: ?Snowflake = null,
+    description: ?[]const u8 = null,
+    image: ?[]const u8 = null,
+    recurrence_rule: ?shared.RecurrenceRule = null,
+    scheduled_end_time: ?[]const u8 = null,
+};
+
+pub const ExternalScheduledEventPatchRequestPartial = struct {
+    channel_id: ?Snowflake = null,
+    description: ?[]const u8 = null,
+    entity_metadata: ?shared.EntityMetadataExternal = null,
+    entity_type: ?i32 = null,
+    image: ?[]const u8 = null,
+    name: ?[]const u8 = null,
+    privacy_level: ?i32 = null,
+    recurrence_rule: ?shared.RecurrenceRule = null,
+    scheduled_end_time: ?[]const u8 = null,
+    scheduled_start_time: ?[]const u8 = null,
+    status: ?i32 = null,
+};
+
+pub const StickerPackCollectionResponse = struct {
+    sticker_packs: []const StickerPackResponse,
 };

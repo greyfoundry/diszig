@@ -806,3 +806,65 @@ pub const OnboardingPromptOptionRequest = struct {
     id: ?Snowflake = null,
     role_ids: ?[]const Snowflake = null,
 };
+
+pub const PartialDiscordIntegrationResponse = struct {
+    id: Snowflake,
+    type: InboundIntegrationTypes,
+    name: []const u8,
+    account: users.AccountResponse,
+    application_id: Snowflake,
+};
+
+pub const PartialExternalConnectionIntegrationResponse = struct {
+    id: Snowflake,
+    type: InboundIntegrationTypes,
+    name: []const u8,
+    account: users.AccountResponse,
+};
+
+pub const PartialGuildSubscriptionIntegrationResponse = struct {
+    id: Snowflake,
+    type: InboundIntegrationTypes,
+    name: []const u8,
+    account: users.AccountResponse,
+};
+
+pub const PruneGuildRequest = struct {
+    compute_prune_count: ?bool = null,
+    days: ?i32 = null,
+    include_roles: ?[]const Snowflake = null,
+};
+
+pub const UpdateRolePositionsRequest = struct {
+    id: Snowflake,
+    position: ?i32 = null,
+};
+
+pub const UpdateRoleRequestPartial = struct {
+    color: ?i64 = null,
+    colors: ?RoleColors = null,
+    hoist: ?bool = null,
+    icon: ?[]const u8 = null,
+    mentionable: ?bool = null,
+    name: ?[]const u8 = null,
+    permissions: ?[]const u8 = null,
+    unicode_emoji: ?[]const u8 = null,
+};
+
+pub const UserPrimaryGuildResponse = struct {
+    identity_guild_id: ?Snowflake,
+    identity_enabled: ?bool,
+    tag: ?[]const u8,
+    badge: ?[]const u8,
+};
+
+pub const WebhookSourceGuildResponse = struct {
+    id: Snowflake,
+    icon: ?[]const u8,
+    name: []const u8,
+};
+
+pub const WelcomeMessageResponse = struct {
+    author_ids: []const Snowflake,
+    message: []const u8,
+};
