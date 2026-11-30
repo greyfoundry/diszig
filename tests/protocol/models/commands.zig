@@ -195,3 +195,19 @@ test "commands batch 4 autocomplete and subcommand models" {
     try std.testing.expectEqual(@as(usize, 1), subcommand.options.?.len);
     _ = request;
 }
+
+test "commands batch 5 subcommand groups and command metadata" {
+    const group = commands.ApplicationCommandSubcommandGroupOption{
+        .type = .sub_command_group,
+        .name = "admin",
+        .description = "Admin",
+        .options = &.{.{ .type = .sub_command, .name = "ban", .description = "Ban" }},
+    };
+    try std.testing.expectEqual(@as(usize, 1), group.options.?.len);
+
+    var metadata = try std.json.parseFromSlice(commands.ApplicationCommandInteractionMetadataResponse, std.testing.allocator,
+        \\{"id":"1","type":2,"authorizing_integration_owners":{"0":"3"},"target_user":null}
+    , .{ .ignore_unknown_fields = true });
+    defer metadata.deinit();
+    try std.testing.expectEqual(diszig.protocol.models.interactions.InteractionTypes.application_command, metadata.value.type.known().?);
+}

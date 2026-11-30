@@ -178,3 +178,25 @@ test "users batch 3 new member action and collectibles" {
     defer collectibles.deinit();
     try std.testing.expectEqualStrings("L", collectibles.value.nameplate.label);
 }
+
+test "users batch 4 connected account, responses and profile rules" {
+    var account = try std.json.parseFromSlice(users.ConnectedAccountResponse, std.testing.allocator,
+        \\{"id":"1","name":"acct","type":"twitch","friend_sync":false,"show_activity":true,"two_way_link":false,"verified":true,"visibility":0}
+    , .{ .ignore_unknown_fields = true });
+    defer account.deinit();
+    try std.testing.expectEqual(users.ConnectedAccountProviders.twitch, account.value.type.known().?);
+
+    var user = try std.json.parseFromSlice(users.UserResponse, std.testing.allocator,
+        \\{"id":"1","username":"u","avatar":null,"discriminator":"0","public_flags":0,"flags":0,"global_name":"U","primary_guild":null}
+    , .{ .ignore_unknown_fields = true });
+    defer user.deinit();
+    try std.testing.expectEqualStrings("U", user.value.global_name.?);
+
+    const upsert = users.UserProfileUpsertRequest{
+        .name = "rule",
+        .event_type = .guild_member_join_or_update,
+        .trigger_type = .user_profile,
+        .trigger_metadata = .{},
+    };
+    try std.testing.expectEqualStrings("rule", upsert.name);
+}

@@ -7,6 +7,7 @@
 const std = @import("std");
 const json = @import("../json.zig");
 const shared = @import("shared.zig");
+const monetization = @import("monetization.zig");
 
 pub const Error = error{
     MissingName,
@@ -464,4 +465,96 @@ pub const NewMemberActionResponse = struct {
 
 pub const UserCollectiblesResponse = struct {
     nameplate: UserNameplateResponse,
+};
+
+pub const ConnectedAccountResponse = struct {
+    id: []const u8,
+    name: []const u8,
+    type: InboundConnectedAccountProviders,
+    friend_sync: bool,
+    show_activity: bool,
+    two_way_link: bool,
+    verified: bool,
+    visibility: InboundConnectedAccountVisibility,
+    /// Raw maps mapped to `guilds.ConnectedAccountIntegrationResponse`.
+    integrations: ?[]std.json.Value = null,
+    revoked: ?bool = null,
+};
+
+pub const UserPIIResponse = struct {
+    id: shared.SnowflakeType,
+    username: []const u8,
+    discriminator: []const u8,
+    public_flags: i32,
+    flags: i32,
+    global_name: ?[]const u8,
+    accent_color: ?i32 = null,
+    avatar: ?[]const u8 = null,
+    avatar_decoration_data: ?UserAvatarDecorationResponse = null,
+    banner: ?[]const u8 = null,
+    bot: ?bool = null,
+    collectibles: ?UserCollectiblesResponse = null,
+    email: ?[]const u8 = null,
+    locale: ?[]const u8 = null,
+    mfa_enabled: ?bool = null,
+    premium_type: ?monetization.InboundPremiumTypes = null,
+    /// Raw map mapped to `guilds.UserPrimaryGuildResponse`.
+    primary_guild: ?std.json.Value = null,
+    system: ?bool = null,
+    verified: ?bool = null,
+};
+
+pub const UserProfileRuleResponse = struct {
+    id: shared.SnowflakeType,
+    guild_id: shared.SnowflakeType,
+    creator_id: shared.SnowflakeType,
+    name: []const u8,
+    event_type: json.InboundEnum(shared.AutomodEventType),
+    /// Raw action maps mapped to the automod action response models.
+    actions: []std.json.Value,
+    trigger_type: json.InboundEnum(shared.AutomodTriggerType),
+    enabled: bool,
+    exempt_roles: []shared.SnowflakeType,
+    exempt_channels: []shared.SnowflakeType,
+    trigger_metadata: UserProfileMetadataResponse,
+};
+
+pub const UserProfileUpsertRequest = struct {
+    name: []const u8,
+    event_type: shared.AutomodEventType,
+    trigger_type: shared.AutomodTriggerType,
+    trigger_metadata: UserProfileMetadata,
+    actions: ?[]std.json.Value = null,
+    enabled: ?bool = null,
+    exempt_channels: ?[]shared.SnowflakeType = null,
+    exempt_roles: ?[]shared.SnowflakeType = null,
+};
+
+pub const UserProfileUpsertRequestPartial = struct {
+    actions: ?[]std.json.Value = null,
+    enabled: ?bool = null,
+    event_type: ?shared.AutomodEventType = null,
+    exempt_channels: ?[]shared.SnowflakeType = null,
+    exempt_roles: ?[]shared.SnowflakeType = null,
+    name: ?[]const u8 = null,
+    trigger_metadata: ?UserProfileMetadata = null,
+    trigger_type: ?shared.AutomodTriggerType = null,
+};
+
+pub const UserResponse = struct {
+    id: shared.SnowflakeType,
+    username: []const u8,
+    discriminator: []const u8,
+    public_flags: i32,
+    flags: i32,
+    global_name: ?[]const u8,
+    accent_color: ?i32 = null,
+    avatar: ?[]const u8 = null,
+    avatar_decoration_data: ?UserAvatarDecorationResponse = null,
+    banner: ?[]const u8 = null,
+    bot: ?bool = null,
+    collectibles: ?UserCollectiblesResponse = null,
+    /// Raw map mapped to `guilds.UserPrimaryGuildResponse`.
+    primary_guild: ?std.json.Value = null,
+    system: ?bool = null,
 };

@@ -455,3 +455,35 @@ pub const ApplicationCommandSubcommandOptionResponse = struct {
     options: ?[]const ApplicationCommandSubcommandChildResponse = null,
     required: ?bool = null,
 };
+
+pub const ApplicationCommandSubcommandGroupOption = struct {
+    type: ApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    options: ?[]const ApplicationCommandSubcommandOption = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandSubcommandGroupOptionResponse = struct {
+    type: InboundApplicationCommandOptionType,
+    name: []const u8,
+    description: []const u8,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    options: ?[]const ApplicationCommandSubcommandOptionResponse = null,
+    required: ?bool = null,
+};
+
+pub const ApplicationCommandInteractionMetadataResponse = struct {
+    id: Snowflake,
+    type: interactions.InboundInteractionTypes,
+    authorizing_integration_owners: ?std.json.Value = null,
+    original_response_message_id: ?Snowflake = null,
+    target_message_id: ?Snowflake = null,
+    target_user: ?std.json.Value = null,
+    user: ?std.json.Value = null,
+};
