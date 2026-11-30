@@ -664,3 +664,12 @@ pub const MLSpamUpsertRequest = RuleUpsert(MLSpamTriggerMetadata);
 pub const MLSpamUpsertRequestPartial = RuleUpsertPartial(MLSpamTriggerMetadata);
 pub const MentionSpamUpsertRequest = RuleUpsert(MentionSpamTriggerMetadata);
 pub const MentionSpamUpsertRequestPartial = RuleUpsertPartial(MentionSpamTriggerMetadata);
+
+pub const TeamResponse = struct {
+    id: SnowflakeType,
+    icon: ?[]const u8,
+    name: []const u8,
+    owner_user_id: SnowflakeType,
+    /// Raw maps mapped to `users.TeamMemberResponse`.
+    members: []std.json.Value,
+};

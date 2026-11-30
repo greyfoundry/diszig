@@ -1083,3 +1083,136 @@ pub const UpdateGuildOnboardingRequest = struct {
     mode: ?GuildOnboardingMode = null,
     prompts: ?[]const UpdateOnboardingPromptRequest = null,
 };
+
+pub const ExternalConnectionIntegrationResponse = struct {
+    id: Snowflake,
+    type: InboundIntegrationTypes,
+    name: []const u8,
+    account: users.AccountResponse,
+    enabled: bool,
+    user: users.UserResponse,
+    enable_emoticons: ?bool = null,
+    expire_behavior: ?json.InboundEnum(IntegrationExpireBehaviorTypes) = null,
+    expire_grace_period: ?json.InboundEnum(IntegrationExpireGracePeriodTypes) = null,
+    revoked: ?bool = null,
+    role_id: ?Snowflake = null,
+    subscriber_count: ?i32 = null,
+    synced_at: ?[]const u8 = null,
+    syncing: ?bool = null,
+};
+
+pub const GuildBanResponse = struct {
+    user: users.UserResponse,
+    reason: ?[]const u8,
+};
+
+pub const GuildIncomingWebhookResponse = struct {
+    application_id: ?Snowflake,
+    avatar: ?[]const u8,
+    channel_id: Snowflake,
+    id: Snowflake,
+    name: ?[]const u8,
+    type: json.InboundEnum(shared_models.WebhookTypes),
+    guild_id: ?Snowflake = null,
+    token: ?[]const u8 = null,
+    url: ?[]const u8 = null,
+    user: ?users.UserResponse = null,
+};
+
+pub const GuildJoinRequestResponse = struct {
+    id: Snowflake,
+    created_at: []const u8,
+    reviewed_at: ?[]const u8,
+    application_status: InboundGuildJoinRequestApplicationStatus,
+    rejection_reason: ?[]const u8,
+    guild_id: Snowflake,
+    user_id: Snowflake,
+    actioned_by_user: ?users.UserResponse = null,
+    /// Raw maps mapped to shared verification form field models.
+    form_responses: ?[]std.json.Value = null,
+    user: ?users.UserResponse = null,
+};
+
+pub const GuildMemberResponse = struct {
+    avatar: ?[]const u8,
+    banner: ?[]const u8,
+    communication_disabled_until: ?[]const u8,
+    flags: i32,
+    joined_at: []const u8,
+    nick: ?[]const u8,
+    pending: bool,
+    premium_since: ?[]const u8,
+    roles: []const Snowflake,
+    user: users.UserResponse,
+    mute: bool,
+    deaf: bool,
+    avatar_decoration_data: ?users.UserAvatarDecorationResponse = null,
+    collectibles: ?users.UserCollectiblesResponse = null,
+};
+
+pub const GuildOnboardingResponse = struct {
+    guild_id: Snowflake,
+    prompts: []const OnboardingPromptResponse,
+    default_channel_ids: []const Snowflake,
+    enabled: bool,
+    mode: GuildOnboardingMode,
+};
+
+pub const GuildStickerResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    tags: []const u8,
+    type: resources.StickerTypes,
+    format_type: resources.StickerFormatTypes,
+    description: ?[]const u8,
+    available: bool,
+    guild_id: Snowflake,
+    user: ?users.UserResponse = null,
+};
+
+pub const GuildTemplateResponse = struct {
+    code: []const u8,
+    name: []const u8,
+    description: ?[]const u8,
+    usage_count: i32,
+    creator_id: Snowflake,
+    creator: users.UserResponse,
+    created_at: []const u8,
+    updated_at: []const u8,
+    source_guild_id: Snowflake,
+    serialized_source_guild: GuildTemplateSnapshotResponse,
+    is_dirty: ?bool,
+};
+
+pub const IntegrationApplicationResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    icon: ?[]const u8,
+    description: []const u8,
+    type: InboundApplicationIntegrationType,
+    flags: u64,
+    flags_new: u64,
+    bot: ?users.UserResponse = null,
+    cover_image: ?[]const u8 = null,
+    primary_sku_id: ?Snowflake = null,
+};
+
+pub const PrivateGuildMemberResponse = struct {
+    avatar: ?[]const u8,
+    banner: ?[]const u8,
+    communication_disabled_until: ?[]const u8,
+    flags: i32,
+    joined_at: []const u8,
+    nick: ?[]const u8,
+    pending: bool,
+    premium_since: ?[]const u8,
+    roles: []const Snowflake,
+    user: users.UserResponse,
+    mute: bool,
+    deaf: bool,
+    avatar_decoration_data: ?users.UserAvatarDecorationResponse = null,
+    collectibles: ?users.UserCollectiblesResponse = null,
+    permissions: ?[]const u8 = null,
+};
+
+pub const UserGuildOnboardingResponse = GuildOnboardingResponse;

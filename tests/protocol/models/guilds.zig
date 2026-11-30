@@ -257,3 +257,26 @@ test "guilds batch 6 member, home, template and onboarding models" {
     const onboarding = guilds.UpdateGuildOnboardingRequest{ .enabled = true, .mode = .onboarding_default };
     try std.testing.expectEqual(true, onboarding.enabled.?);
 }
+
+test "guilds batch 7 member, ban, sticker and template models" {
+    var member = try std.json.parseFromSlice(guilds.GuildMemberResponse, std.testing.allocator,
+        \\{"avatar":null,"banner":null,"communication_disabled_until":null,"flags":0,"joined_at":"2024-01-01T00:00:00Z","nick":null,"pending":false,"premium_since":null,"roles":[],"user":{"id":"1","username":"u","avatar":null,"discriminator":"0","public_flags":0,"flags":0,"global_name":null,"primary_guild":null},"mute":false,"deaf":false}
+    , .{ .ignore_unknown_fields = true });
+    defer member.deinit();
+    try std.testing.expectEqualStrings("u", member.value.user.username);
+
+    var ban = try std.json.parseFromSlice(guilds.GuildBanResponse, std.testing.allocator,
+        \\{"user":{"id":"1","username":"u","avatar":null,"discriminator":"0","public_flags":0,"flags":0,"global_name":null,"primary_guild":null},"reason":"spam"}
+    , .{ .ignore_unknown_fields = true });
+    defer ban.deinit();
+    try std.testing.expectEqualStrings("spam", ban.value.reason.?);
+
+    const onboarding = guilds.GuildOnboardingResponse{
+        .guild_id = try diszig.Snowflake.parse("1"),
+        .prompts = &.{},
+        .default_channel_ids = &.{},
+        .enabled = true,
+        .mode = .onboarding_default,
+    };
+    try std.testing.expectEqual(true, onboarding.enabled);
+}

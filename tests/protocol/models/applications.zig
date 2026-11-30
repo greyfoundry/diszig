@@ -120,3 +120,11 @@ test "applications batch 3 update form partial" {
     };
     try std.testing.expectEqualStrings("new", update.description.?);
 }
+
+test "applications batch 4 application responses" {
+    var app = try std.json.parseFromSlice(applications.BasicApplicationResponseWithBot, std.testing.allocator,
+        \\{"id":"1","name":"App","icon":null,"description":"Desc","type":4,"flags":0,"flags_new":0,"bot":null}
+    , .{ .ignore_unknown_fields = true });
+    defer app.deinit();
+    try std.testing.expectEqualStrings("App", app.value.name);
+}

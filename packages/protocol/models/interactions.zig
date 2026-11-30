@@ -171,3 +171,26 @@ pub const MessageInteractionResponse = struct {
     name_localized: ?[]const u8 = null,
     user: ?users.UserResponse = null,
 };
+
+/// Raw component/embed/poll/attachment maps avoid the
+/// interactions -> components/messages import cycle; owning types are recorded
+/// in evidence.
+pub const IncomingWebhookInteractionRequest = struct {
+    allowed_mentions: ?std.json.Value = null,
+    attachments: ?[]std.json.Value = null,
+    components: ?[]std.json.Value = null,
+    content: ?[]const u8 = null,
+    embeds: ?[]std.json.Value = null,
+    flags: ?u64 = null,
+    poll: ?std.json.Value = null,
+    tts: ?bool = null,
+};
+
+pub const IncomingWebhookUpdateForInteractionCallbackRequestPartial = struct {
+    allowed_mentions: ?std.json.Value = null,
+    attachments: ?[]std.json.Value = null,
+    components: ?[]std.json.Value = null,
+    content: ?[]const u8 = null,
+    embeds: ?[]std.json.Value = null,
+    flags: ?u64 = null,
+};

@@ -123,3 +123,11 @@ test "shared batch 5 automod rules, errors and github webhook" {
     defer hook.deinit();
     try std.testing.expectEqualStrings("opened", hook.value.action.?);
 }
+
+test "shared batch 6 team response" {
+    var team = try std.json.parseFromSlice(shared.TeamResponse, std.testing.allocator,
+        \\{"id":"1","icon":null,"name":"Team","owner_user_id":"2","members":[{"user":{"id":"2","username":"u"},"team_id":"1","membership_state":2,"role":"admin","permissions":[]}]}
+    , .{ .ignore_unknown_fields = true });
+    defer team.deinit();
+    try std.testing.expectEqual(@as(usize, 1), team.value.members.len);
+}

@@ -116,3 +116,12 @@ test "interactions batch 4 message interaction metadata" {
     defer parsed.deinit();
     try std.testing.expectEqualStrings("ping", parsed.value.name);
 }
+
+test "interactions batch 5 incoming webhook requests" {
+    var request = try std.json.parseFromSlice(interactions.IncomingWebhookInteractionRequest, std.testing.allocator,
+        \\{"content":"hi","components":[{"type":1}],"embeds":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer request.deinit();
+    try std.testing.expectEqualStrings("hi", request.value.content.?);
+    try std.testing.expectEqual(@as(usize, 1), request.value.components.?.len);
+}

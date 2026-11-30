@@ -3,6 +3,8 @@
 const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
+const guilds = @import("guilds.zig");
+const users = @import("users.zig");
 
 pub const ApplicationEventWebhooksStatus = enum(u8) {
     disabled = 1,
@@ -299,3 +301,61 @@ pub const ApplicationUpdateFormPartial = struct {
     team_id: ?Snowflake = null,
     type: ?ApplicationTypes = null,
 };
+
+pub const ApplicationIncomingWebhookResponse = struct {
+    application_id: Snowflake,
+    avatar: ?[]const u8,
+    channel_id: Snowflake,
+    id: Snowflake,
+    name: ?[]const u8,
+    type: json.InboundEnum(shared_models.WebhookTypes),
+    guild_id: ?Snowflake = null,
+    user: ?users.UserResponse = null,
+};
+
+const shared_models = @import("shared.zig");
+
+pub const ApplicationResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    icon: ?[]const u8,
+    description: []const u8,
+    type: ApplicationTypes,
+    flags: u64,
+    flags_new: u64,
+    verify_key: []const u8,
+    bot: ?users.UserResponse = null,
+    bot_public: ?bool = null,
+    bot_require_code_grant: ?bool = null,
+    conjure_project_id: ?[]const u8 = null,
+    cover_image: ?[]const u8 = null,
+    custom_install_url: ?[]const u8 = null,
+    guild_id: ?Snowflake = null,
+    install_params: ?ApplicationOAuth2InstallParamsResponse = null,
+    /// Raw map mapped to guilds.ApplicationIntegrationTypeConfigurationResponse.
+    integration_types_config: ?std.json.Value = null,
+    max_participants: ?i32 = null,
+    primary_sku_id: ?Snowflake = null,
+    privacy_policy_url: ?[]const u8 = null,
+    rpc_origins: ?[]const []const u8 = null,
+    slug: ?[]const u8 = null,
+    tags: ?[]const []const u8 = null,
+    terms_of_service_url: ?[]const u8 = null,
+    vibegrations_project_id: ?[]const u8 = null,
+};
+
+pub const BasicApplicationResponseWithBot = struct {
+    id: Snowflake,
+    name: []const u8,
+    icon: ?[]const u8,
+    description: []const u8,
+    type: ApplicationTypes,
+    flags: u64,
+    flags_new: u64,
+    bot: ?users.UserResponse = null,
+    cover_image: ?[]const u8 = null,
+    primary_sku_id: ?Snowflake = null,
+};
+
+/// Identical property set to ApplicationResponse in the pinned schema.
+pub const InviteApplicationResponse = ApplicationResponse;
