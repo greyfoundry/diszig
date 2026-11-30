@@ -4,6 +4,7 @@ const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
 const shared = @import("shared.zig");
+const users = @import("users.zig");
 
 /// Target metadata for a stage-instance entity. The pinned schema defines no
 /// properties, so the struct is a marker with room for additive fields later.
@@ -156,4 +157,15 @@ pub const VoiceScheduledEventPatchRequestPartial = struct {
     scheduled_end_time: ?[]const u8 = null,
     scheduled_start_time: ?[]const u8 = null,
     status: ?i32 = null,
+};
+
+pub const SoundboardSoundResponse = struct {
+    name: []const u8,
+    sound_id: Snowflake,
+    volume: f64,
+    emoji_id: ?Snowflake,
+    emoji_name: ?[]const u8,
+    available: bool,
+    guild_id: ?Snowflake = null,
+    user: ?users.UserResponse = null,
 };

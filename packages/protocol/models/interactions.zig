@@ -4,6 +4,7 @@ const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
 const monetization = @import("monetization.zig");
+const users = @import("users.zig");
 
 pub const Error = error{
     InvalidCallbackType,
@@ -161,4 +162,12 @@ test "sku eligibility callback data validates its description" {
 pub const SocialLayerSKUPurchaseEligibilityInteractionCallbackRequest = struct {
     type: InteractionCallbackTypes,
     data: SocialLayerSKUPurchaseEligibilityCallbackData,
+};
+
+pub const MessageInteractionResponse = struct {
+    id: Snowflake,
+    type: InboundInteractionTypes,
+    name: []const u8,
+    name_localized: ?[]const u8 = null,
+    user: ?users.UserResponse = null,
 };

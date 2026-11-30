@@ -141,3 +141,17 @@ test "channels batch 3 invite, resource and flag action models" {
     };
     try std.testing.expectEqual(@as(u64, 9), action.metadata.channel_id.toU64());
 }
+
+test "channels batch 4 private and follower webhook models" {
+    var private = try std.json.parseFromSlice(channels.PrivateChannelResponse, std.testing.allocator,
+        \\{"id":"1","type":1,"flags":0,"recipients":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer private.deinit();
+    try std.testing.expectEqual(channels.ChannelTypes.dm, private.value.type.known().?);
+
+    var group = try std.json.parseFromSlice(channels.PrivateGroupChannelResponse, std.testing.allocator,
+        \\{"id":"1","type":3,"flags":0,"recipients":[],"name":"Group","icon":null,"owner_id":"2"}
+    , .{ .ignore_unknown_fields = true });
+    defer group.deinit();
+    try std.testing.expectEqualStrings("Group", group.value.name.?);
+}

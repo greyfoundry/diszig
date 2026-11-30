@@ -8,9 +8,16 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/snowflake.zig", "src/root.zig"],
-      "tests": ["packages/protocol/snowflake.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/snowflake.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/snowflake.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L141",
       "live_verified": false
     },
@@ -20,9 +27,16 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/timestamp.zig", "src/root.zig"],
-      "tests": ["packages/protocol/timestamp.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/timestamp.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/timestamp.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L210",
       "live_verified": false
     },
@@ -32,9 +46,16 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/cdn.zig", "src/root.zig"],
-      "tests": ["packages/protocol/cdn.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/cdn.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/cdn.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L336",
       "live_verified": false
     },
@@ -44,9 +65,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/permissions.zig", "packages/protocol/flags.zig", "src/root.zig"],
-      "tests": ["packages/protocol/permissions.zig", "tests/protocol/permissions.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/permissions.zig",
+        "packages/protocol/flags.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/permissions.zig",
+        "tests/protocol/permissions.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/permissions.mdx",
       "live_verified": false
     },
@@ -56,9 +86,19 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/routes.zig", "packages/rest/request.zig", "src/root.zig"],
-      "tests": ["packages/rest/routes.zig", "packages/rest/request.zig", "tests/rest/routes.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/rest/routes.zig",
+        "packages/rest/request.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/routes.zig",
+        "packages/rest/request.zig",
+        "tests/rest/routes.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/rate-limits.mdx#L14",
       "live_verified": false
     },
@@ -68,9 +108,17 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/limiter.zig", "src/root.zig"],
-      "tests": ["packages/rest/limiter.zig", "tests/rest/limiter.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/rest/limiter.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/limiter.zig",
+        "tests/rest/limiter.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/rate-limits.mdx#L24",
       "live_verified": false
     },
@@ -80,9 +128,17 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/pagination.zig", "src/root.zig"],
-      "tests": ["packages/rest/pagination.zig", "tests/rest/pagination.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/rest/pagination.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/pagination.zig",
+        "tests/rest/pagination.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L167",
       "live_verified": false
     },
@@ -92,9 +148,17 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/audit.zig", "src/root.zig"],
-      "tests": ["packages/rest/audit.zig", "tests/rest/pagination.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/rest/audit.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/audit.zig",
+        "tests/rest/pagination.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/audit-log.mdx",
       "live_verified": false
     },
@@ -104,9 +168,17 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/multipart.zig", "src/root.zig"],
-      "tests": ["packages/rest/multipart.zig", "tests/rest/uploads.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/rest/multipart.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/multipart.zig",
+        "tests/rest/uploads.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L435",
       "live_verified": false
     },
@@ -116,9 +188,17 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/cdn.zig", "src/root.zig"],
-      "tests": ["packages/rest/cdn.zig", "tests/rest/uploads.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/rest/cdn.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/cdn.zig",
+        "tests/rest/uploads.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L336",
       "live_verified": false
     },
@@ -128,9 +208,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/retry.zig", "packages/rest/client.zig", "src/root.zig"],
-      "tests": ["packages/rest/retry.zig", "tests/rest/retry.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/rest/retry.zig",
+        "packages/rest/client.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/retry.zig",
+        "tests/rest/retry.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/rate-limits.mdx#L47",
       "live_verified": false
     },
@@ -140,9 +229,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/client.zig", "packages/rest/transport.zig", "src/root.zig"],
-      "tests": ["packages/rest/transport.zig", "tests/rest/transport.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/rest/client.zig",
+        "packages/rest/transport.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/transport.zig",
+        "tests/rest/transport.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L236",
       "live_verified": false
     },
@@ -152,9 +250,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/rest/errors.zig", "packages/protocol/errors.zig", "src/root.zig"],
-      "tests": ["packages/rest/errors.zig", "tests/rest/errors.zig"],
-      "docs": ["docs/ownership.mdx"],
+      "symbols": [
+        "packages/rest/errors.zig",
+        "packages/protocol/errors.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/rest/errors.zig",
+        "tests/rest/errors.zig"
+      ],
+      "docs": [
+        "docs/ownership.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/opcodes-and-status-codes.mdx#L117",
       "live_verified": false
     },
@@ -164,9 +271,16 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/errors.zig", "src/root.zig"],
-      "tests": ["packages/protocol/errors.zig"],
-      "docs": ["docs/ownership.mdx"],
+      "symbols": [
+        "packages/protocol/errors.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/errors.zig"
+      ],
+      "docs": [
+        "docs/ownership.mdx"
+      ],
       "source": "internal contract; see docs/ownership.mdx",
       "live_verified": false
     },
@@ -176,9 +290,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/version.zig", "src/root.zig"],
-      "tests": ["packages/protocol/version.zig", "tests/rest/transport.zig"],
-      "docs": ["docs/compatibility.mdx", "docs/migrations.mdx"],
+      "symbols": [
+        "packages/protocol/version.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/version.zig",
+        "tests/rest/transport.zig"
+      ],
+      "docs": [
+        "docs/compatibility.mdx",
+        "docs/migrations.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L16",
       "live_verified": false
     },
@@ -188,9 +311,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/models/shared.zig", "packages/protocol/models/root.zig", "src/root.zig"],
-      "tests": ["packages/protocol/models/shared.zig", "tests/protocol/models/shared.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/shared.zig",
+        "packages/protocol/models/root.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/models/shared.zig",
+        "tests/protocol/models/shared.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -200,9 +332,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/models/shared.zig", "packages/protocol/models/root.zig", "src/root.zig"],
-      "tests": ["packages/protocol/models/shared.zig", "tests/protocol/models/shared.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/shared.zig",
+        "packages/protocol/models/root.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/models/shared.zig",
+        "tests/protocol/models/shared.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -212,9 +353,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/presence.zig", "packages/protocol/json.zig", "src/root.zig"],
-      "tests": ["packages/protocol/presence.zig", "tests/protocol/json.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/presence.zig",
+        "packages/protocol/json.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/presence.zig",
+        "tests/protocol/json.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/reference.mdx#L214",
       "live_verified": false
     },
@@ -224,9 +374,16 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/json.zig", "src/root.zig"],
-      "tests": ["packages/protocol/json.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/json.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/protocol/json.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -242,8 +399,14 @@
         "third_party/websocket/VENDOR.md",
         "src/root.zig"
       ],
-      "tests": ["packages/gateway/transport.zig", "tests/gateway/framing.zig"],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "tests": [
+        "packages/gateway/transport.zig",
+        "tests/gateway/framing.zig"
+      ],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L105",
       "live_verified": false
     },
@@ -257,8 +420,13 @@
         "packages/gateway/compression.zig",
         "packages/gateway/zlib.zig"
       ],
-      "tests": ["packages/gateway/compression.zig", "tests/gateway/framing.zig"],
-      "docs": ["docs/gateway.mdx"],
+      "tests": [
+        "packages/gateway/compression.zig",
+        "tests/gateway/framing.zig"
+      ],
+      "docs": [
+        "docs/gateway.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L519",
       "live_verified": false
     },
@@ -278,7 +446,10 @@
         "packages/gateway/session.zig",
         "tests/gateway/heartbeat.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L138",
       "live_verified": false
     },
@@ -298,7 +469,10 @@
         "packages/gateway/session.zig",
         "tests/gateway/recovery.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/opcodes-and-status-codes.mdx#L31",
       "live_verified": false
     },
@@ -318,7 +492,10 @@
         "packages/gateway/events/root.zig",
         "tests/gateway/dispatch.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/ownership.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/ownership.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L21",
       "live_verified": false
     },
@@ -333,8 +510,14 @@
         "packages/protocol/root.zig",
         "src/root.zig"
       ],
-      "tests": ["packages/protocol/intents.zig", "tests/gateway/send.zig"],
-      "docs": ["docs/gateway.mdx", "docs/architecture.mdx"],
+      "tests": [
+        "packages/protocol/intents.zig",
+        "tests/gateway/send.zig"
+      ],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L289",
       "live_verified": false
     },
@@ -344,9 +527,18 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/gateway/send.zig", "src/root.zig"],
-      "tests": ["packages/gateway/send.zig", "tests/gateway/send.zig"],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "symbols": [
+        "packages/gateway/send.zig",
+        "src/root.zig"
+      ],
+      "tests": [
+        "packages/gateway/send.zig",
+        "tests/gateway/send.zig"
+      ],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L186",
       "live_verified": false
     },
@@ -366,7 +558,10 @@
         "packages/gateway/events/channels.zig",
         "tests/gateway/events/channels.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L572",
       "live_verified": false
     },
@@ -386,7 +581,10 @@
         "packages/gateway/events/commands.zig",
         "tests/gateway/events/commands.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L523",
       "live_verified": false
     },
@@ -406,7 +604,10 @@
         "packages/gateway/events/guilds.zig",
         "tests/gateway/events/guilds.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L732",
       "live_verified": false
     },
@@ -426,7 +627,10 @@
         "packages/gateway/events/integrations.zig",
         "tests/gateway/events/integrations.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L1048",
       "live_verified": false
     },
@@ -446,7 +650,10 @@
         "packages/gateway/events/interactions.zig",
         "tests/gateway/events/interactions.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L1578",
       "live_verified": false
     },
@@ -466,7 +673,10 @@
         "packages/gateway/events/invites.zig",
         "tests/gateway/events/invites.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L1087",
       "live_verified": false
     },
@@ -486,7 +696,10 @@
         "packages/gateway/events/members.zig",
         "tests/gateway/events/members.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L851",
       "live_verified": false
     },
@@ -506,7 +719,10 @@
         "packages/gateway/events/messages.zig",
         "tests/gateway/events/messages.zig"
       ],
-      "docs": ["docs/gateway.mdx", "docs/status.mdx"],
+      "docs": [
+        "docs/gateway.mdx",
+        "docs/status.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L1130",
       "live_verified": false
     },
@@ -526,7 +742,10 @@
         "packages/builders/embed.zig",
         "tests/builders/message.zig"
       ],
-      "docs": ["docs/builders.mdx", "docs/architecture.mdx"],
+      "docs": [
+        "docs/builders.mdx",
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/message.mdx#L628",
       "live_verified": false
     },
@@ -545,7 +764,9 @@
         "packages/protocol/models/users.zig",
         "tests/protocol/models/users.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -564,7 +785,9 @@
         "packages/protocol/models/guilds.zig",
         "tests/protocol/models/guilds.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -583,7 +806,9 @@
         "packages/protocol/models/applications.zig",
         "tests/protocol/models/applications.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -602,7 +827,9 @@
         "packages/protocol/models/channels.zig",
         "tests/protocol/models/channels.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -618,7 +845,9 @@
       "tests": [
         "tests/protocol/models/channels.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -637,7 +866,9 @@
         "packages/protocol/models/commands.zig",
         "tests/protocol/models/commands.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -653,7 +884,9 @@
       "tests": [
         "tests/protocol/models/commands.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -672,7 +905,9 @@
         "packages/protocol/models/components.zig",
         "tests/protocol/models/components.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -682,9 +917,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/components.zig"],
-      "tests": ["tests/protocol/models/components.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/components.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/components.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -694,9 +935,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/components.zig"],
-      "tests": ["tests/protocol/models/components.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/components.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/components.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -706,9 +953,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/components.zig"],
-      "tests": ["tests/protocol/models/components.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/components.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/components.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -718,9 +971,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/components.zig"],
-      "tests": ["tests/protocol/models/components.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/components.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/components.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -730,9 +989,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/components.zig"],
-      "tests": ["tests/protocol/models/components.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/components.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/components.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -742,9 +1007,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/components.zig"],
-      "tests": ["tests/protocol/models/components.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/components.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/components.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -763,7 +1034,9 @@
         "packages/protocol/models/interactions.zig",
         "tests/protocol/models/interactions.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -782,7 +1055,9 @@
         "packages/protocol/models/messages.zig",
         "tests/protocol/models/messages.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -801,7 +1076,9 @@
         "packages/protocol/models/monetization.zig",
         "tests/protocol/models/monetization.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -820,7 +1097,9 @@
         "packages/protocol/models/resources.zig",
         "tests/protocol/models/resources.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -839,7 +1118,9 @@
         "packages/protocol/models/voice_control.zig",
         "tests/protocol/models/voice_control.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -858,7 +1139,9 @@
         "packages/protocol/models/social.zig",
         "tests/protocol/models/social.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -877,7 +1160,9 @@
         "packages/rest/oauth2.zig",
         "tests/rest/oauth2.zig"
       ],
-      "docs": ["docs/oauth2.mdx"],
+      "docs": [
+        "docs/oauth2.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/oauth2.mdx",
       "live_verified": false
     },
@@ -972,7 +1257,9 @@
         "packages/voice/root.zig",
         "tests/voice/root.zig"
       ],
-      "docs": ["docs/voice.mdx"],
+      "docs": [
+        "docs/voice.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/voice-connections.mdx",
       "live_verified": false
     },
@@ -998,7 +1285,9 @@
         "packages/protocol/models/messages.zig",
         "tests/protocol/models/messages.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1017,7 +1306,9 @@
         "packages/protocol/models/users.zig",
         "tests/protocol/models/users.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1036,7 +1327,9 @@
         "packages/protocol/models/guilds.zig",
         "tests/protocol/models/guilds.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1055,7 +1348,9 @@
         "packages/protocol/models/applications.zig",
         "tests/protocol/models/applications.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1074,7 +1369,9 @@
         "packages/protocol/models/resources.zig",
         "tests/protocol/models/resources.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1093,7 +1390,9 @@
         "packages/protocol/models/interactions.zig",
         "tests/protocol/models/interactions.zig"
       ],
-      "docs": ["docs/architecture.mdx"],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1134,7 +1433,9 @@
         "packages/voice/gateway.zig",
         "tests/voice/gateway.zig"
       ],
-      "docs": ["docs/voice.mdx"],
+      "docs": [
+        "docs/voice.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/opcodes-and-status-codes.mdx#L60",
       "live_verified": false
     },
@@ -1155,7 +1456,9 @@
         "packages/voice/rtp.zig",
         "tests/voice/transport.zig"
       ],
-      "docs": ["docs/voice.mdx"],
+      "docs": [
+        "docs/voice.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/voice-connections.mdx#L414",
       "live_verified": false
     },
@@ -1174,7 +1477,9 @@
         "packages/voice/transitions.zig",
         "tests/voice/transitions.zig"
       ],
-      "docs": ["docs/voice.mdx"],
+      "docs": [
+        "docs/voice.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/voice-connections.mdx#L233",
       "live_verified": false
     },
@@ -1193,7 +1498,9 @@
         "packages/voice/audio.zig",
         "tests/voice/audio.zig"
       ],
-      "docs": ["docs/voice.mdx"],
+      "docs": [
+        "docs/voice.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/voice-connections.mdx#L414",
       "live_verified": false
     },
@@ -1212,7 +1519,9 @@
         "packages/voice/recovery.zig",
         "tests/voice/recovery.zig"
       ],
-      "docs": ["docs/voice.mdx"],
+      "docs": [
+        "docs/voice.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/voice-connections.mdx#L559",
       "live_verified": false
     },
@@ -1231,7 +1540,9 @@
         "packages/voice/session.zig",
         "tests/voice/session.zig"
       ],
-      "docs": ["docs/voice.mdx"],
+      "docs": [
+        "docs/voice.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/voice-connections.mdx#L84",
       "live_verified": false
     },
@@ -1250,7 +1561,9 @@
         "packages/voice/media.zig",
         "tests/voice/media.zig"
       ],
-      "docs": ["docs/voice.mdx"],
+      "docs": [
+        "docs/voice.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/voice-connections.mdx#L448",
       "live_verified": false
     },
@@ -1514,7 +1827,9 @@
         "packages/gateway/events/voice.zig",
         "tests/gateway/events/voice.zig"
       ],
-      "docs": ["docs/gateway.mdx"],
+      "docs": [
+        "docs/gateway.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx#L1530",
       "live_verified": false
     },
@@ -1557,7 +1872,9 @@
         "packages/sharding/native.zig",
         "tests/sharding/assignment.zig"
       ],
-      "docs": ["docs/sharding.mdx"],
+      "docs": [
+        "docs/sharding.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L609",
       "live_verified": false
     },
@@ -1576,7 +1893,9 @@
         "packages/sharding/budgets.zig",
         "tests/sharding/budgets.zig"
       ],
-      "docs": ["docs/sharding.mdx"],
+      "docs": [
+        "docs/sharding.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L190",
       "live_verified": false
     },
@@ -1596,7 +1915,9 @@
         "packages/sharding/health.zig",
         "tests/sharding/native.zig"
       ],
-      "docs": ["docs/sharding.mdx"],
+      "docs": [
+        "docs/sharding.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx#L609",
       "live_verified": false
     },
@@ -1615,7 +1936,9 @@
         "packages/builders/components/legacy.zig",
         "tests/builders/legacy.zig"
       ],
-      "docs": ["docs/builders.mdx"],
+      "docs": [
+        "docs/builders.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/components/reference.mdx",
       "live_verified": false
     },
@@ -1634,7 +1957,9 @@
         "packages/builders/components/v2.zig",
         "tests/builders/components_v2.zig"
       ],
-      "docs": ["docs/builders.mdx"],
+      "docs": [
+        "docs/builders.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/components/reference.mdx",
       "live_verified": false
     },
@@ -1654,7 +1979,9 @@
         "packages/builders/components/modal.zig",
         "tests/builders/modal.zig"
       ],
-      "docs": ["docs/builders.mdx"],
+      "docs": [
+        "docs/builders.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/components/reference.mdx",
       "live_verified": false
     },
@@ -1673,7 +2000,9 @@
         "packages/interactions/commands.zig",
         "tests/interactions/commands.zig"
       ],
-      "docs": ["docs/interactions.mdx"],
+      "docs": [
+        "docs/interactions.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/application-commands.mdx",
       "live_verified": false
     },
@@ -1692,7 +2021,9 @@
         "packages/interactions/lifecycle.zig",
         "tests/interactions/lifecycle.zig"
       ],
-      "docs": ["docs/interactions.mdx"],
+      "docs": [
+        "docs/interactions.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/receiving-and-responding.mdx",
       "live_verified": false
     },
@@ -1711,7 +2042,9 @@
         "packages/interactions/http.zig",
         "tests/interactions/signature.zig"
       ],
-      "docs": ["docs/interactions.mdx"],
+      "docs": [
+        "docs/interactions.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/overview.mdx",
       "live_verified": false
     },
@@ -1730,7 +2063,9 @@
         "packages/interactions/webhook_events.zig",
         "tests/interactions/webhook_events.zig"
       ],
-      "docs": ["docs/interactions.mdx"],
+      "docs": [
+        "docs/interactions.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/webhook-events.mdx",
       "live_verified": false
     },
@@ -1749,7 +2084,9 @@
         "packages/client/client.zig",
         "tests/client/client.zig"
       ],
-      "docs": ["docs/client.mdx"],
+      "docs": [
+        "docs/client.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx",
       "live_verified": false
     },
@@ -1769,7 +2106,9 @@
         "packages/client/managers.zig",
         "tests/client/cache.zig"
       ],
-      "docs": ["docs/client.mdx"],
+      "docs": [
+        "docs/client.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway-events.mdx",
       "live_verified": false
     },
@@ -1787,7 +2126,9 @@
         "packages/client/commands.zig",
         "tests/client/commands.zig"
       ],
-      "docs": ["docs/client.mdx"],
+      "docs": [
+        "docs/client.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/interactions/receiving-and-responding.mdx",
       "live_verified": false
     },
@@ -1805,7 +2146,9 @@
         "packages/sharding/ipc.zig",
         "tests/sharding/ipc.zig"
       ],
-      "docs": ["docs/hybrid.mdx"],
+      "docs": [
+        "docs/hybrid.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx",
       "live_verified": false
     },
@@ -1823,7 +2166,9 @@
       "tests": [
         "tests/sharding/processes.zig"
       ],
-      "docs": ["docs/hybrid.mdx"],
+      "docs": [
+        "docs/hybrid.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx",
       "live_verified": false
     },
@@ -1842,7 +2187,9 @@
         "packages/sharding/ownership.zig",
         "tests/sharding/fencing.zig"
       ],
-      "docs": ["docs/hybrid.mdx"],
+      "docs": [
+        "docs/hybrid.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx",
       "live_verified": false
     },
@@ -1860,7 +2207,9 @@
         "packages/sharding/rest_coordinator.zig",
         "tests/sharding/shared_limits.zig"
       ],
-      "docs": ["docs/hybrid.mdx"],
+      "docs": [
+        "docs/hybrid.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/rate-limits.mdx",
       "live_verified": false
     },
@@ -1878,7 +2227,9 @@
         "packages/sharding/cluster.zig",
         "tests/sharding/hybrid.zig"
       ],
-      "docs": ["docs/hybrid.mdx"],
+      "docs": [
+        "docs/hybrid.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/events/gateway.mdx",
       "live_verified": false
     },
@@ -1888,9 +2239,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/commands.zig"],
-      "tests": ["tests/protocol/models/commands.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/commands.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/commands.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1900,9 +2257,15 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/models/interactions.zig"],
-      "tests": ["tests/protocol/models/interactions.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/interactions.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/interactions.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1912,9 +2275,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/channels.zig"],
-      "tests": ["tests/protocol/models/channels.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/channels.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/channels.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1924,9 +2293,15 @@
       "status": "implemented",
       "typed": true,
       "raw": false,
-      "symbols": ["packages/protocol/models/resources.zig"],
-      "tests": ["tests/protocol/models/resources.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/resources.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/resources.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1936,9 +2311,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/users.zig"],
-      "tests": ["tests/protocol/models/users.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/users.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/users.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1948,9 +2329,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/voice_control.zig"],
-      "tests": ["tests/protocol/models/voice_control.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/voice_control.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/voice_control.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1960,9 +2347,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/monetization.zig"],
-      "tests": ["tests/protocol/models/monetization.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/monetization.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/monetization.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1972,9 +2365,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/social.zig"],
-      "tests": ["tests/protocol/models/social.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/social.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/social.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1984,9 +2383,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/guilds.zig"],
-      "tests": ["tests/protocol/models/guilds.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/guilds.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/guilds.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -1996,9 +2401,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/messages.zig"],
-      "tests": ["tests/protocol/models/messages.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/messages.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/messages.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2008,9 +2419,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/shared.zig"],
-      "tests": ["tests/protocol/models/shared.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/shared.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/shared.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2020,9 +2437,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/shared.zig"],
-      "tests": ["tests/protocol/models/shared.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/shared.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/shared.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2032,9 +2455,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/commands.zig"],
-      "tests": ["tests/protocol/models/commands.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/commands.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/commands.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2044,9 +2473,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/guilds.zig"],
-      "tests": ["tests/protocol/models/guilds.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/guilds.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/guilds.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2056,9 +2491,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/messages.zig"],
-      "tests": ["tests/protocol/models/messages.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/messages.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/messages.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2068,9 +2509,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/resources.zig"],
-      "tests": ["tests/protocol/models/resources.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/resources.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/resources.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2080,9 +2527,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/shared.zig"],
-      "tests": ["tests/protocol/models/shared.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/shared.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/shared.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2092,9 +2545,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/voice_control.zig"],
-      "tests": ["tests/protocol/models/voice_control.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/voice_control.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/voice_control.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2104,9 +2563,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/guilds.zig"],
-      "tests": ["tests/protocol/models/guilds.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/guilds.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/guilds.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2116,9 +2581,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/messages.zig"],
-      "tests": ["tests/protocol/models/messages.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/messages.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/messages.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2128,9 +2599,15 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/users.zig"],
-      "tests": ["tests/protocol/models/users.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/users.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/users.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     },
@@ -2140,12 +2617,197 @@
       "status": "implemented",
       "typed": true,
       "raw": true,
-      "symbols": ["packages/protocol/models/commands.zig"],
-      "tests": ["tests/protocol/models/commands.zig"],
-      "docs": ["docs/architecture.mdx"],
+      "symbols": [
+        "packages/protocol/models/commands.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/commands.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-applications-03",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/applications.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/applications.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-guilds-06",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/guilds.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/guilds.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-channels-04",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/channels.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/channels.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-commands-06",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/commands.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/commands.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-interactions-04",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/interactions.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/interactions.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-messages-06",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/messages.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/messages.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-resources-05",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/resources.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/resources.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-users-05",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/users.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/users.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-voice-control-04",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/voice_control.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/voice_control.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-social-03",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/social.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/social.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
     }
   ]
 }
-

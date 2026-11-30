@@ -153,3 +153,17 @@ test "resources batch 4 scheduled event and sticker collection models" {
     defer collection.deinit();
     try std.testing.expectEqual(@as(usize, 0), collection.value.sticker_packs.len);
 }
+
+test "resources batch 5 emoji and invite models" {
+    var emoji = try std.json.parseFromSlice(resources.EmojiResponse, std.testing.allocator,
+        \\{"id":"1","name":"wave","roles":[],"require_colons":true,"managed":false,"animated":false,"available":true}
+    , .{ .ignore_unknown_fields = true });
+    defer emoji.deinit();
+    try std.testing.expectEqualStrings("wave", emoji.value.name);
+
+    var invite = try std.json.parseFromSlice(resources.FriendInviteResponse, std.testing.allocator,
+        \\{"type":2,"code":"abc","expires_at":null,"channel":{"id":"1"}}
+    , .{ .ignore_unknown_fields = true });
+    defer invite.deinit();
+    try std.testing.expectEqualStrings("abc", invite.value.code);
+}

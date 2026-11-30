@@ -84,3 +84,11 @@ test "social batch 2 lobby member models parse" {
     const request = social.BulkLobbyMemberRequest{ .id = try diszig.Snowflake.parse("1"), .remove_member = true };
     try std.testing.expectEqual(true, request.remove_member.?);
 }
+
+test "social batch 3 lobby response" {
+    var lobby = try std.json.parseFromSlice(social.LobbyResponse, std.testing.allocator,
+        \\{"id":"1","application_id":"2","metadata":{"a":"b"},"members":[],"flags":0,"linked_channel":null}
+    , .{ .ignore_unknown_fields = true });
+    defer lobby.deinit();
+    try std.testing.expectEqual(@as(usize, 0), lobby.value.members.len);
+}

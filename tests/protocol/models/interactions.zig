@@ -108,3 +108,11 @@ test "interactions batch 3 social eligibility callback request" {
     try std.testing.expectEqual(interactions.InteractionCallbackTypes.social_layer_sku_purchase_eligibility, parsed.value.type);
     try std.testing.expectEqual(true, parsed.value.data.eligible);
 }
+
+test "interactions batch 4 message interaction metadata" {
+    var parsed = try std.json.parseFromSlice(interactions.MessageInteractionResponse, std.testing.allocator,
+        \\{"id":"1","type":2,"name":"ping","name_localized":"Ping"}
+    , .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("ping", parsed.value.name);
+}

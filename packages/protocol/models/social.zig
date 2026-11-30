@@ -3,6 +3,8 @@
 const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
+const channels = @import("channels.zig");
+const guilds = @import("guilds.zig");
 
 pub const ApplicationIdentityProviderAuthType = enum {
     OIDC,
@@ -142,4 +144,14 @@ pub const LobbyMemberResponse = struct {
     metadata: std.json.Value,
     flags: i32,
     additional_name: ?[]const u8 = null,
+};
+
+pub const LobbyResponse = struct {
+    id: Snowflake,
+    application_id: Snowflake,
+    metadata: std.json.Value,
+    members: []const LobbyMemberResponse,
+    flags: i32,
+    linked_channel: ?guilds.GuildChannelResponse = null,
+    override_event_webhooks_url: ?[]const u8 = null,
 };

@@ -246,3 +246,14 @@ test "guilds batch 5 channel, role and onboarding models" {
     };
     try std.testing.expectEqualStrings("Pick", prompt.title);
 }
+
+test "guilds batch 6 member, home, template and onboarding models" {
+    var member = try std.json.parseFromSlice(guilds.BasicGuildMemberResponse, std.testing.allocator,
+        \\{"avatar":null,"banner":null,"communication_disabled_until":null,"flags":0,"joined_at":"2024-01-01T00:00:00Z","nick":null,"pending":false,"premium_since":null,"roles":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer member.deinit();
+    try std.testing.expectEqual(@as(usize, 0), member.value.roles.len);
+
+    const onboarding = guilds.UpdateGuildOnboardingRequest{ .enabled = true, .mode = .onboarding_default };
+    try std.testing.expectEqual(true, onboarding.enabled.?);
+}

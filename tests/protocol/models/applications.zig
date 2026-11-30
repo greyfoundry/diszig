@@ -112,3 +112,11 @@ test "allocation failure while parsing install params is leak free" {
         .{"{\"scopes\":[\"bot\",\"applications.commands\"],\"permissions\":\"2048\"}"},
     );
 }
+
+test "applications batch 3 update form partial" {
+    const update = applications.ApplicationUpdateFormPartial{
+        .description = "new",
+        .tags = &.{"bot"},
+    };
+    try std.testing.expectEqualStrings("new", update.description.?);
+}

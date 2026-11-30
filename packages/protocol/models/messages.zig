@@ -564,3 +564,38 @@ pub const PollAnswerResponse = struct {
     answer_id: i32,
     poll_media: PollMediaResponse,
 };
+
+pub const LobbyMessageResponse = struct {
+    id: Snowflake,
+    type: InboundMessageType,
+    content: []const u8,
+    lobby_id: Snowflake,
+    channel_id: Snowflake,
+    author: users.UserResponse,
+    flags: u64,
+    application_id: ?Snowflake = null,
+    lobby_member: ?MessageLobbyMemberResponse = null,
+    metadata: ?std.json.Value = null,
+    moderation_metadata: ?std.json.Value = null,
+};
+
+pub const PollAnswerDetailsResponse = struct {
+    users: []const users.UserResponse,
+};
+
+pub const PollCreateRequest = struct {
+    question: PollMedia,
+    answers: []const PollAnswerCreateRequest,
+    allow_multiselect: ?bool = null,
+    duration: ?i32 = null,
+    layout_type: ?PollLayoutTypes = null,
+};
+
+pub const PollResponse = struct {
+    question: PollMediaResponse,
+    answers: []const PollAnswerResponse,
+    expiry: []const u8,
+    allow_multiselect: bool,
+    layout_type: InboundPollLayoutTypes,
+    results: PollResultsResponse,
+};

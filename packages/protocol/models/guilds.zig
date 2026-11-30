@@ -1028,3 +1028,58 @@ pub const WelcomeScreenPatchRequestPartial = struct {
     enabled: ?bool = null,
     welcome_channels: ?[]const GuildWelcomeChannel = null,
 };
+
+pub const BasicGuildMemberResponse = struct {
+    avatar: ?[]const u8,
+    banner: ?[]const u8,
+    communication_disabled_until: ?[]const u8,
+    flags: i32,
+    joined_at: []const u8,
+    nick: ?[]const u8,
+    pending: bool,
+    premium_since: ?[]const u8,
+    roles: []const Snowflake,
+    avatar_decoration_data: ?users.UserAvatarDecorationResponse = null,
+    collectibles: ?users.UserCollectiblesResponse = null,
+};
+
+pub const GuildHomeSettingsResponse = struct {
+    guild_id: Snowflake,
+    enabled: bool,
+    new_member_actions: []const users.NewMemberActionResponse,
+    resource_channels: []const channels.ResourceChannelResponse,
+    welcome_message: ?WelcomeMessageResponse = null,
+};
+
+pub const GuildTemplateSnapshotResponse = struct {
+    name: []const u8,
+    description: ?[]const u8,
+    region: ?[]const u8,
+    verification_level: json.InboundEnum(shared_models.VerificationLevels),
+    default_message_notifications: users.InboundUserNotificationSettings,
+    explicit_content_filter: InboundGuildExplicitContentFilterTypes,
+    preferred_locale: shared_models.AvailableLocalesEnum,
+    afk_channel_id: ?Snowflake,
+    afk_timeout: json.InboundEnum(shared_models.AfkTimeouts),
+    system_channel_id: ?Snowflake,
+    system_channel_flags: i32,
+    roles: []const GuildTemplateRoleResponse,
+    channels: []const GuildTemplateChannelResponse,
+};
+
+pub const OnboardingPromptResponse = struct {
+    id: Snowflake,
+    title: []const u8,
+    options: []const OnboardingPromptOptionResponse,
+    single_select: bool,
+    required: bool,
+    in_onboarding: bool,
+    type: OnboardingPromptType,
+};
+
+pub const UpdateGuildOnboardingRequest = struct {
+    default_channel_ids: ?[]const Snowflake = null,
+    enabled: ?bool = null,
+    mode: ?GuildOnboardingMode = null,
+    prompts: ?[]const UpdateOnboardingPromptRequest = null,
+};

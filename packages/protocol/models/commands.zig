@@ -398,6 +398,8 @@ pub const InteractionApplicationCommandAutocompleteCallbackIntegerData = struct 
 };
 
 const interactions = @import("interactions.zig");
+const applications = @import("applications.zig");
+const guilds = @import("guilds.zig");
 
 pub const AutocompleteCallbackData = union(enum) {
     integer: InteractionApplicationCommandAutocompleteCallbackIntegerData,
@@ -486,4 +488,95 @@ pub const ApplicationCommandInteractionMetadataResponse = struct {
     target_message_id: ?Snowflake = null,
     target_user: ?std.json.Value = null,
     user: ?std.json.Value = null,
+};
+
+pub const ApplicationCommandOptionRequest = union(enum) {
+    attachment: ApplicationCommandAttachmentOption,
+    boolean: ApplicationCommandBooleanOption,
+    channel: ApplicationCommandChannelOption,
+    integer: ApplicationCommandIntegerOption,
+    mentionable: ApplicationCommandMentionableOption,
+    number: ApplicationCommandNumberOption,
+    role: ApplicationCommandRoleOption,
+    string: ApplicationCommandStringOption,
+    subcommand: ApplicationCommandSubcommandOption,
+    subcommand_group: ApplicationCommandSubcommandGroupOption,
+    user: ApplicationCommandUserOption,
+};
+
+pub const ApplicationCommandOptionResponse = union(enum) {
+    attachment: ApplicationCommandAttachmentOptionResponse,
+    boolean: ApplicationCommandBooleanOptionResponse,
+    channel: ApplicationCommandChannelOptionResponse,
+    integer: ApplicationCommandIntegerOptionResponse,
+    mentionable: ApplicationCommandMentionableOptionResponse,
+    number: ApplicationCommandNumberOptionResponse,
+    role: ApplicationCommandRoleOptionResponse,
+    string: ApplicationCommandStringOptionResponse,
+    subcommand: ApplicationCommandSubcommandOptionResponse,
+    subcommand_group: ApplicationCommandSubcommandGroupOptionResponse,
+    user: ApplicationCommandUserOptionResponse,
+};
+
+pub const ApplicationCommandCreateRequest = struct {
+    name: []const u8,
+    type: ?ApplicationCommandType = null,
+    description: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    options: ?[]const ApplicationCommandOptionRequest = null,
+    default_member_permissions: ?[]const u8 = null,
+    dm_permission: ?bool = null,
+    contexts: ?[]const interactions.InteractionContextType = null,
+    integration_types: ?[]const guilds.ApplicationIntegrationType = null,
+    handler: ?ApplicationCommandHandler = null,
+};
+
+pub const ApplicationCommandPatchRequestPartial = struct {
+    contexts: ?[]const interactions.InteractionContextType = null,
+    default_member_permissions: ?[]const u8 = null,
+    description: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    dm_permission: ?bool = null,
+    handler: ?ApplicationCommandHandler = null,
+    integration_types: ?[]const guilds.ApplicationIntegrationType = null,
+    name: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    options: ?[]const ApplicationCommandOptionRequest = null,
+};
+
+pub const ApplicationCommandUpdateRequest = struct {
+    id: Snowflake,
+    name: []const u8,
+    type: ?ApplicationCommandType = null,
+    description: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    name_localizations: ?std.json.Value = null,
+    options: ?[]const ApplicationCommandOptionRequest = null,
+    default_member_permissions: ?[]const u8 = null,
+    dm_permission: ?bool = null,
+    contexts: ?[]const interactions.InteractionContextType = null,
+    integration_types: ?[]const guilds.ApplicationIntegrationType = null,
+    handler: ?ApplicationCommandHandler = null,
+};
+
+pub const ApplicationCommandResponse = struct {
+    id: Snowflake,
+    application_id: Snowflake,
+    version: Snowflake,
+    default_member_permissions: ?[]const u8,
+    type: InboundApplicationCommandType,
+    name: []const u8,
+    description: []const u8,
+    contexts: ?[]const interactions.InboundInteractionContextType = null,
+    description_localized: ?[]const u8 = null,
+    description_localizations: ?std.json.Value = null,
+    dm_permission: ?bool = null,
+    guild_id: ?Snowflake = null,
+    handler: ?InboundApplicationCommandHandler = null,
+    integration_types: ?[]const json.InboundEnum(guilds.ApplicationIntegrationType) = null,
+    name_localized: ?[]const u8 = null,
+    name_localizations: ?std.json.Value = null,
+    nsfw: ?bool = null,
+    options: ?[]const ApplicationCommandOptionResponse = null,
 };

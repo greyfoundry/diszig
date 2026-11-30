@@ -4,6 +4,7 @@ const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
 const shared = @import("shared.zig");
+const users = @import("users.zig");
 
 pub const Error = error{
     InvalidMaxAge,
@@ -173,4 +174,43 @@ pub const ExternalScheduledEventPatchRequestPartial = struct {
 
 pub const StickerPackCollectionResponse = struct {
     sticker_packs: []const StickerPackResponse,
+};
+
+pub const EmojiResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    roles: []const Snowflake,
+    require_colons: bool,
+    managed: bool,
+    animated: bool,
+    available: bool,
+    user: ?users.UserResponse = null,
+};
+
+pub const FriendInviteResponse = struct {
+    type: InboundInviteTypes,
+    code: []const u8,
+    expires_at: ?[]const u8,
+    /// Raw map mapped to `channels.InviteChannelResponse`.
+    channel: std.json.Value,
+    created_at: ?[]const u8 = null,
+    flags: ?i32 = null,
+    friends_count: ?i32 = null,
+    inviter: ?users.UserResponse = null,
+    is_contact: ?bool = null,
+    max_age: ?i32 = null,
+    max_uses: ?i32 = null,
+    uses: ?i32 = null,
+};
+
+pub const GroupDMInviteResponse = struct {
+    type: InboundInviteTypes,
+    code: []const u8,
+    expires_at: ?[]const u8,
+    /// Raw map mapped to `channels.InviteChannelResponse`.
+    channel: std.json.Value,
+    approximate_member_count: ?i32 = null,
+    created_at: ?[]const u8 = null,
+    inviter: ?users.UserResponse = null,
+    max_age: ?i32 = null,
 };

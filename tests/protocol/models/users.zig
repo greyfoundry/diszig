@@ -200,3 +200,11 @@ test "users batch 4 connected account, responses and profile rules" {
     };
     try std.testing.expectEqualStrings("rule", upsert.name);
 }
+
+test "users batch 5 team member model" {
+    var member = try std.json.parseFromSlice(users.TeamMemberResponse, std.testing.allocator,
+        \\{"user":{"id":"1","username":"u","avatar":null,"discriminator":"0","public_flags":0,"flags":0,"global_name":null,"primary_guild":null},"team_id":"2","membership_state":2,"role":"admin","permissions":["*"]}
+    , .{ .ignore_unknown_fields = true });
+    defer member.deinit();
+    try std.testing.expectEqualStrings("admin", member.value.role);
+}

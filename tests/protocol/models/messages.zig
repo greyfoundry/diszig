@@ -201,3 +201,18 @@ test "messages batch 5 poll answers" {
     defer answer.deinit();
     try std.testing.expectEqual(@as(i32, 1), answer.value.answer_id);
 }
+
+test "messages batch 6 lobby and poll models" {
+    const poll = messages.PollCreateRequest{
+        .question = .{ .text = "Q" },
+        .answers = &.{.{ .poll_media = .{ .text = "A" } }},
+        .duration = 24,
+    };
+    try std.testing.expectEqual(@as(usize, 1), poll.answers.len);
+
+    var response = try std.json.parseFromSlice(messages.PollResponse, std.testing.allocator,
+        \\{"question":{"text":"Q"},"answers":[],"expiry":"2024-01-01T00:00:00Z","allow_multiselect":false,"layout_type":1,"results":{"answer_counts":[],"is_finalized":false}}
+    , .{ .ignore_unknown_fields = true });
+    defer response.deinit();
+    try std.testing.expectEqual(false, response.value.allow_multiselect);
+}

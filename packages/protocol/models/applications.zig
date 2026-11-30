@@ -2,6 +2,7 @@
 
 const std = @import("std");
 const json = @import("../json.zig");
+const Snowflake = @import("../snowflake.zig").Snowflake;
 
 pub const ApplicationEventWebhooksStatus = enum(u8) {
     disabled = 1,
@@ -277,3 +278,24 @@ test "install params response and key list parse" {
         std.json.parseFromSlice(OAuth2GetKeys, std.testing.allocator, "{}", .{ .ignore_unknown_fields = true }),
     );
 }
+
+pub const ApplicationUpdateFormPartial = struct {
+    cover_image: ?[]const u8 = null,
+    custom_install_url: ?[]const u8 = null,
+    description: ?[]const u8 = null,
+    event_webhooks_status: ?ApplicationEventWebhooksStatus = null,
+    event_webhooks_types: ?[]const []const u8 = null,
+    event_webhooks_url: ?[]const u8 = null,
+    explicit_content_filter: ?ApplicationExplicitContentFilterTypes = null,
+    flags: ?u64 = null,
+    icon: ?[]const u8 = null,
+    install_params: ?ApplicationOAuth2InstallParams = null,
+    /// Raw map mapped to `guilds.ApplicationIntegrationTypeConfiguration`.
+    integration_types_config: ?std.json.Value = null,
+    interactions_endpoint_url: ?[]const u8 = null,
+    max_participants: ?i32 = null,
+    role_connections_verification_url: ?[]const u8 = null,
+    tags: ?[]const []const u8 = null,
+    team_id: ?Snowflake = null,
+    type: ?ApplicationTypes = null,
+};

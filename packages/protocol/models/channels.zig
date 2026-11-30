@@ -226,6 +226,7 @@ pub const WidgetChannel = struct {
 };
 
 const resources = @import("resources.zig");
+const users = @import("users.zig");
 
 pub const FlagToChannelAction = struct {
     type: shared_models.AutomodActionType,
@@ -252,4 +253,41 @@ pub const ResourceChannelResponse = struct {
     description: []const u8,
     emoji: ?resources.SettingsEmojiResponse = null,
     icon: ?[]const u8 = null,
+};
+
+pub const ChannelFollowerWebhookResponse = struct {
+    application_id: ?Snowflake,
+    avatar: ?[]const u8,
+    channel_id: Snowflake,
+    id: Snowflake,
+    name: ?[]const u8,
+    type: json.InboundEnum(shared_models.WebhookTypes),
+    guild_id: ?Snowflake = null,
+    source_channel: ?WebhookSourceChannelResponse = null,
+    /// Raw map mapped to `guilds.WebhookSourceGuildResponse`.
+    source_guild: ?std.json.Value = null,
+    user: ?users.UserResponse = null,
+};
+
+pub const PrivateChannelResponse = struct {
+    id: Snowflake,
+    type: InboundChannelTypes,
+    flags: u64,
+    recipients: []users.UserResponse,
+    last_message_id: ?Snowflake = null,
+    last_pin_timestamp: ?[]const u8 = null,
+};
+
+pub const PrivateGroupChannelResponse = struct {
+    id: Snowflake,
+    type: InboundChannelTypes,
+    flags: u64,
+    recipients: []users.UserResponse,
+    name: ?[]const u8,
+    icon: ?[]const u8,
+    owner_id: ?Snowflake,
+    application_id: ?Snowflake = null,
+    last_message_id: ?Snowflake = null,
+    last_pin_timestamp: ?[]const u8 = null,
+    managed: ?bool = null,
 };

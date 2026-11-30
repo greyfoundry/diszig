@@ -95,3 +95,11 @@ test "voice control batch 3 scheduled event requests" {
     const patch = voice_control.VoiceScheduledEventPatchRequestPartial{ .name = "New", .status = 2 };
     try std.testing.expectEqual(@as(i32, 2), patch.status.?);
 }
+
+test "voice control batch 4 soundboard sound response" {
+    var sound = try std.json.parseFromSlice(voice_control.SoundboardSoundResponse, std.testing.allocator,
+        \\{"name":"Thunder","sound_id":"1","volume":1.0,"emoji_id":null,"emoji_name":null,"available":true}
+    , .{ .ignore_unknown_fields = true });
+    defer sound.deinit();
+    try std.testing.expectEqualStrings("Thunder", sound.value.name);
+}

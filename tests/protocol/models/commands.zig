@@ -211,3 +211,22 @@ test "commands batch 5 subcommand groups and command metadata" {
     defer metadata.deinit();
     try std.testing.expectEqual(diszig.protocol.models.interactions.InteractionTypes.application_command, metadata.value.type.known().?);
 }
+
+test "commands batch 6 create/update/response models" {
+    const create = commands.ApplicationCommandCreateRequest{
+        .name = "ping",
+        .description = "Ping",
+        .options = &.{.{ .string = .{
+            .type = .string,
+            .name = "text",
+            .description = "Text",
+        } }},
+    };
+    try std.testing.expectEqual(@as(usize, 1), create.options.?.len);
+
+    const update = commands.ApplicationCommandUpdateRequest{
+        .id = try diszig.Snowflake.parse("1"),
+        .name = "ping",
+    };
+    try std.testing.expectEqualStrings("ping", update.name);
+}

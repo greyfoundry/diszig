@@ -558,3 +558,11 @@ pub const UserResponse = struct {
     primary_guild: ?std.json.Value = null,
     system: ?bool = null,
 };
+
+pub const TeamMemberResponse = struct {
+    user: UserResponse,
+    team_id: shared.SnowflakeType,
+    membership_state: InboundTeamMembershipStates,
+    role: []const u8,
+    permissions: []const []const u8,
+};
