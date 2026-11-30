@@ -12,6 +12,7 @@ const shared_models = @import("shared.zig");
 const users = @import("users.zig");
 const resources = @import("resources.zig");
 const messages = @import("messages.zig");
+const channels = @import("channels.zig");
 
 pub const Error = error{
     MissingRequiredField,
@@ -867,4 +868,163 @@ pub const WebhookSourceGuildResponse = struct {
 pub const WelcomeMessageResponse = struct {
     author_ids: []const Snowflake,
     message: []const u8,
+};
+
+pub const ApplicationIntegrationTypeConfiguration = struct {
+    /// Raw map mapped to `applications.ApplicationOAuth2InstallParams`.
+    oauth2_install_params: ?std.json.Value = null,
+};
+
+pub const ApplicationIntegrationTypeConfigurationResponse = struct {
+    /// Raw map mapped to `applications.ApplicationOAuth2InstallParamsResponse`.
+    oauth2_install_params: ?std.json.Value = null,
+};
+
+pub const ConnectedAccountIntegrationResponse = struct {
+    id: []const u8,
+    type: InboundIntegrationTypes,
+    account: users.AccountResponse,
+    guild: ConnectedAccountGuildResponse,
+};
+
+pub const CreateGuildChannelRequest = struct {
+    name: []const u8,
+    available_tags: ?[]const channels.CreateOrUpdateThreadTagRequest = null,
+    bitrate: ?i32 = null,
+    default_auto_archive_duration: ?channels.ThreadAutoArchiveDuration = null,
+    default_forum_layout: ?channels.ForumLayout = null,
+    default_reaction_emoji: ?messages.UpdateDefaultReactionEmojiRequest = null,
+    default_sort_order: ?channels.ThreadSortOrder = null,
+    default_tag_setting: ?channels.ThreadSearchTagSetting = null,
+    default_thread_rate_limit_per_user: ?i32 = null,
+    nsfw: ?bool = null,
+    parent_id: ?Snowflake = null,
+    permission_overwrites: ?[]const channels.ChannelPermissionOverwriteRequest = null,
+    position: ?i32 = null,
+    rate_limit_per_user: ?i32 = null,
+    rtc_region: ?[]const u8 = null,
+    topic: ?[]const u8 = null,
+    type: ?channels.ChannelTypes = null,
+    user_limit: ?i32 = null,
+    video_quality_mode: ?shared_models.VideoQualityModes = null,
+};
+
+pub const GuildChannelResponse = struct {
+    id: Snowflake,
+    type: channels.InboundChannelTypes,
+    flags: u64,
+    guild_id: Snowflake,
+    name: []const u8,
+    position: i32,
+    available_tags: ?[]const channels.ForumTagResponse = null,
+    bitrate: ?i32 = null,
+    default_auto_archive_duration: ?channels.InboundThreadAutoArchiveDuration = null,
+    default_forum_layout: ?channels.InboundForumLayout = null,
+    default_reaction_emoji: ?messages.DefaultReactionEmojiResponse = null,
+    default_sort_order: ?channels.InboundThreadSortOrder = null,
+    default_tag_setting: ?channels.InboundThreadSearchTagSetting = null,
+    default_thread_rate_limit_per_user: ?i32 = null,
+    last_message_id: ?Snowflake = null,
+    last_pin_timestamp: ?[]const u8 = null,
+    nsfw: ?bool = null,
+    parent_id: ?Snowflake = null,
+    permission_overwrites: ?[]const channels.ChannelPermissionOverwriteResponse = null,
+    permissions: ?[]const u8 = null,
+    rate_limit_per_user: ?i32 = null,
+    rtc_region: ?[]const u8 = null,
+    topic: ?[]const u8 = null,
+    user_limit: ?i32 = null,
+    video_quality_mode: ?shared_models.VideoQualityModes = null,
+};
+
+pub const GuildRoleResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    permissions: []const u8,
+    position: i32,
+    color: i64,
+    colors: GuildRoleColorsResponse,
+    hoist: bool,
+    managed: bool,
+    mentionable: bool,
+    icon: ?[]const u8,
+    unicode_emoji: ?[]const u8,
+    flags: i32,
+    tags: ?GuildRoleTagsResponse = null,
+};
+
+pub const GuildTemplateChannelResponse = struct {
+    id: Snowflake,
+    type: channels.InboundChannelTypes,
+    name: []const u8,
+    position: i32,
+    topic: ?[]const u8,
+    bitrate: i32,
+    user_limit: i32,
+    nsfw: bool,
+    rate_limit_per_user: i32,
+    parent_id: ?Snowflake,
+    default_auto_archive_duration: channels.InboundThreadAutoArchiveDuration,
+    permission_overwrites: []const channels.ChannelPermissionOverwriteResponse,
+    available_tags: []const GuildTemplateChannelTags,
+    template: []const u8,
+    default_reaction_emoji: ?messages.DefaultReactionEmojiResponse,
+    default_thread_rate_limit_per_user: i32,
+    default_sort_order: channels.InboundThreadSortOrder,
+    default_forum_layout: channels.InboundForumLayout,
+    default_tag_setting: channels.InboundThreadSearchTagSetting,
+    theme_color: ?i32 = null,
+};
+
+pub const GuildWelcomeScreenResponse = struct {
+    description: ?[]const u8,
+    welcome_channels: []const GuildWelcomeScreenChannelResponse,
+};
+
+pub const OnboardingPromptOptionResponse = struct {
+    id: Snowflake,
+    title: []const u8,
+    description: ?[]const u8,
+    emoji: ?resources.SettingsEmojiResponse,
+    role_ids: []const Snowflake,
+    channel_ids: []const Snowflake,
+};
+
+pub const UpdateGuildChannelRequestPartial = struct {
+    available_tags: ?[]const channels.UpdateThreadTagRequest = null,
+    bitrate: ?i32 = null,
+    default_auto_archive_duration: ?channels.ThreadAutoArchiveDuration = null,
+    default_forum_layout: ?channels.ForumLayout = null,
+    default_reaction_emoji: ?messages.UpdateDefaultReactionEmojiRequest = null,
+    default_sort_order: ?channels.ThreadSortOrder = null,
+    default_tag_setting: ?channels.ThreadSearchTagSetting = null,
+    default_thread_rate_limit_per_user: ?i32 = null,
+    flags: ?u64 = null,
+    name: ?[]const u8 = null,
+    nsfw: ?bool = null,
+    parent_id: ?Snowflake = null,
+    permission_overwrites: ?[]const channels.ChannelPermissionOverwriteRequest = null,
+    position: ?i32 = null,
+    rate_limit_per_user: ?i32 = null,
+    rtc_region: ?[]const u8 = null,
+    topic: ?[]const u8 = null,
+    type: ?channels.ChannelTypes = null,
+    user_limit: ?i32 = null,
+    video_quality_mode: ?shared_models.VideoQualityModes = null,
+};
+
+pub const UpdateOnboardingPromptRequest = struct {
+    id: Snowflake,
+    title: []const u8,
+    options: []const OnboardingPromptOptionRequest,
+    in_onboarding: ?bool = null,
+    required: ?bool = null,
+    single_select: ?bool = null,
+    type: ?OnboardingPromptType = null,
+};
+
+pub const WelcomeScreenPatchRequestPartial = struct {
+    description: ?[]const u8 = null,
+    enabled: ?bool = null,
+    welcome_channels: ?[]const GuildWelcomeChannel = null,
 };

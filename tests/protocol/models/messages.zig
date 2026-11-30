@@ -188,3 +188,16 @@ test "messages batch 4 reaction, poll media and activity models" {
     };
     try std.testing.expectEqual(@as(u64, 2), activity.instance_id.toU64());
 }
+
+test "messages batch 5 poll answers" {
+    const create = messages.PollAnswerCreateRequest{
+        .poll_media = .{ .text = "yes" },
+    };
+    try std.testing.expectEqualStrings("yes", create.poll_media.text.?);
+
+    var answer = try std.json.parseFromSlice(messages.PollAnswerResponse, std.testing.allocator,
+        \\{"answer_id":1,"poll_media":{"text":"yes"}}
+    , .{ .ignore_unknown_fields = true });
+    defer answer.deinit();
+    try std.testing.expectEqual(@as(i32, 1), answer.value.answer_id);
+}

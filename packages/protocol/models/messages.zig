@@ -555,3 +555,12 @@ pub const PollMediaResponse = struct {
     emoji: ?MessageReactionEmojiResponse = null,
     text: ?[]const u8 = null,
 };
+
+pub const PollAnswerCreateRequest = struct {
+    poll_media: PollMediaCreateRequest,
+};
+
+pub const PollAnswerResponse = struct {
+    answer_id: i32,
+    poll_media: PollMediaResponse,
+};

@@ -222,3 +222,27 @@ test "guilds batch 4 integrations, role updates and welcome models" {
     defer welcome.deinit();
     try std.testing.expectEqual(@as(usize, 2), welcome.value.author_ids.len);
 }
+
+test "guilds batch 5 channel, role and onboarding models" {
+    var channel = try std.json.parseFromSlice(guilds.GuildChannelResponse, std.testing.allocator,
+        \\{"id":"1","type":0,"flags":0,"guild_id":"2","name":"general","position":0}
+    , .{ .ignore_unknown_fields = true });
+    defer channel.deinit();
+    try std.testing.expectEqualStrings("general", channel.value.name);
+
+    var role = try std.json.parseFromSlice(guilds.GuildRoleResponse, std.testing.allocator,
+        \\{"id":"1","name":"Mod","permissions":"8","position":1,"color":0,"colors":{"primary_color":0,"secondary_color":null,"tertiary_color":null},"hoist":false,"managed":false,"mentionable":true,"icon":null,"unicode_emoji":null,"flags":0}
+    , .{ .ignore_unknown_fields = true });
+    defer role.deinit();
+    try std.testing.expectEqualStrings("Mod", role.value.name);
+
+    const create = guilds.CreateGuildChannelRequest{ .name = "new", .type = .guild_text };
+    try std.testing.expectEqualStrings("new", create.name);
+
+    const prompt = guilds.UpdateOnboardingPromptRequest{
+        .id = try diszig.Snowflake.parse("1"),
+        .title = "Pick",
+        .options = &.{},
+    };
+    try std.testing.expectEqualStrings("Pick", prompt.title);
+}
