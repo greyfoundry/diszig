@@ -1342,3 +1342,47 @@ pub const GuildWithCountsResponse = struct {
 pub const ListGuildSoundboardSoundsResponse = struct {
     items: []const voice_control.SoundboardSoundResponse,
 };
+
+pub const GuildAuditLogResponse = struct {
+    audit_log_entries: []const AuditLogEntryResponse,
+    users: []const users.UserResponse,
+    /// Raw integration maps mapped to the partial integration response types.
+    integrations: []std.json.Value,
+    /// Raw webhook maps mapped to guild/channel/application webhook responses.
+    webhooks: []std.json.Value,
+    /// Raw scheduled-event maps mapped to resources/voice response types.
+    guild_scheduled_events: []std.json.Value,
+    threads: []const channels.ThreadResponse,
+    /// Raw command maps mapped to commands.ApplicationCommandResponse.
+    application_commands: []std.json.Value,
+    /// Raw automod rule maps mapped to shared/users rule responses.
+    auto_moderation_rules: []std.json.Value,
+};
+
+pub const GuildInviteResponse = struct {
+    type: resources.InboundInviteTypes,
+    code: []const u8,
+    expires_at: ?[]const u8,
+    guild: InviteGuildResponse,
+    guild_id: Snowflake,
+    channel: channels.InviteChannelResponse,
+    approximate_member_count: ?i32 = null,
+    approximate_presence_count: ?i32 = null,
+    created_at: ?[]const u8 = null,
+    flags: ?i32 = null,
+    guild_scheduled_event: ?resources.ScheduledEventResponse = null,
+    inviter: ?users.UserResponse = null,
+    is_contact: ?bool = null,
+    is_nickname_changeable: ?bool = null,
+    max_age: ?i32 = null,
+    max_uses: ?i32 = null,
+    roles: ?[]const InviteGuildRoleResponse = null,
+    /// Raw map mapped to applications.InviteApplicationResponse.
+    target_application: ?std.json.Value = null,
+    target_channel_id: ?Snowflake = null,
+    target_message_id: ?Snowflake = null,
+    target_type: ?resources.InviteTargetTypes = null,
+    target_user: ?users.UserResponse = null,
+    temporary: ?bool = null,
+    uses: ?i32 = null,
+};

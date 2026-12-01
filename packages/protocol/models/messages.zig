@@ -692,3 +692,20 @@ pub const MessageEmbedResponse = struct {
     url: ?[]const u8 = null,
     video: ?MessageEmbedVideoResponse = null,
 };
+
+pub const MinimalContentMessageResponse = struct {
+    type: InboundMessageType,
+    content: []const u8,
+    mentions: []const users.UserResponse,
+    mention_roles: []const Snowflake,
+    attachments: []const MessageAttachmentResponse,
+    embeds: []const MessageEmbedResponse,
+    timestamp: []const u8,
+    edited_timestamp: ?[]const u8,
+    flags: u64,
+    /// Raw maps mapped to the typed message component responses.
+    components: []std.json.Value,
+    sticker_items: ?[]const MessageStickerItemResponse = null,
+    /// Raw standard sticker maps mapped to resources.StandardStickerResponse.
+    stickers: ?[]std.json.Value = null,
+};

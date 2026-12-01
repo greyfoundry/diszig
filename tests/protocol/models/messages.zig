@@ -238,3 +238,11 @@ test "messages batch 8 create/edit and embed responses" {
     defer embed.deinit();
     try std.testing.expectEqualStrings("T", embed.value.title.?);
 }
+
+test "messages batch 9 minimal content message" {
+    var message = try std.json.parseFromSlice(messages.MinimalContentMessageResponse, std.testing.allocator,
+        \\{"type":0,"content":"hi","mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"timestamp":"2024-01-01T00:00:00Z","edited_timestamp":null,"flags":0,"components":[],"sticker_items":null}
+    , .{ .ignore_unknown_fields = true });
+    defer message.deinit();
+    try std.testing.expectEqualStrings("hi", message.value.content);
+}

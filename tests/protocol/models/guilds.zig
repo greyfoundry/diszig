@@ -294,3 +294,11 @@ test "guilds batch 8 preview, integration and soundboard models" {
     defer list.deinit();
     try std.testing.expectEqual(@as(i32, 0), list.value.total);
 }
+
+test "guilds batch 9 audit log response" {
+    var log = try std.json.parseFromSlice(guilds.GuildAuditLogResponse, std.testing.allocator,
+        \\{"audit_log_entries":[],"users":[],"integrations":[],"webhooks":[],"guild_scheduled_events":[],"threads":[],"application_commands":[],"auto_moderation_rules":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer log.deinit();
+    try std.testing.expectEqual(@as(usize, 0), log.value.audit_log_entries.len);
+}

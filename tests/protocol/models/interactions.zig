@@ -125,3 +125,17 @@ test "interactions batch 5 incoming webhook requests" {
     try std.testing.expectEqualStrings("hi", request.value.content.?);
     try std.testing.expectEqual(@as(usize, 1), request.value.components.?.len);
 }
+
+test "interactions batch 6 callback and resolved objects" {
+    const create = interactions.CreateMessageInteractionCallbackRequest{
+        .type = .channel_message_with_source,
+        .data = .{ .content = "hi" },
+    };
+    try std.testing.expectEqual(interactions.InteractionCallbackTypes.channel_message_with_source, create.type);
+
+    var resolved = try std.json.parseFromSlice(interactions.ResolvedObjectsResponse, std.testing.allocator,
+        \\{"users":[],"members":[],"roles":[],"channels":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer resolved.deinit();
+    try std.testing.expectEqual(@as(usize, 0), resolved.value.users.?.len);
+}

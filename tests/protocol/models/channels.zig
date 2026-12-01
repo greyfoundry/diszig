@@ -171,3 +171,12 @@ test "channels batch 6 created thread response" {
     defer thread.deinit();
     try std.testing.expectEqualStrings("thread", thread.value.name);
 }
+
+test "channels batch 7 forum thread request" {
+    const request = channels.CreateForumThreadRequest{
+        .name = "topic",
+        .message = .{ .content = "first" },
+        .auto_archive_duration = .one_day,
+    };
+    try std.testing.expectEqualStrings("topic", request.name);
+}

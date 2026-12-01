@@ -5,6 +5,8 @@ const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
 const monetization = @import("monetization.zig");
 const users = @import("users.zig");
+const channels = @import("channels.zig");
+const guilds = @import("guilds.zig");
 
 pub const Error = error{
     InvalidCallbackType,
@@ -193,4 +195,22 @@ pub const IncomingWebhookUpdateForInteractionCallbackRequestPartial = struct {
     content: ?[]const u8 = null,
     embeds: ?[]std.json.Value = null,
     flags: ?u64 = null,
+};
+
+pub const CreateMessageInteractionCallbackRequest = struct {
+    type: InteractionCallbackTypes,
+    data: ?IncomingWebhookInteractionRequest = null,
+};
+
+pub const UpdateMessageInteractionCallbackRequest = struct {
+    type: InteractionCallbackTypes,
+    data: ?IncomingWebhookUpdateForInteractionCallbackRequestPartial = null,
+};
+
+pub const ResolvedObjectsResponse = struct {
+    /// Raw maps mapped to guild/private/group/thread channel response types.
+    channels: ?[]std.json.Value = null,
+    members: ?[]const guilds.BasicGuildMemberResponse = null,
+    roles: ?[]const guilds.GuildRoleResponse = null,
+    users: ?[]const users.UserResponse = null,
 };

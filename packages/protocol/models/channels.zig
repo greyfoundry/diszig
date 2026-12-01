@@ -327,3 +327,11 @@ pub const CreatedThreadResponse = struct {
 
 /// Identical property set to CreatedThreadResponse in the pinned schema.
 pub const ThreadResponse = CreatedThreadResponse;
+
+pub const CreateForumThreadRequest = struct {
+    name: []const u8,
+    message: messages.BaseCreateMessageCreateRequest,
+    applied_tags: ?[]const Snowflake = null,
+    auto_archive_duration: ?ThreadAutoArchiveDuration = null,
+    rate_limit_per_user: ?i32 = null,
+};
