@@ -225,3 +225,48 @@ pub const ScheduledEventUserResponse = struct {
     member: ?std.json.Value = null,
     user: ?users.UserResponse = null,
 };
+
+pub const ExternalScheduledEventResponse = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    name: []const u8,
+    description: ?[]const u8,
+    channel_id: ?Snowflake,
+    creator_id: ?Snowflake,
+    image: ?[]const u8,
+    scheduled_start_time: []const u8,
+    scheduled_end_time: ?[]const u8,
+    status: i32,
+    entity_type: i32,
+    entity_id: ?Snowflake,
+    recurrence_rule: ?shared.RecurrenceRuleResponse,
+    privacy_level: i32,
+    /// Raw maps mapped to guilds.GuildScheduledEventExceptionResponse.
+    guild_scheduled_event_exceptions: ?[]std.json.Value,
+    entity_metadata: ?shared.EntityMetadataExternalResponse,
+    creator: ?users.UserResponse = null,
+    user_count: ?i32 = null,
+    user_rsvp: ?ScheduledEventUserResponse = null,
+};
+
+pub const ScheduledEventResponse = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    name: []const u8,
+    description: ?[]const u8,
+    channel_id: ?Snowflake,
+    creator_id: ?Snowflake,
+    image: ?[]const u8,
+    scheduled_start_time: []const u8,
+    scheduled_end_time: ?[]const u8,
+    status: i32,
+    entity_type: i32,
+    entity_id: ?Snowflake,
+    recurrence_rule: ?shared.RecurrenceRuleResponse,
+    privacy_level: i32,
+    /// Raw maps mapped to guilds.GuildScheduledEventExceptionResponse.
+    guild_scheduled_event_exceptions: ?[]std.json.Value,
+    creator: ?users.UserResponse = null,
+    user_count: ?i32 = null,
+    user_rsvp: ?ScheduledEventUserResponse = null,
+};

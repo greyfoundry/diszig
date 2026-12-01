@@ -142,3 +142,11 @@ test "applications batch 5 emoji list and authorization response" {
     defer auth.deinit();
     try std.testing.expectEqual(@as(usize, 1), auth.value.scopes.len);
 }
+
+test "applications batch 6 private application response" {
+    var app = try std.json.parseFromSlice(applications.PrivateApplicationResponse, std.testing.allocator,
+        \\{"id":"1","name":"App","icon":null,"description":"D","type":4,"flags":0,"flags_new":0,"verify_key":"k","redirect_uris":[],"interactions_endpoint_url":null,"role_connections_verification_url":null,"owner":{"id":"2","username":"u","avatar":null,"discriminator":"0","public_flags":0,"flags":0,"global_name":null,"primary_guild":null},"approximate_guild_count":0,"approximate_user_install_count":0,"approximate_user_authorization_count":0,"explicit_content_filter":0,"team":null,"eligible_oauth2_scopes":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer app.deinit();
+    try std.testing.expectEqualStrings("App", app.value.name);
+}

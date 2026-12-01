@@ -163,3 +163,11 @@ test "channels batch 5 thread member" {
     defer member.deinit();
     try std.testing.expectEqual(@as(u64, 2), member.value.user_id.toU64());
 }
+
+test "channels batch 6 created thread response" {
+    var thread = try std.json.parseFromSlice(channels.ThreadResponse, std.testing.allocator,
+        \\{"id":"1","type":11,"flags":0,"guild_id":"2","name":"thread","owner_id":"3","thread_metadata":{"archived":false,"auto_archive_duration":1440,"archive_timestamp":"2024-01-01T00:00:00Z","locked":false},"message_count":0,"member_count":1,"total_message_sent":0}
+    , .{ .ignore_unknown_fields = true });
+    defer thread.deinit();
+    try std.testing.expectEqualStrings("thread", thread.value.name);
+}

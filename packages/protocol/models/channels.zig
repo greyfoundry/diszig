@@ -300,3 +300,30 @@ pub const ThreadMemberResponse = struct {
     /// Raw map mapped to `guilds.GuildMemberResponse`.
     member: ?std.json.Value = null,
 };
+
+pub const CreatedThreadResponse = struct {
+    id: Snowflake,
+    type: InboundChannelTypes,
+    flags: u64,
+    guild_id: Snowflake,
+    name: []const u8,
+    owner_id: Snowflake,
+    thread_metadata: std.json.Value,
+    message_count: i32,
+    member_count: i32,
+    total_message_sent: i32,
+    applied_tags: ?[]const Snowflake = null,
+    bitrate: ?i32 = null,
+    last_message_id: ?Snowflake = null,
+    last_pin_timestamp: ?[]const u8 = null,
+    member: ?ThreadMemberResponse = null,
+    parent_id: ?Snowflake = null,
+    permissions: ?[]const u8 = null,
+    rate_limit_per_user: ?i32 = null,
+    rtc_region: ?[]const u8 = null,
+    user_limit: ?i32 = null,
+    video_quality_mode: ?shared_models.VideoQualityModes = null,
+};
+
+/// Identical property set to CreatedThreadResponse in the pinned schema.
+pub const ThreadResponse = CreatedThreadResponse;

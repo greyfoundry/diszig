@@ -175,3 +175,11 @@ test "resources batch 6 scheduled event user" {
     defer user.deinit();
     try std.testing.expectEqual(@as(i32, 1), user.value.response);
 }
+
+test "resources batch 7 scheduled event responses" {
+    var event = try std.json.parseFromSlice(resources.ScheduledEventResponse, std.testing.allocator,
+        \\{"id":"1","guild_id":"2","name":"Meet","description":null,"channel_id":null,"creator_id":null,"image":null,"scheduled_start_time":"2024-01-01T00:00:00Z","scheduled_end_time":null,"status":1,"entity_type":3,"entity_id":null,"recurrence_rule":null,"privacy_level":2,"guild_scheduled_event_exceptions":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer event.deinit();
+    try std.testing.expectEqualStrings("Meet", event.value.name);
+}

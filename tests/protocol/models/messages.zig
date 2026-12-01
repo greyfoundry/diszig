@@ -224,3 +224,17 @@ test "messages batch 7 attachment response" {
     defer attachment.deinit();
     try std.testing.expectEqualStrings("a.txt", attachment.value.filename);
 }
+
+test "messages batch 8 create/edit and embed responses" {
+    var create = try std.json.parseFromSlice(messages.MessageCreateRequest, std.testing.allocator,
+        \\{"content":"hi","tts":false,"components":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer create.deinit();
+    try std.testing.expectEqualStrings("hi", create.value.content.?);
+
+    var embed = try std.json.parseFromSlice(messages.MessageEmbedResponse, std.testing.allocator,
+        \\{"type":"rich","title":"T","fields":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer embed.deinit();
+    try std.testing.expectEqualStrings("T", embed.value.title.?);
+}

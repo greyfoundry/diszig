@@ -625,3 +625,70 @@ pub const AttachmentResponse = struct {
 
 /// Identical property set in the pinned schema.
 pub const MessageAttachmentResponse = AttachmentResponse;
+
+pub const ActivitiesAttachmentResponse = struct {
+    attachment: AttachmentResponse,
+};
+
+/// Components/embeds/poll/theme stay raw maps to avoid the messages ->
+/// components/guilds import cycle; owning types are recorded in evidence.
+pub const BaseCreateMessageCreateRequest = struct {
+    allowed_mentions: ?std.json.Value = null,
+    attachments: ?[]std.json.Value = null,
+    components: ?[]std.json.Value = null,
+    content: ?[]const u8 = null,
+    embeds: ?[]std.json.Value = null,
+    flags: ?u64 = null,
+    poll: ?std.json.Value = null,
+    shared_client_theme: ?std.json.Value = null,
+    sticker_ids: ?[]const Snowflake = null,
+};
+
+pub const MessageCreateRequest = struct {
+    allowed_mentions: ?std.json.Value = null,
+    attachments: ?[]std.json.Value = null,
+    components: ?[]std.json.Value = null,
+    content: ?[]const u8 = null,
+    embeds: ?[]std.json.Value = null,
+    enforce_nonce: ?bool = null,
+    flags: ?u64 = null,
+    message_reference: ?MessageReferenceRequest = null,
+    nonce: ?std.json.Value = null,
+    poll: ?std.json.Value = null,
+    shared_client_theme: ?std.json.Value = null,
+    sticker_ids: ?[]const Snowflake = null,
+    tts: ?bool = null,
+};
+
+/// Identical property set to MessageCreateRequest in the pinned schema.
+pub const SDKMessageRequest = MessageCreateRequest;
+
+pub const MessageEditRequestPartial = struct {
+    allowed_mentions: ?std.json.Value = null,
+    attachments: ?[]std.json.Value = null,
+    components: ?[]std.json.Value = null,
+    content: ?[]const u8 = null,
+    embeds: ?[]std.json.Value = null,
+    flags: ?u64 = null,
+    sticker_ids: ?[]const Snowflake = null,
+};
+
+pub const MessageEmbedResponse = struct {
+    type: []const u8,
+    audio: ?MessageEmbedAudioResponse = null,
+    author: ?MessageEmbedAuthorResponse = null,
+    color: ?i32 = null,
+    /// Raw container component maps mapped to components.ContainerComponentResponse.
+    components: ?[]std.json.Value = null,
+    description: ?[]const u8 = null,
+    fields: ?[]const MessageEmbedFieldResponse = null,
+    flags: ?u32 = null,
+    footer: ?MessageEmbedFooterResponse = null,
+    image: ?MessageEmbedImageResponse = null,
+    provider: ?MessageEmbedProviderResponse = null,
+    thumbnail: ?MessageEmbedImageResponse = null,
+    timestamp: ?[]const u8 = null,
+    title: ?[]const u8 = null,
+    url: ?[]const u8 = null,
+    video: ?MessageEmbedVideoResponse = null,
+};

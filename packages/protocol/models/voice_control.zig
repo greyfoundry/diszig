@@ -5,6 +5,7 @@ const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
 const shared = @import("shared.zig");
 const users = @import("users.zig");
+const resources = @import("resources.zig");
 
 /// Target metadata for a stage-instance entity. The pinned schema defines no
 /// properties, so the struct is a marker with room for additive fields later.
@@ -185,4 +186,50 @@ pub const VoiceStateResponse = struct {
     user_id: Snowflake,
     /// Raw map mapped to `guilds.GuildMemberResponse`.
     member: ?std.json.Value = null,
+};
+
+pub const StageScheduledEventResponse = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    name: []const u8,
+    description: ?[]const u8,
+    channel_id: ?Snowflake,
+    creator_id: ?Snowflake,
+    image: ?[]const u8,
+    scheduled_start_time: []const u8,
+    scheduled_end_time: ?[]const u8,
+    status: i32,
+    entity_type: i32,
+    entity_id: ?Snowflake,
+    recurrence_rule: ?shared.RecurrenceRuleResponse,
+    privacy_level: i32,
+    /// Raw maps mapped to guilds.GuildScheduledEventExceptionResponse.
+    guild_scheduled_event_exceptions: ?[]std.json.Value,
+    entity_metadata: ?EntityMetadataStageInstanceResponse,
+    creator: ?users.UserResponse = null,
+    user_count: ?i32 = null,
+    user_rsvp: ?resources.ScheduledEventUserResponse = null,
+};
+
+pub const VoiceScheduledEventResponse = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    name: []const u8,
+    description: ?[]const u8,
+    channel_id: ?Snowflake,
+    creator_id: ?Snowflake,
+    image: ?[]const u8,
+    scheduled_start_time: []const u8,
+    scheduled_end_time: ?[]const u8,
+    status: i32,
+    entity_type: i32,
+    entity_id: ?Snowflake,
+    recurrence_rule: ?shared.RecurrenceRuleResponse,
+    privacy_level: i32,
+    /// Raw maps mapped to guilds.GuildScheduledEventExceptionResponse.
+    guild_scheduled_event_exceptions: ?[]std.json.Value,
+    entity_metadata: ?EntityMetadataVoiceResponse,
+    creator: ?users.UserResponse = null,
+    user_count: ?i32 = null,
+    user_rsvp: ?resources.ScheduledEventUserResponse = null,
 };

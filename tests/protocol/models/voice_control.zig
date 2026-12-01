@@ -111,3 +111,11 @@ test "voice control batch 5 voice state response" {
     defer state.deinit();
     try std.testing.expect(state.value.channel_id == null);
 }
+
+test "voice control batch 6 stage scheduled event response" {
+    var event = try std.json.parseFromSlice(voice_control.StageScheduledEventResponse, std.testing.allocator,
+        \\{"id":"1","guild_id":"2","name":"Stage","description":null,"channel_id":null,"creator_id":null,"image":null,"scheduled_start_time":"2024-01-01T00:00:00Z","scheduled_end_time":null,"status":1,"entity_type":1,"entity_id":null,"recurrence_rule":null,"privacy_level":2,"guild_scheduled_event_exceptions":[],"entity_metadata":null}
+    , .{ .ignore_unknown_fields = true });
+    defer event.deinit();
+    try std.testing.expectEqualStrings("Stage", event.value.name);
+}
