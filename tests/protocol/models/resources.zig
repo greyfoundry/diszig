@@ -167,3 +167,11 @@ test "resources batch 5 emoji and invite models" {
     defer invite.deinit();
     try std.testing.expectEqualStrings("abc", invite.value.code);
 }
+
+test "resources batch 6 scheduled event user" {
+    var user = try std.json.parseFromSlice(resources.ScheduledEventUserResponse, std.testing.allocator,
+        \\{"guild_scheduled_event_id":"1","user_id":"2","response":1}
+    , .{ .ignore_unknown_fields = true });
+    defer user.deinit();
+    try std.testing.expectEqual(@as(i32, 1), user.value.response);
+}

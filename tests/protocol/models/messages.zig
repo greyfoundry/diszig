@@ -216,3 +216,11 @@ test "messages batch 6 lobby and poll models" {
     defer response.deinit();
     try std.testing.expectEqual(false, response.value.allow_multiselect);
 }
+
+test "messages batch 7 attachment response" {
+    var attachment = try std.json.parseFromSlice(messages.AttachmentResponse, std.testing.allocator,
+        \\{"id":"1","filename":"a.txt","size":3,"url":"https://x/a","proxy_url":"https://p/a"}
+    , .{ .ignore_unknown_fields = true });
+    defer attachment.deinit();
+    try std.testing.expectEqualStrings("a.txt", attachment.value.filename);
+}

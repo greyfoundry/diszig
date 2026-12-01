@@ -2880,6 +2880,132 @@
       ],
       "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
       "live_verified": false
+    },
+    {
+      "id": "protocol.models-channels-05",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/channels.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/channels.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-messages-07",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/messages.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/messages.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-resources-06",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/resources.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/resources.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-shared-07",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/shared.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/shared.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-guilds-08",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/guilds.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/guilds.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-voice-control-05",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/voice_control.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/voice_control.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
+    },
+    {
+      "id": "protocol.models-applications-05",
+      "kind": "model-batch",
+      "status": "implemented",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/protocol/models/applications.zig"
+      ],
+      "tests": [
+        "tests/protocol/models/applications.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json",
+      "live_verified": false
     }
   ]
 }

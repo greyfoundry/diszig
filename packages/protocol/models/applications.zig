@@ -5,6 +5,7 @@ const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
 const guilds = @import("guilds.zig");
 const users = @import("users.zig");
+const resources = @import("resources.zig");
 
 pub const ApplicationEventWebhooksStatus = enum(u8) {
     disabled = 1,
@@ -359,3 +360,14 @@ pub const BasicApplicationResponseWithBot = struct {
 
 /// Identical property set to ApplicationResponse in the pinned schema.
 pub const InviteApplicationResponse = ApplicationResponse;
+
+pub const ListApplicationEmojisResponse = struct {
+    items: []const resources.EmojiResponse,
+};
+
+pub const OAuth2GetAuthorizationResponse = struct {
+    application: ApplicationResponse,
+    expires: []const u8,
+    scopes: []const []const u8,
+    user: ?users.UserResponse = null,
+};

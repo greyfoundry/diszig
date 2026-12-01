@@ -280,3 +280,17 @@ test "guilds batch 7 member, ban, sticker and template models" {
     };
     try std.testing.expectEqual(true, onboarding.enabled);
 }
+
+test "guilds batch 8 preview, integration and soundboard models" {
+    var preview = try std.json.parseFromSlice(guilds.GuildPreviewResponse, std.testing.allocator,
+        \\{"id":"1","name":"Guild","icon":null,"description":null,"home_header":null,"splash":null,"discovery_splash":null,"features":[],"approximate_member_count":1,"approximate_presence_count":1,"emojis":[],"stickers":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer preview.deinit();
+    try std.testing.expectEqualStrings("Guild", preview.value.name);
+
+    var list = try std.json.parseFromSlice(guilds.GuildJoinRequestsListResponse, std.testing.allocator,
+        \\{"guild_join_requests":[],"total":0}
+    , .{ .ignore_unknown_fields = true });
+    defer list.deinit();
+    try std.testing.expectEqual(@as(i32, 0), list.value.total);
+}

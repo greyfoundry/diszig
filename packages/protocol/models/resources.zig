@@ -214,3 +214,14 @@ pub const GroupDMInviteResponse = struct {
     inviter: ?users.UserResponse = null,
     max_age: ?i32 = null,
 };
+
+pub const ScheduledEventUserResponse = struct {
+    guild_scheduled_event_id: Snowflake,
+    user_id: Snowflake,
+    /// 0 = interested, 1 = going (guilds GuildScheduledEventUserResponses).
+    response: i32,
+    guild_scheduled_event_exception_id: ?Snowflake = null,
+    /// Raw map mapped to `guilds.GuildMemberResponse`.
+    member: ?std.json.Value = null,
+    user: ?users.UserResponse = null,
+};

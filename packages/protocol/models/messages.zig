@@ -599,3 +599,29 @@ pub const PollResponse = struct {
     layout_type: InboundPollLayoutTypes,
     results: PollResultsResponse,
 };
+
+pub const AttachmentResponse = struct {
+    id: Snowflake,
+    filename: []const u8,
+    size: i64,
+    url: []const u8,
+    proxy_url: []const u8,
+    /// Raw map mapped to `applications.ApplicationResponse`.
+    application: ?std.json.Value = null,
+    clip_created_at: ?[]const u8 = null,
+    clip_participants: ?[]const users.UserResponse = null,
+    content_type: ?[]const u8 = null,
+    description: ?[]const u8 = null,
+    duration_secs: ?f64 = null,
+    ephemeral: ?bool = null,
+    flags: ?u64 = null,
+    height: ?i32 = null,
+    placeholder: ?[]const u8 = null,
+    placeholder_version: ?i32 = null,
+    title: ?[]const u8 = null,
+    waveform: ?[]const u8 = null,
+    width: ?i32 = null,
+};
+
+/// Identical property set in the pinned schema.
+pub const MessageAttachmentResponse = AttachmentResponse;

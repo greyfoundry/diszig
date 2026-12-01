@@ -291,3 +291,12 @@ pub const PrivateGroupChannelResponse = struct {
     last_pin_timestamp: ?[]const u8 = null,
     managed: ?bool = null,
 };
+
+pub const ThreadMemberResponse = struct {
+    id: Snowflake,
+    user_id: Snowflake,
+    join_timestamp: []const u8,
+    flags: i32,
+    /// Raw map mapped to `guilds.GuildMemberResponse`.
+    member: ?std.json.Value = null,
+};

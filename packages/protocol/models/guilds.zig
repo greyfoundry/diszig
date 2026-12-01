@@ -13,6 +13,7 @@ const users = @import("users.zig");
 const resources = @import("resources.zig");
 const messages = @import("messages.zig");
 const channels = @import("channels.zig");
+const voice_control = @import("voice_control.zig");
 
 pub const Error = error{
     MissingRequiredField,
@@ -1216,3 +1217,128 @@ pub const PrivateGuildMemberResponse = struct {
 };
 
 pub const UserGuildOnboardingResponse = GuildOnboardingResponse;
+
+pub const DiscordIntegrationResponse = struct {
+    type: InboundIntegrationTypes,
+    name: []const u8,
+    account: users.AccountResponse,
+    enabled: bool,
+    id: Snowflake,
+    application: IntegrationApplicationResponse,
+    scopes: []const []const u8,
+    user: ?users.UserResponse = null,
+};
+
+pub const GuildJoinRequestsListResponse = struct {
+    guild_join_requests: []const GuildJoinRequestResponse,
+    total: i32,
+};
+
+pub const GuildPreviewResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    icon: ?[]const u8,
+    description: ?[]const u8,
+    home_header: ?[]const u8,
+    splash: ?[]const u8,
+    discovery_splash: ?[]const u8,
+    features: []const InboundGuildFeatures,
+    approximate_member_count: i32,
+    approximate_presence_count: i32,
+    emojis: []const resources.EmojiResponse,
+    stickers: []const GuildStickerResponse,
+};
+
+pub const GuildResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    icon: ?[]const u8,
+    description: ?[]const u8,
+    home_header: ?[]const u8,
+    splash: ?[]const u8,
+    discovery_splash: ?[]const u8,
+    features: []const InboundGuildFeatures,
+    banner: ?[]const u8,
+    owner_id: ?Snowflake,
+    application_id: ?Snowflake,
+    region: ?[]const u8,
+    afk_channel_id: ?Snowflake,
+    afk_timeout: json.InboundEnum(shared_models.AfkTimeouts),
+    system_channel_id: ?Snowflake,
+    system_channel_flags: i32,
+    widget_enabled: bool,
+    widget_channel_id: ?Snowflake,
+    verification_level: json.InboundEnum(shared_models.VerificationLevels),
+    roles: []const GuildRoleResponse,
+    default_message_notifications: users.InboundUserNotificationSettings,
+    mfa_level: InboundGuildMFALevel,
+    explicit_content_filter: InboundGuildExplicitContentFilterTypes,
+    max_presences: ?i32,
+    max_members: ?i32,
+    max_stage_video_channel_users: ?i32,
+    max_video_channel_users: ?i32,
+    vanity_url_code: ?[]const u8,
+    premium_tier: InboundPremiumGuildTiers,
+    premium_subscription_count: i32,
+    preferred_locale: shared_models.AvailableLocalesEnum,
+    rules_channel_id: ?Snowflake,
+    safety_alerts_channel_id: ?Snowflake,
+    public_updates_channel_id: ?Snowflake,
+    premium_progress_bar_enabled: bool,
+    premium_progress_bar_enabled_user_updated_at: ?[]const u8 = null,
+    nsfw: bool,
+    nsfw_level: InboundGuildNSFWContentLevel,
+    emojis: []const resources.EmojiResponse,
+    stickers: []const GuildStickerResponse,
+    incidents_data: ?GuildIncidentsDataResponse,
+};
+
+pub const GuildWithCountsResponse = struct {
+    id: Snowflake,
+    name: []const u8,
+    icon: ?[]const u8,
+    description: ?[]const u8,
+    home_header: ?[]const u8,
+    splash: ?[]const u8,
+    discovery_splash: ?[]const u8,
+    features: []const InboundGuildFeatures,
+    banner: ?[]const u8,
+    owner_id: ?Snowflake,
+    application_id: ?Snowflake,
+    region: ?[]const u8,
+    afk_channel_id: ?Snowflake,
+    afk_timeout: json.InboundEnum(shared_models.AfkTimeouts),
+    system_channel_id: ?Snowflake,
+    system_channel_flags: i32,
+    widget_enabled: bool,
+    widget_channel_id: ?Snowflake,
+    verification_level: json.InboundEnum(shared_models.VerificationLevels),
+    roles: []const GuildRoleResponse,
+    default_message_notifications: users.InboundUserNotificationSettings,
+    mfa_level: InboundGuildMFALevel,
+    explicit_content_filter: InboundGuildExplicitContentFilterTypes,
+    max_presences: ?i32,
+    max_members: ?i32,
+    max_stage_video_channel_users: ?i32,
+    max_video_channel_users: ?i32,
+    vanity_url_code: ?[]const u8,
+    premium_tier: InboundPremiumGuildTiers,
+    premium_subscription_count: i32,
+    preferred_locale: shared_models.AvailableLocalesEnum,
+    rules_channel_id: ?Snowflake,
+    safety_alerts_channel_id: ?Snowflake,
+    public_updates_channel_id: ?Snowflake,
+    premium_progress_bar_enabled: bool,
+    premium_progress_bar_enabled_user_updated_at: ?[]const u8 = null,
+    nsfw: bool,
+    nsfw_level: InboundGuildNSFWContentLevel,
+    emojis: []const resources.EmojiResponse,
+    stickers: []const GuildStickerResponse,
+    incidents_data: ?GuildIncidentsDataResponse,
+    approximate_member_count: ?i32 = null,
+    approximate_presence_count: ?i32 = null,
+};
+
+pub const ListGuildSoundboardSoundsResponse = struct {
+    items: []const voice_control.SoundboardSoundResponse,
+};

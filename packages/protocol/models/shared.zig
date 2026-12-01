@@ -673,3 +673,28 @@ pub const TeamResponse = struct {
     /// Raw maps mapped to `users.TeamMemberResponse`.
     members: []std.json.Value,
 };
+
+pub const IncomingWebhookRequestPartial = struct {
+    allowed_mentions: ?std.json.Value = null,
+    applied_tags: ?[]const SnowflakeType = null,
+    attachments: ?[]std.json.Value = null,
+    avatar_url: ?[]const u8 = null,
+    components: ?[]std.json.Value = null,
+    content: ?[]const u8 = null,
+    embeds: ?[]std.json.Value = null,
+    flags: ?u64 = null,
+    poll: ?std.json.Value = null,
+    thread_name: ?[]const u8 = null,
+    tts: ?bool = null,
+    username: ?[]const u8 = null,
+};
+
+pub const IncomingWebhookUpdateRequestPartial = struct {
+    allowed_mentions: ?std.json.Value = null,
+    attachments: ?[]std.json.Value = null,
+    components: ?[]std.json.Value = null,
+    content: ?[]const u8 = null,
+    embeds: ?[]std.json.Value = null,
+    flags: ?u64 = null,
+    poll: ?std.json.Value = null,
+};

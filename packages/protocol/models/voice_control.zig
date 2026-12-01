@@ -169,3 +169,20 @@ pub const SoundboardSoundResponse = struct {
     guild_id: ?Snowflake = null,
     user: ?users.UserResponse = null,
 };
+
+pub const VoiceStateResponse = struct {
+    channel_id: ?Snowflake,
+    deaf: bool,
+    guild_id: ?Snowflake,
+    mute: bool,
+    request_to_speak_timestamp: ?[]const u8,
+    suppress: bool,
+    self_stream: ?bool,
+    self_deaf: bool,
+    self_mute: bool,
+    self_video: bool,
+    session_id: []const u8,
+    user_id: Snowflake,
+    /// Raw map mapped to `guilds.GuildMemberResponse`.
+    member: ?std.json.Value = null,
+};

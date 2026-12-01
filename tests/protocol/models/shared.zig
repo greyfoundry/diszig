@@ -131,3 +131,11 @@ test "shared batch 6 team response" {
     defer team.deinit();
     try std.testing.expectEqual(@as(usize, 1), team.value.members.len);
 }
+
+test "shared batch 7 incoming webhook requests" {
+    var request = try std.json.parseFromSlice(shared.IncomingWebhookRequestPartial, std.testing.allocator,
+        \\{"content":"hi","username":"bot","components":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer request.deinit();
+    try std.testing.expectEqualStrings("hi", request.value.content.?);
+}

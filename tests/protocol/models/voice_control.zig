@@ -103,3 +103,11 @@ test "voice control batch 4 soundboard sound response" {
     defer sound.deinit();
     try std.testing.expectEqualStrings("Thunder", sound.value.name);
 }
+
+test "voice control batch 5 voice state response" {
+    var state = try std.json.parseFromSlice(voice_control.VoiceStateResponse, std.testing.allocator,
+        \\{"channel_id":null,"deaf":false,"guild_id":"1","mute":false,"request_to_speak_timestamp":null,"suppress":false,"self_stream":null,"self_deaf":false,"self_mute":true,"self_video":false,"session_id":"s","user_id":"2"}
+    , .{ .ignore_unknown_fields = true });
+    defer state.deinit();
+    try std.testing.expect(state.value.channel_id == null);
+}

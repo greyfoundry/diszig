@@ -155,3 +155,11 @@ test "channels batch 4 private and follower webhook models" {
     defer group.deinit();
     try std.testing.expectEqualStrings("Group", group.value.name.?);
 }
+
+test "channels batch 5 thread member" {
+    var member = try std.json.parseFromSlice(channels.ThreadMemberResponse, std.testing.allocator,
+        \\{"id":"1","user_id":"2","join_timestamp":"2024-01-01T00:00:00Z","flags":0}
+    , .{ .ignore_unknown_fields = true });
+    defer member.deinit();
+    try std.testing.expectEqual(@as(u64, 2), member.value.user_id.toU64());
+}

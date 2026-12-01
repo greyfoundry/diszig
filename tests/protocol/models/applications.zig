@@ -128,3 +128,17 @@ test "applications batch 4 application responses" {
     defer app.deinit();
     try std.testing.expectEqualStrings("App", app.value.name);
 }
+
+test "applications batch 5 emoji list and authorization response" {
+    var emojis = try std.json.parseFromSlice(applications.ListApplicationEmojisResponse, std.testing.allocator,
+        \\{"items":[]}
+    , .{ .ignore_unknown_fields = true });
+    defer emojis.deinit();
+    try std.testing.expectEqual(@as(usize, 0), emojis.value.items.len);
+
+    var auth = try std.json.parseFromSlice(applications.OAuth2GetAuthorizationResponse, std.testing.allocator,
+        \\{"application":{"id":"1","name":"App","icon":null,"description":"D","type":4,"flags":0,"flags_new":0,"verify_key":"k"},"expires":"2024-01-01T00:00:00Z","scopes":["identify"]}
+    , .{ .ignore_unknown_fields = true });
+    defer auth.deinit();
+    try std.testing.expectEqual(@as(usize, 1), auth.value.scopes.len);
+}
