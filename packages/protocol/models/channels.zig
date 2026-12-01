@@ -335,3 +335,18 @@ pub const CreateForumThreadRequest = struct {
     auto_archive_duration: ?ThreadAutoArchiveDuration = null,
     rate_limit_per_user: ?i32 = null,
 };
+
+pub const ThreadSearchResponse = struct {
+    threads: []const ThreadResponse,
+    members: []const ThreadMemberResponse,
+    has_more: bool,
+    total_results: i32,
+    first_messages: ?[]const messages.MessageResponse = null,
+};
+
+pub const ThreadsResponse = struct {
+    threads: []const ThreadResponse,
+    members: []const ThreadMemberResponse,
+    has_more: bool,
+    first_messages: ?[]const messages.MessageResponse = null,
+};

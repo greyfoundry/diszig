@@ -180,3 +180,11 @@ test "channels batch 7 forum thread request" {
     };
     try std.testing.expectEqualStrings("topic", request.name);
 }
+
+test "channels batch 8 threads responses" {
+    var threads = try std.json.parseFromSlice(channels.ThreadsResponse, std.testing.allocator,
+        \\{"threads":[],"members":[],"has_more":false}
+    , .{ .ignore_unknown_fields = true });
+    defer threads.deinit();
+    try std.testing.expectEqual(false, threads.value.has_more);
+}

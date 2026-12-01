@@ -1386,3 +1386,12 @@ pub const GuildInviteResponse = struct {
     temporary: ?bool = null,
     uses: ?i32 = null,
 };
+
+pub const GuildSearchResponse = struct {
+    messages: []const messages.SearchMessageResponse,
+    doing_deep_historical_index: bool,
+    total_results: i32,
+    documents_indexed: ?i32 = null,
+    members: ?[]const users.UserResponse = null,
+    threads: ?[]const channels.ThreadResponse = null,
+};

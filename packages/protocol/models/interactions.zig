@@ -7,6 +7,7 @@ const monetization = @import("monetization.zig");
 const users = @import("users.zig");
 const channels = @import("channels.zig");
 const guilds = @import("guilds.zig");
+const messages = @import("messages.zig");
 
 pub const Error = error{
     InvalidCallbackType,
@@ -213,4 +214,25 @@ pub const ResolvedObjectsResponse = struct {
     members: ?[]const guilds.BasicGuildMemberResponse = null,
     roles: ?[]const guilds.GuildRoleResponse = null,
     users: ?[]const users.UserResponse = null,
+};
+
+pub const CreateMessageInteractionCallbackResponse = struct {
+    type: InteractionCallbackTypes,
+    message: messages.MessageResponse,
+};
+
+pub const UpdateMessageInteractionCallbackResponse = struct {
+    type: InteractionCallbackTypes,
+    message: messages.MessageResponse,
+};
+
+pub const InteractionCallbackResource = union(enum) {
+    create_message: CreateMessageInteractionCallbackResponse,
+    update_message: UpdateMessageInteractionCallbackResponse,
+    launch_activity: LaunchActivityInteractionCallbackResponse,
+};
+
+pub const InteractionCallbackResponse = struct {
+    interaction: InteractionResponse,
+    resource: ?InteractionCallbackResource = null,
 };

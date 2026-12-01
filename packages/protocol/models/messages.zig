@@ -858,3 +858,13 @@ pub const SearchMessageResponse = struct {
     thread: ?std.json.Value = null,
     webhook_id: ?Snowflake = null,
 };
+
+pub const PinnedMessageResponse = struct {
+    pinned_at: []const u8,
+    message: MessageResponse,
+};
+
+pub const PinnedMessagesResponse = struct {
+    items: []const PinnedMessageResponse,
+    has_more: bool,
+};

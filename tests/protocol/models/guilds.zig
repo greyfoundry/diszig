@@ -302,3 +302,11 @@ test "guilds batch 9 audit log response" {
     defer log.deinit();
     try std.testing.expectEqual(@as(usize, 0), log.value.audit_log_entries.len);
 }
+
+test "guilds batch 10 guild search response" {
+    var search = try std.json.parseFromSlice(guilds.GuildSearchResponse, std.testing.allocator,
+        \\{"messages":[],"doing_deep_historical_index":false,"total_results":0}
+    , .{ .ignore_unknown_fields = true });
+    defer search.deinit();
+    try std.testing.expectEqual(@as(i32, 0), search.value.total_results);
+}

@@ -139,3 +139,11 @@ test "interactions batch 6 callback and resolved objects" {
     defer resolved.deinit();
     try std.testing.expectEqual(@as(usize, 0), resolved.value.users.?.len);
 }
+
+test "interactions batch 7 callback response envelope" {
+    var parsed = try std.json.parseFromSlice(interactions.InteractionCallbackResponse, std.testing.allocator,
+        \\{"interaction":{"id":"1","type":4,"response_message_id":null,"response_message_loading":null,"channel_id":null}}
+    , .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+    try std.testing.expect(parsed.value.resource == null);
+}

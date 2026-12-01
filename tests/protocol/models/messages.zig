@@ -276,3 +276,11 @@ test "messages batch 12 message and search responses" {
     defer search.deinit();
     try std.testing.expectEqual(true, search.value.hit);
 }
+
+test "messages batch 13/14 pinned messages" {
+    var pinned = try std.json.parseFromSlice(messages.PinnedMessagesResponse, std.testing.allocator,
+        \\{"items":[],"has_more":false}
+    , .{ .ignore_unknown_fields = true });
+    defer pinned.deinit();
+    try std.testing.expectEqual(@as(usize, 0), pinned.value.items.len);
+}
