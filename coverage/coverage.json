@@ -3349,6 +3349,63 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/application-identity-profile.mdx",
       "live_verified": false
+    },
+    {
+      "id": "api.skus-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/skus.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/skus.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/guild.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.audit-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/audit.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/audit.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/guild.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.bans-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/bans.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/bans.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/guild.mdx",
+      "live_verified": false
     }
   ]
 }

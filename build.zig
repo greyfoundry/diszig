@@ -486,6 +486,36 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_identity_endpoint_tests).step);
 
+    const public_sku_endpoint_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/rest/endpoints/skus.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "diszig", .module = diszig }},
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_sku_endpoint_tests).step);
+
+    const public_audit_endpoint_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/rest/endpoints/audit.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "diszig", .module = diszig }},
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_audit_endpoint_tests).step);
+
+    const public_ban_endpoint_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/rest/endpoints/bans.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "diszig", .module = diszig }},
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_ban_endpoint_tests).step);
+
     const public_shared_models_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/protocol/models/shared.zig"),
