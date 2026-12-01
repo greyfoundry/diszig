@@ -516,6 +516,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_ban_endpoint_tests).step);
 
+    inline for (.{ "applications", "automod", "emoji", "polls", "members", "subscriptions" }) |name| {
+        const endpoint_tests = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path(b.fmt("tests/rest/endpoints/{s}.zig", .{name})),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{.{ .name = "diszig", .module = diszig }},
+            }),
+        });
+        test_step.dependOn(&b.addRunArtifact(endpoint_tests).step);
+    }
+
     const public_shared_models_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/protocol/models/shared.zig"),

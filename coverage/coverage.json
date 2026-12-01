@@ -3406,6 +3406,120 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/guild.mdx",
       "live_verified": false
+    },
+    {
+      "id": "api.applications-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/applications.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/applications.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/application.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.automod-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/automod.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/automod.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/application.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.emoji-02",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/emoji.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/emoji.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/application.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.polls-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/polls.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/polls.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/application.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.members-02",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/members.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/members.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/application.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.subscriptions-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/subscriptions.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/subscriptions.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/application.mdx",
+      "live_verified": false
     }
   ]
 }
