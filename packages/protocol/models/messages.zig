@@ -709,3 +709,7 @@ pub const MinimalContentMessageResponse = struct {
     /// Raw standard sticker maps mapped to resources.StandardStickerResponse.
     stickers: ?[]std.json.Value = null,
 };
+
+pub const MessageSnapshotResponse = struct {
+    message: MinimalContentMessageResponse,
+};

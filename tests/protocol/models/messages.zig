@@ -246,3 +246,11 @@ test "messages batch 9 minimal content message" {
     defer message.deinit();
     try std.testing.expectEqualStrings("hi", message.value.content);
 }
+
+test "messages batch 10 message snapshot" {
+    var snapshot = try std.json.parseFromSlice(messages.MessageSnapshotResponse, std.testing.allocator,
+        \\{"message":{"type":0,"content":"forwarded","mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"timestamp":"2024-01-01T00:00:00Z","edited_timestamp":null,"flags":0,"components":[]}}
+    , .{ .ignore_unknown_fields = true });
+    defer snapshot.deinit();
+    try std.testing.expectEqualStrings("forwarded", snapshot.value.message.content);
+}
