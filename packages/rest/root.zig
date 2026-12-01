@@ -3,6 +3,7 @@
 pub const audit = @import("audit.zig");
 pub const cdn = @import("cdn.zig");
 pub const client = @import("client.zig");
+pub const endpoints = @import("endpoints/root.zig");
 pub const errors = @import("errors.zig");
 pub const limiter = @import("limiter.zig");
 pub const multipart = @import("multipart.zig");
