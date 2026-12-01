@@ -713,3 +713,56 @@ pub const MinimalContentMessageResponse = struct {
 pub const MessageSnapshotResponse = struct {
     message: MinimalContentMessageResponse,
 };
+
+pub const BasicMessageResponse = struct {
+    type: InboundMessageType,
+    content: []const u8,
+    mentions: []const users.UserResponse,
+    mention_roles: []const Snowflake,
+    attachments: []const MessageAttachmentResponse,
+    embeds: []const MessageEmbedResponse,
+    timestamp: []const u8,
+    edited_timestamp: ?[]const u8,
+    flags: u64,
+    /// Raw maps mapped to typed message component responses.
+    components: []std.json.Value,
+    id: Snowflake,
+    channel_id: Snowflake,
+    author: users.UserResponse,
+    pinned: bool,
+    mention_everyone: bool,
+    tts: bool,
+    activity: ?MessageActivityResponse = null,
+    /// Raw user map for the actor.
+    actor: ?std.json.Value = null,
+    /// Raw map mapped to applications.BasicApplicationResponseWithBot.
+    application: ?std.json.Value = null,
+    application_id: ?Snowflake = null,
+    call: ?MessageCallResponse = null,
+    /// Raw map mapped to interactions.MessageInteractionResponse.
+    interaction: ?std.json.Value = null,
+    /// Raw map mapped to interaction metadata responses.
+    interaction_metadata: ?std.json.Value = null,
+    lobby_member: ?MessageLobbyMemberResponse = null,
+    /// Raw maps mapped to channels.MessageMentionChannelResponse.
+    mention_channels: ?[]std.json.Value = null,
+    message_reference: ?MessageReferenceResponse = null,
+    message_snapshots: ?[]const MessageSnapshotResponse = null,
+    nonce: ?std.json.Value = null,
+    poll: ?PollResponse = null,
+    position: ?i32 = null,
+    /// Raw map mapped to shared.PurchaseNotificationResponse.
+    purchase_notification: ?std.json.Value = null,
+    /// Raw map mapped to interactions.ResolvedObjectsResponse.
+    resolved: ?std.json.Value = null,
+    /// Raw map mapped to guilds.MessageRoleSubscriptionDataResponse.
+    role_subscription_data: ?std.json.Value = null,
+    /// Raw map mapped to shared.CustomClientThemeResponse.
+    shared_client_theme: ?std.json.Value = null,
+    sticker_items: ?[]const MessageStickerItemResponse = null,
+    /// Raw maps mapped to resources.StandardStickerResponse.
+    stickers: ?[]std.json.Value = null,
+    /// Raw map mapped to channels.ThreadResponse.
+    thread: ?std.json.Value = null,
+    webhook_id: ?Snowflake = null,
+};

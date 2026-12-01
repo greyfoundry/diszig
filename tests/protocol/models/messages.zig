@@ -254,3 +254,11 @@ test "messages batch 10 message snapshot" {
     defer snapshot.deinit();
     try std.testing.expectEqualStrings("forwarded", snapshot.value.message.content);
 }
+
+test "messages batch 11 basic message response" {
+    var message = try std.json.parseFromSlice(messages.BasicMessageResponse, std.testing.allocator,
+        \\{"id":"1","channel_id":"2","author":{"id":"3","username":"u","avatar":null,"discriminator":"0","public_flags":0,"flags":0,"global_name":null,"primary_guild":null},"content":"hi","timestamp":"2024-01-01T00:00:00Z","edited_timestamp":null,"flags":0,"components":[],"mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"pinned":false,"mention_everyone":false,"tts":false,"type":0}
+    , .{ .ignore_unknown_fields = true });
+    defer message.deinit();
+    try std.testing.expectEqualStrings("hi", message.value.content);
+}
