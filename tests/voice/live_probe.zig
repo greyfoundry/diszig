@@ -1048,8 +1048,21 @@ fn receiveAudio(
     const deadline = nowMs(probe.io) + 20_000;
     while (nowMs(probe.io) < deadline) {
         try maybeVoiceHeartbeat(probe, connection, interval_ms, next_heartbeat_ms, last_seq);
-        const frame = udp.receive(probe.io, &packet_buffer, &plain_buffer) catch continue;
+        const message = udp.socket.receiveTimeout(probe.io, &packet_buffer, 1000) catch continue;
+        const source_port = switch (message.from) {
+            .ip4 => |addr| addr.port,
+            .ip6 => |addr| addr.port,
+        };
+        try stdoutPrint(probe, "voice-live: udp source={s} port={d} len={d}\n", .{
+            @tagName(message.from),
+            source_port,
+            message.data.len,
+        });
         probe.result.received_packets += 1;
+        const frame = udp.cipher.decrypt(&plain_buffer, message.data) catch {
+            probe.result.decrypt_failures += 1;
+            continue;
+        };
         const remote = probe.remoteUser() orelse continue;
         const decrypted = dave.coordinator.decryptFrame(&dave_buffer, remote, frame) catch {
             probe.result.decrypt_failures += 1;
