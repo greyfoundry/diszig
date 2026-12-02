@@ -558,6 +558,28 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(fuzz_ipc_tests).step);
 
+    inline for (.{ "client", "sharding" }) |name| {
+        const soak_tests = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path(b.fmt("tests/soak/{s}.zig", .{name})),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{.{ .name = "diszig", .module = diszig }},
+            }),
+        });
+        test_step.dependOn(&b.addRunArtifact(soak_tests).step);
+    }
+
+    const voice_recovery_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/voice/recovery.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "diszig", .module = diszig }},
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(voice_recovery_tests).step);
+
     const public_shared_models_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/protocol/models/shared.zig"),
@@ -1455,6 +1477,21 @@ pub fn build(b: *std.Build) void {
     const cross_rest = b.addTest(.{ .root_module = rest });
     cross_step.dependOn(&cross_protocol.step);
     cross_step.dependOn(&cross_rest.step);
+
+    const bench_step = b.step("bench", "Compile local benchmark executables");
+    inline for (.{ "dispatch", "rest", "sharding" }) |name| {
+        const benchmark = b.addExecutable(.{
+            .name = b.fmt("{s}_bench", .{name}),
+            .root_module = b.createModule(.{
+                .root_source_file = b.path(b.fmt("benchmarks/{s}.zig", .{name})),
+                .target = target,
+                .optimize = .ReleaseFast,
+                .imports = &.{.{ .name = "diszig", .module = diszig }},
+            }),
+        });
+        bench_step.dependOn(&b.addInstallArtifact(benchmark, .{}).step);
+        check_step.dependOn(&benchmark.step);
+    }
 
     const docs_step = b.step("docs", "Validate the Mintlify handbook");
     const docs_snippets = b.addSystemCommand(&.{ "python", "tools/check_docs_snippets.py" });

@@ -32,6 +32,10 @@ not a platform limitation.
   correlation in either order, endpoint normalization, Identify/Select Protocol/
   Heartbeat/Resume/Speaking/Media Sink Wants builders, JSON payload parsing and
   server binary framing. It opens no socket and sends no audio.
+- **Offline recovery tests**: `tests/voice/recovery.zig` covers fatal, resume and
+  unknown close outcomes, finite reconnect budgets, kick/stop behaviour, secret
+  clearing and the descriptive `error.UnsupportedVoice` path. These tests open no
+  socket and do not verify interoperability.
 - **Transport primitives**: `packages/voice/udp.zig` builds and validates the
   74-byte IP-discovery packets with SSRC binding; `packages/voice/rtp.zig`
   builds/parses the Opus RTP header (including CSRC/extension length) and

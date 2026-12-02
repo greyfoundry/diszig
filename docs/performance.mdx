@@ -1,0 +1,73 @@
+---
+title: 'Performance'
+description: 'How to reproduce the local Diszig microbenchmarks and what their numbers do and do not mean.'
+---
+
+These are local microbenchmarks, not service-level guarantees. They measure the
+cost of bounded in-process operations and never contact Discord.
+
+## Reproduce
+
+```bash
+zig build bench
+python benchmarks/run.py --json bench-results.json
+```
+
+`bench` compiles ReleaseFast executables under `zig-out/bin/`. `run.py` performs
+one warmup run and three measured runs per benchmark, then reports the median
+wall-clock time divided by the declared operation count. A missing result line,
+nonzero exit, zero correctness checksum or dropped dispatch event fails the run.
+
+## What each benchmark does
+
+| Benchmark | Declared operation | Correctness check |
+| --- | --- | --- |
+| `dispatch` | one push into and bounded pop from the Gateway dispatch queue | sequence checksum, queue stays at capacity |
+| `rest` | one message path build plus a `limit=50` query build | path/query length checksum |
+| `sharding` | one coordinator REST grant at advancing logical time, plus a bounded IPC mailbox cycle | grant/wait checksum, mailbox stays bounded |
+
+The sharding executable also performs one quarter as many mailbox push/pop
+cycles, so its per-op number is not a pure mailbox cost.
+
+## Local result
+
+Environment at measurement time:
+
+| Field | Value |
+| --- | --- |
+| Host | Windows 11 build 10.0.26300 |
+| CPU | AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD |
+| Compiler | Zig 0.17.1, ReleaseFast |
+| Python runner | 3.14.3 |
+| Repetitions | 3 measured runs after 1 warmup; median reported |
+| Affinity / power tuning | none applied |
+
+Observed medians:
+
+| Benchmark | Declared ops | Median elapsed | Median ns/op | Checksum |
+| --- | ---: | ---: | ---: | ---: |
+| `dispatch` | 1,000,000 | 15.38 ms | 15.38 | 499745532385 |
+| `rest` | 1,000,000 | 194.70 ms | 194.70 | 65000000 |
+| `sharding` | 1,000,000 | 962.72 ms | 962.72 | 477145217 |
+
+These numbers are one machine and one source revision. They are not a comparison
+with discord.js, Rust or Go SDKs, and no other SDK was run.
+
+## Interpretation rules
+
+- Do not compare runs with different queue capacities, payload sizes, cache
+  settings, compression modes, shard counts or compiler modes. Such a comparison
+  is confounded and must be labelled as such.
+- Do not quote a single noisy run as a conclusion. Use the median of repeated runs
+  and keep the raw JSON.
+- A benchmark that drops events or returns a zero checksum is a correctness
+  failure, not a speed result.
+- Optimize only an observed bottleneck in an equivalent workload. No speculative
+  optimization is justified by these microbenchmarks.
+
+## Not measured
+
+- Live network latency, Discord rate limits, TLS handshakes or Gateway sessions.
+- Multi-process hybrid supervision or real worker restart cost.
+- Memory high-water marks, build time or binary size.
+- Voice encode/decode, encryption or native library loading.

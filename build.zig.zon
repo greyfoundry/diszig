@@ -22,6 +22,7 @@
         "src",
         "packages",
         "examples",
+        "benchmarks",
         // Scope to the vendored websocket only: fetched libdave artifacts under
         // third_party/libdave are not part of the source package.
         "third_party/websocket",

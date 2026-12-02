@@ -1,0 +1,67 @@
+---
+title: 'Operations'
+description: 'Bounded queues, overload policy, recovery and shutdown for long-running bots.'
+---
+
+Diszig exposes overload and failure as explicit outcomes. Nothing in this page
+describes a hosted service, live load test or production SLA.
+
+## Capacity
+
+| Component | Bound | Overload behaviour |
+| --- | --- | --- |
+| Gateway dispatch queue | fixed at construction | `error.QueueFull`, dropped counter, no growth |
+| Hybrid IPC mailbox | fixed slots + frame limit | `error.QueueFull` or `error.FrameTooLarge` |
+| REST admission | learned buckets + global pause | wait decision or typed rate-limit error |
+| Identify budget | session-start total, reset window, concurrency buckets | `wait_ms`, `exhausted` or `paused` |
+| Retries | finite policy per request | terminal error; ambiguous writes are not retried |
+| Upload slots | fixed coordinator capacity | `error.UploadSlotsExhausted` |
+
+A full queue is a signal to the application, not a silent drop. The caller
+decides whether to log, shed work or close the connection. Queue capacity and
+retained event bytes are configured once and never grow at runtime.
+
+## Overload
+
+- Heartbeats and socket reads never run user callbacks.
+- Callback queues stay bounded under sustained input.
+- Slow callbacks cannot delay a heartbeat; they can fill the callback queue,
+  which then reports `QueueFull`.
+- REST overload honours the learned bucket and the global pause after a 429.
+- Identify overload returns a wait or exhaustion decision; it does not spin.
+- Sharding IPC rejects unknown versions, kinds or flags instead of guessing.
+
+## Recovery and shutdown
+
+Gateway close codes are classified before any resume decision. Fatal codes stop
+recovery; resumable codes are attempted only within the session and identify
+limits. A replacement worker is not started until the old worker has exited
+cleanly. Voice recovery is not active in the default build.
+
+Shutdown order is fixed: stop accepting work, wake waiters, close the transport,
+join owned work, then release memory. `deinit` is called once after work has
+stopped. No background service is left running.
+
+## Soak coverage
+
+`zig build test` runs deterministic soak loops for:
+
+- repeated client dispatch with a bounded event count and leak checking;
+- dispatch queue saturation and drain;
+- coordinator restart and partition (`CoordinatorLost`);
+- global 429 pause and expiry;
+- Identify budget exhaustion and reset;
+- ambiguous-write ledger overflow, which fails closed until the coordinator is
+  replaced and reconciled;
+- IPC mailbox saturation and drain.
+
+These loops use logical time and fixed iteration counts. They do not open
+sockets, sleep, flood Discord or claim throughput.
+
+## What is not claimed
+
+- No live Discord load, flood or rate-limit bypass test has been run.
+- No production uptime, latency or memory number is promised.
+- Hybrid subprocess recovery is covered by contract tests and reviewer checks,
+  not by a long-running multi-process soak in CI.
+- Optional voice recovery remains gated.
