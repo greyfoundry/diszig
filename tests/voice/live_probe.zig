@@ -1041,7 +1041,7 @@ fn receiveAudio(probe: *Probe) !void {
 
     var watchdog = UdpWatchdog{
         .transport = udp,
-        .deadline_ms = nowMs(probe.io) + 3000,
+        .deadline_ms = nowMs(probe.io) + 20000,
         .io = probe.io,
     };
     try watchdog.start();
@@ -1087,7 +1087,7 @@ fn discoverUdp(
 
     var watchdog = UdpWatchdog{
         .transport = udp,
-        .deadline_ms = nowMs(probe.io) + 3000,
+        .deadline_ms = nowMs(probe.io) + 20000,
         .io = probe.io,
     };
     try watchdog.start();
