@@ -132,3 +132,128 @@ pub fn getPrune(
 ) !client_mod.Response {
     return client.sendRetry(.GET, try prunePath(buffer, guild_id, query), .{}, .safe, .{});
 }
+
+pub const get_regions = routes.Route{
+    .method = .GET,
+    .template = "/guilds/{}/regions",
+    .major = .guild,
+};
+pub const get_requests = routes.Route{
+    .method = .GET,
+    .template = "/guilds/{}/requests",
+    .major = .guild,
+};
+pub const get_vanity = routes.Route{
+    .method = .GET,
+    .template = "/guilds/{}/vanity-url",
+    .major = .guild,
+};
+pub const get_welcome_screen = routes.Route{
+    .method = .GET,
+    .template = "/guilds/{}/welcome-screen",
+    .major = .guild,
+};
+pub const get_widget = routes.Route{
+    .method = .GET,
+    .template = "/guilds/{}/widget",
+    .major = .guild,
+};
+pub const get_widget_json = routes.Route{
+    .method = .GET,
+    .template = "/guilds/{}/widget.json",
+    .major = .guild,
+    .auth = .none,
+};
+pub const get_widget_png = routes.Route{
+    .method = .GET,
+    .template = "/guilds/{}/widget.png",
+    .major = .guild,
+    .auth = .none,
+};
+pub const patch_guild = routes.Route{
+    .method = .PATCH,
+    .template = "/guilds/{}",
+    .major = .guild,
+};
+
+pub const RequestQuery = struct {
+    status: ?[]const u8 = null,
+    limit: ?u16 = null,
+    after: ?Snowflake = null,
+};
+
+pub fn requestsPath(buffer: []u8, guild_id: Snowflake, query: RequestQuery) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("guilds");
+    try appendId(&path, &id_buffer, guild_id);
+    try path.segment("requests");
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.status) |value| try q.add("status", value);
+    if (query.limit) |value| {
+        try q.add("limit", std.fmt.bufPrint(&id_buffer, "{d}", .{value}) catch return error.PathTooLong);
+    }
+    if (query.after) |value| {
+        try q.add("after", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    }
+    return path.done();
+}
+
+pub fn getRegions(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
+    return client.sendRetry(.GET, try guildSubPath(buffer, guild_id, "regions"), .{}, .safe, .{});
+}
+
+pub fn getRequests(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    query: RequestQuery,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try requestsPath(buffer, guild_id, query), .{}, .safe, .{});
+}
+
+pub fn getVanity(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
+    return client.sendRetry(.GET, try guildSubPath(buffer, guild_id, "vanity-url"), .{}, .safe, .{});
+}
+
+pub fn getWelcomeScreen(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
+    return client.sendRetry(.GET, try guildSubPath(buffer, guild_id, "welcome-screen"), .{}, .safe, .{});
+}
+
+pub fn getWidget(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
+    return client.sendRetry(.GET, try guildSubPath(buffer, guild_id, "widget"), .{}, .safe, .{});
+}
+
+pub fn getWidgetJson(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
+    return client.sendRetry(.GET, try guildSubPath(buffer, guild_id, "widget.json"), .{}, .safe, .{});
+}
+
+pub fn getWidgetPng(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
+    return client.sendRetry(.GET, try guildSubPath(buffer, guild_id, "widget.png"), .{}, .safe, .{});
+}
+
+pub fn updateGuild(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+    reason: ?[]const u8,
+) !client_mod.Response {
+    var reason_buffer: [768]u8 = undefined;
+    if (reason) |value| {
+        var writer = std.Io.Writer.fixed(&reason_buffer);
+        @import("../audit.zig").encode(&writer, value) catch return error.InvalidReason;
+        return client.sendRetry(.PATCH, try guildPath(buffer, guild_id), .{
+            .body = json_body,
+            .extra_headers = &.{
+                .{ .name = "content-type", .value = "application/json" },
+                .{ .name = "X-Audit-Log-Reason", .value = writer.buffered() },
+            },
+        }, .idempotent, .{});
+    }
+    return client.sendRetry(.PATCH, try guildPath(buffer, guild_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}

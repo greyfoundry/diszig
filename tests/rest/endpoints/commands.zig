@@ -18,3 +18,11 @@ test "command paths global and guild" {
     );
     try std.testing.expectEqual(std.http.Method.DELETE, commands.delete_global.method);
 }
+
+test "command registration routes and methods" {
+    try std.testing.expectEqual(std.http.Method.POST, commands.create_global.method);
+    try std.testing.expectEqual(std.http.Method.POST, commands.create_guild.method);
+    try std.testing.expectEqual(std.http.Method.PATCH, commands.update_global.method);
+    try std.testing.expectEqual(std.http.Method.PUT, commands.bulk_overwrite_global.method);
+    try std.testing.expectEqual(std.http.Method.PUT, commands.put_guild_permissions.method);
+}

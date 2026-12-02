@@ -30,3 +30,22 @@ test "prune query is documented" {
     );
     try std.testing.expectEqual(std.http.Method.DELETE, guilds.delete_integration.method);
 }
+
+test "guild widget, welcome and request paths" {
+    const guild = try diszig.Snowflake.parse("1");
+    const after = try diszig.Snowflake.parse("2");
+    var buffer: [256]u8 = undefined;
+
+    try std.testing.expectEqualStrings("/guilds/1/regions", try guilds.guildSubPath(&buffer, guild, "regions"));
+    try std.testing.expectEqualStrings(
+        "/guilds/1/welcome-screen",
+        try guilds.guildSubPath(&buffer, guild, "welcome-screen"),
+    );
+    try std.testing.expectEqualStrings("/guilds/1/widget.json", try guilds.guildSubPath(&buffer, guild, "widget.json"));
+    try std.testing.expectEqualStrings(
+        "/guilds/1/requests?status=PENDING&limit=5&after=2",
+        try guilds.requestsPath(&buffer, guild, .{ .status = "PENDING", .limit = 5, .after = after }),
+    );
+    try std.testing.expectEqual(diszig.rest.routes.AuthDomain.none, guilds.get_widget_json.auth);
+    try std.testing.expectEqual(std.http.Method.PATCH, guilds.patch_guild.method);
+}

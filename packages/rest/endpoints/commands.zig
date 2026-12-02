@@ -217,3 +217,154 @@ pub fn getGuildCommandPermissions(
         .{},
     );
 }
+
+pub const create_global = routes.Route{
+    .method = .POST,
+    .template = "/applications/{}/commands",
+    .major = .application,
+};
+pub const create_guild = routes.Route{
+    .method = .POST,
+    .template = "/applications/{}/guilds/{}/commands",
+    .major = .application,
+};
+pub const update_global = routes.Route{
+    .method = .PATCH,
+    .template = "/applications/{}/commands/{}",
+    .major = .application,
+};
+pub const update_guild = routes.Route{
+    .method = .PATCH,
+    .template = "/applications/{}/guilds/{}/commands/{}",
+    .major = .application,
+};
+pub const bulk_overwrite_global = routes.Route{
+    .method = .PUT,
+    .template = "/applications/{}/commands",
+    .major = .application,
+};
+pub const bulk_overwrite_guild = routes.Route{
+    .method = .PUT,
+    .template = "/applications/{}/guilds/{}/commands",
+    .major = .application,
+};
+pub const put_guild_permissions = routes.Route{
+    .method = .PUT,
+    .template = "/applications/{}/guilds/{}/commands/permissions",
+    .major = .application,
+};
+pub const put_guild_command_permissions = routes.Route{
+    .method = .PUT,
+    .template = "/applications/{}/guilds/{}/commands/{}/permissions",
+    .major = .application,
+};
+
+pub fn createGlobal(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.POST, try globalPath(buffer, application_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .non_idempotent, .{});
+}
+
+pub fn createGuild(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    guild_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.POST, try guildPath(buffer, application_id, guild_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .non_idempotent, .{});
+}
+
+pub fn updateGlobal(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    command_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PATCH, try globalItemPath(buffer, application_id, command_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+pub fn updateGuild(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    guild_id: Snowflake,
+    command_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PATCH, try guildItemPath(buffer, application_id, guild_id, command_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+pub fn bulkOverwriteGlobal(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PUT, try globalPath(buffer, application_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+pub fn bulkOverwriteGuild(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    guild_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PUT, try guildPath(buffer, application_id, guild_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+pub fn putGuildPermissions(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    guild_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PUT, try guildPermissionsPath(buffer, application_id, guild_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+pub fn putGuildCommandPermissions(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    guild_id: Snowflake,
+    command_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(
+        .PUT,
+        try guildCommandPermissionsPath(buffer, application_id, guild_id, command_id),
+        .{
+            .body = json_body,
+            .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+        },
+        .idempotent,
+        .{},
+    );
+}
