@@ -1046,8 +1046,7 @@ fn receiveAudio(probe: *Probe) !void {
     };
     try watchdog.start();
 
-    var attempts: usize = 0;
-    while (attempts < 3) : (attempts += 1) {
+    while (!watchdog.closed.load(.acquire)) {
         const frame = udp.receiveBlocking(probe.io, &packet_buffer, &plain_buffer) catch {
             if (watchdog.closed.load(.acquire)) break;
             continue;
