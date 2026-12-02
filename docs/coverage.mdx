@@ -57,8 +57,10 @@ Implemented and tested surfaces:
   interactions, invites, lobbies, members, messages, OAuth2, partner SDK,
   permissions, pins, polls, reactions, role connections, roles, scheduled events,
   SKUs, soundboard, stages, stickers, subscriptions, templates, threads, users,
-  voice state and webhooks. Each wrapper builds an encoded target and uses the
-  shared scheduler; response bodies remain raw unless a typed parser is recorded.
+  voice state and webhooks. All 258 reviewed REST operations have route metadata
+  matching the pinned plan inventory; that is path/method coverage, not typed or
+  live parity. Each wrapper builds an encoded target and uses the shared
+  scheduler; response bodies remain raw unless a typed parser is recorded.
 - A client facade that composes the REST client, Gateway session, dispatch and
   sharding ownership rules without starting hidden services.
 - Native and hybrid sharding topology contracts, including identify budgets,

@@ -63,4 +63,5 @@ test "guild join request and management routes" {
     try std.testing.expectEqual(std.http.Method.POST, guilds.begin_prune.method);
     try std.testing.expectEqual(std.http.Method.PUT, guilds.incident_actions.method);
     try std.testing.expectEqual(std.http.Method.PUT, guilds.put_onboarding.method);
+    try std.testing.expectEqual(std.http.Method.PATCH, guilds.update_request.method);
 }

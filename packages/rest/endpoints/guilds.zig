@@ -175,6 +175,11 @@ pub const patch_guild = routes.Route{
     .template = "/guilds/{}",
     .major = .guild,
 };
+pub const update_request = routes.Route{
+    .method = .PATCH,
+    .template = "/guilds/{}/requests/{}",
+    .major = .guild,
+};
 pub const update_channels = routes.Route{
     .method = .PATCH,
     .template = "/guilds/{}/channels",
