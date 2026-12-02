@@ -636,7 +636,7 @@ fn runVoice(probe: *Probe, out: *std.Io.Writer, session_id: []const u8, voice_to
     }
 
     // Best-effort receive path after sending. Bounded by UDP receive timeouts.
-    try receiveAudio(probe);
+    try receiveAudio(probe, connection, hello_interval_ms, &next_heartbeat_ms, last_seq);
 }
 
 fn nextVoice(probe: *Probe, connection: *voice.transport.Connection) !voice.transport.Message {
@@ -1032,7 +1032,13 @@ fn maybeFinishMedia(probe: *Probe, connection: *voice.transport.Connection, spea
     );
 }
 
-fn receiveAudio(probe: *Probe) !void {
+fn receiveAudio(
+    probe: *Probe,
+    connection: *voice.transport.Connection,
+    interval_ms: u32,
+    next_heartbeat_ms: *i64,
+    last_seq: ?i64,
+) !void {
     const udp = if (probe.udp) |*value| value else return;
     const dave = if (probe.dave) |*value| value else return;
     var packet_buffer: [1500]u8 = undefined;
@@ -1041,6 +1047,7 @@ fn receiveAudio(probe: *Probe) !void {
 
     const deadline = nowMs(probe.io) + 20_000;
     while (nowMs(probe.io) < deadline) {
+        try maybeVoiceHeartbeat(probe, connection, interval_ms, next_heartbeat_ms, last_seq);
         const frame = udp.receive(probe.io, &packet_buffer, &plain_buffer) catch continue;
         probe.result.received_packets += 1;
         const remote = probe.remoteUser() orelse continue;
