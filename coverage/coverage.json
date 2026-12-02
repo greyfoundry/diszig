@@ -1341,7 +1341,7 @@
         "date": "2026-12-02",
         "authorization": "user authorized disposable guild/channel live run",
         "artifact": "b91662f",
-        "result": "voice join, AES-256-GCM, DAVE welcome transition 0, encrypted Opus send, clean leave; receive/decrypt and nonzero transitions unverified"
+        "result": "join, AES-256-GCM, DAVE welcome transition 0, encrypted Opus send, non-zero transition observed, close 4014 stop, clean leave; receive/decrypt, move/rejoin, non-zero execute unverified"
       },
       "notes": "Optional voice: send path live verified; receive/nonzero transitions/reconnect/platform packaging remain gaps. Default build links nothing."
     },

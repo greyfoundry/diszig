@@ -248,10 +248,12 @@ API returns 403 code 40333 even for valid tokens. The REST client sends a defaul
 
 On 2026-12-02 an authorized live run on Windows x86-64 reached voice join,
 AES-256-GCM transport, DAVE welcome transition 0, encrypted Opus send and a clean
-leave. Receive/decrypt, non-zero transitions, reconnect/move and stage-channel
-behaviour remain unverified. A later undeafened run (`self_deaf=false`) also
-reached DAVE-ready and sent encrypted audio, but observed **zero inbound UDP
-packets**, so receive/decrypt is explicitly not claimed.
+leave. A later linger run observed a non-zero transition and handled voice close
+`4014` as `stop` with no reconnect storm. Receive/decrypt, move/rejoin,
+non-zero execute/media, stage-channel behaviour and non-Windows packaging remain
+unverified. A later undeafened run also reached DAVE-ready and sent encrypted
+audio, but observed **zero inbound UDP packets**, so receive/decrypt is explicitly
+not claimed.
 
 1. **Join**: Gateway voice-state update, voice Identify, Ready, IP discovery,
    one Select Protocol, Session Description. Confirm the close code is not 4017
