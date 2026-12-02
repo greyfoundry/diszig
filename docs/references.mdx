@@ -25,12 +25,13 @@ At this pin both inputs define 250 operations and 542 model names, but five mode
   `main` and compared with the pin: **no operation or model drift**.
 - `discord/discord-api-docs` `main` was 5 commits ahead of the docs pin, touching
   22 files. No endpoint removals or route changes were found.
-- Semantic changes reviewed: an additive message `actor?` user field (not yet
-  modeled), clarified OAuth2 `scope` behaviour (`bot` is not an access-token
-  scope and may produce an empty `scope`), and manual-anchor/link fixes in
-  Gateway, permission and reference pages.
-- Action: model `actor` in a future message-model batch; no endpoint wrapper
-  change is required. Do not copy upstream prose without rights review.
+- Semantic changes reviewed: an additive message `actor?` user field, now
+  modeled by `protocol.events.messages.Message.actor`; clarified OAuth2 `scope`
+  behaviour (`bot` is not an access-token scope and may produce an empty
+  `scope`), and manual-anchor/link fixes in Gateway, permission and reference
+  pages.
+- Action: none required for endpoints; the additive `actor` field is modeled.
+  Do not copy upstream prose without rights review.
 
 ## Reference licensing
 
