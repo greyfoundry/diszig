@@ -1,0 +1,108 @@
+---
+title: 'Security'
+description: 'Threat model, reporting expectations and release gates for the current source checkout.'
+---
+
+Diszig has no supported production release. This page records the security
+boundaries the code is expected to preserve and the checks that must pass before
+a candidate can be called releasable. It is not a claim of audit coverage.
+
+## Reporting
+
+Do not publish tokens, webhook or interaction URLs, OAuth secrets, user data,
+screenshots of private guilds or full logs in a public issue.
+
+Use GitHub private vulnerability reporting only if it is enabled on the
+repository. The project does not invent an email address, response-time promise
+or bug-bounty programme. If private reporting is unavailable, the release remains
+blocked until maintainers publish and verify a private channel. Coordination and
+disclosure timing are agreed with maintainers; no automatic disclosure deadline
+is implied.
+
+Include the affected commit, impact, minimal reproduction, environment and a
+suggested fix. Redact every credential and identifier that is not needed to
+reproduce the issue.
+
+## Supported versions
+
+There is no released version and no long-term support branch. The pinned Zig
+compiler is 0.17.1. Protocol support targets the reviewed Discord REST v10
+baseline; v9 and undocumented behaviour are not promised. Compatibility claims
+and their evidence are tracked in `COMPATIBILITY.md` and the coverage manifest.
+
+## Boundaries
+
+### Credentials
+
+- Bot and bearer credentials are written only to the `Authorization` header.
+- Webhook and interaction tokens remain opaque path segments and are never put
+  in route templates or diagnostics.
+- Error context redacts bot-token shapes, secret query parameters and webhook
+  token paths before storing a bounded excerpt.
+- Hybrid workers receive the token over stdin, never argv or the environment.
+  Worker stderr is inherited, so worker code must not print credentials.
+
+### Transport
+
+- HTTPS certificate and host-name verification come from the Zig HTTP client.
+  There is no insecure or "skip verification" switch.
+- Redirects are followed only to the same scheme, host and effective port, and
+  only for bodyless requests. A redirect that would resend a body is rejected.
+- Request paths reject absolute URLs, control characters and traversal.
+- Timeouts are explicit; bodies and retries are bounded.
+
+### Signatures and replay
+
+Interaction verification checks the Ed25519 signature over the exact
+`timestamp ++ body` bytes before JSON parsing. Signature and timestamp header
+values are never included in errors. Discord does not publish a replay window, so
+timestamp-skew rejection is an explicit caller policy rather than an implied
+default.
+
+### Untrusted input
+
+- JSON parsing checks byte length and nesting depth before allocating.
+- Unknown inbound fields and enum values are retained where the model supports
+  them; malformed security-sensitive values fail closed.
+- Gateway compression enforces compressed and decompressed bounds, and rejects a
+  failed stream instead of continuing.
+- The sharding IPC parser checks version, kind, flags, frame size and control
+  payload size. Unknown or stale frames fail closed.
+
+### Retries and rate limits
+
+The scheduler learns per-bucket limits and respects the global pause. Retries are
+finite and never bypass Discord limits. Ambiguous non-idempotent writes are
+returned to the caller instead of retried automatically. No account-token,
+self-bot or permission-escalation path is provided.
+
+### Release supply chain
+
+- Third-party source is pinned by revision or content hash and documented in
+  `THIRD_PARTY_NOTICES.md`.
+- The package allowlist excludes `.private`, `.local`, caches, coverage output and
+  credential-shaped files.
+- CI uses read-only repository permissions, immutable action pins and no
+  repository secrets.
+- A candidate requires human review of the complete diff and the security
+  findings. An agent review is not human approval.
+
+## Residual risks
+
+- Private vulnerability reporting must be enabled and verified before release.
+- Inherited worker stderr is a potential disclosure path if worker code logs a
+  credential; review worker output before shipping a hybrid deployment.
+- Offline tests cover parsers and ownership, but no live Discord security test has
+  been run.
+- Optional voice and native artifacts are not part of the default package; their
+  own provenance and interoperability checks remain gated.
+
+## Release gate
+
+Do not publish a tag, package or binary while any of these is true:
+
+1. no verified private reporting channel exists;
+2. a credential can appear in an error, IPC argv, package file or log;
+3. an unchecked or unpinned dependency would ship;
+4. the package allowlist or private-artifact exclusion fails;
+5. human review of the security-sensitive diff is missing.

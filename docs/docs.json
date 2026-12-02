@@ -4,7 +4,7 @@
   "name": "Diszig",
   "colors": {"primary": "#C87817", "light": "#F7A41D", "dark": "#A75812"},
   "navigation": {"groups": [
-    {"group": "Diszig", "pages": ["index", "status", "architecture"]},
-    {"group": "Engineering", "pages": ["ownership", "coverage", "gateway", "builders", "interactions", "client", "oauth2", "scope", "voice", "sharding", "hybrid", "compatibility", "migrations", "references", "contributing"]}
+    {"group": "Diszig", "pages": ["index", "installation", "status", "architecture"]},
+    {"group": "Engineering", "pages": ["ownership", "coverage", "api", "security", "gateway", "builders", "interactions", "client", "oauth2", "scope", "voice", "sharding", "hybrid", "compatibility", "migrations", "references", "contributing"]}
   ]}
 }

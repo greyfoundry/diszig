@@ -1,0 +1,75 @@
+---
+title: 'API reference'
+description: 'Public modules, ownership boundaries and endpoint entrypoints in the current source checkout.'
+---
+
+This page is a map of the public Zig surface. It describes only symbols that
+exist in the repository; generated symbol documentation remains a later release
+step.
+
+## Root import
+
+`@import("diszig")` exposes the following namespaces:
+
+| Namespace | Purpose |
+| --- | --- |
+| `protocol` | Snowflakes, timestamps, permissions, errors, intents, JSON helpers and shared models |
+| `rest` | HTTP transport, scheduler, retry policy, multipart, pagination, audit reasons, OAuth2 builders, CDN helpers and endpoint wrappers |
+| `gateway` | WebSocket transport, compression, heartbeat, session payloads, recovery policy, dispatch queue, send builders and typed events |
+| `client` | Facade that composes REST, Gateway, dispatch and sharding ownership |
+| `builders` | Message, embed, mention and component builders |
+| `interactions` | Signed request verification, lifecycle and response helpers |
+| `sharding` | Shard identities, budgets, ownership, IPC and supervisor/worker topology |
+| `voice` | Capability report and optional libdave probe; no active voice transport |
+
+## REST
+
+Construct a client with an explicit allocator and `std.Io`, then call endpoint
+wrappers or the raw request methods:
+
+| Entrypoint | Contract |
+| --- | --- |
+| `rest.client.Client.init` | Returns a fully initialized client or releases everything on failure |
+| `Client.send` | One request through the shared scheduler; response body is caller-owned |
+| `Client.sendRetry` | Scheduler plus the finite retry policy and explicit idempotency class |
+| `rest.endpoints.*` | Typed route metadata, encoded path/query builders and thin wrappers |
+| `rest.request.PathBuilder` | Percent-encodes one segment at a time |
+| `rest.request.QueryBuilder` | Percent-encodes query names and values |
+| `rest.routes.Route` | Method, template, major bucket and auth domain |
+
+Endpoint wrappers never place a token in a route template, never bypass the
+scheduler and never retry an ambiguous non-idempotent write. Response bodies stay
+raw unless a documented typed parser is recorded for that operation.
+
+## Gateway and client
+
+`gateway.Connection` owns the socket, compression state and heartbeat. `next`
+returns complete messages only. `gateway.recovery` classifies close codes and
+resume eligibility; `gateway.dispatch` is the bounded callback queue. The client
+facade composes these pieces and keeps REST-only initialization free of a
+WebSocket connection.
+
+Event data passed to callbacks is borrowed for that callback. Call the event's
+copy helper to retain it. Callback and shutdown ordering are defined in
+[Ownership and concurrency](/ownership).
+
+## Builders and interactions
+
+`builders.Message` validates content, embed, attachment and mention bounds before
+serialization. `builders.scanMentions` returns an owned slice. Interaction
+verification checks the Ed25519 signature over the exact timestamp and body;
+rejection is explicit and does not fall back to unsigned handling.
+
+## Sharding
+
+Native and hybrid modes share the same Gateway logic, identify budget and REST
+coordination. One live owner exists per shard. The hybrid control channel is a
+versioned, length-delimited IPC frame with bounded payloads; unknown versions,
+kinds or flags fail closed.
+
+## Voice status
+
+`voice.isAvailable()` reports whether the optional native dependency and active
+transport are present. It is false in the default build. `voice.require()`
+returns `error.UnsupportedVoice`; callers disable voice rather than starting a
+partial session.

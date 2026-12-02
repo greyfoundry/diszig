@@ -1,0 +1,64 @@
+---
+title: 'Installation'
+description: 'Build and consume the current Diszig source checkout.'
+---
+
+Diszig is pre-release. There is no tagged package or published content hash yet,
+so this page documents the only supported workflow: build the repository with
+the pinned compiler and consume a local checkout as a path dependency.
+
+## Requirements
+
+- Zig **0.17.1**. Other compiler versions are not tested; `tools/check_compiler.py`
+  enforces the pin in CI.
+- Git, for the checkout and pinned third-party sources.
+- Python 3 for the repository gates.
+- An internet connection on the first build if Zig has not populated its cache
+  with the pinned dependencies.
+
+## Build the checkout
+
+```bash
+git clone https://github.com/greyfoundry/diszig.git
+cd diszig
+zig build test
+zig build check
+zig build examples
+```
+
+`zig build check` also runs the repository, package, coverage, drift and
+documentation gates. `zig build docs` validates the handbook when the Mintlify
+CLI is installed separately.
+
+## Use it from another Zig project
+
+Because no package hash is published yet, add the checkout as a path dependency
+instead of inventing a `zig fetch` URL or hash:
+
+```zon
+.dependencies = .{
+    .diszig = .{ .path = "../diszig" },
+},
+```
+
+Then import the single root module and create a REST-only client:
+
+```zig
+const diszig = @import("diszig");
+
+pub fn createClient(allocator: std.mem.Allocator, io: std.Io) !diszig.client.Client {
+    return diszig.client.Client.init(allocator, io, .{});
+}
+```
+
+The caller owns the client and calls `deinit` once, after its work has stopped.
+Gateway, sharding and voice options are explicit fields rather than hidden
+services.
+
+## What is verified
+
+Offline tests cover the REST route/path/query builders, protocol models, Gateway
+framing and recovery policy, builders, interactions, the client facade and the
+sharding IPC. No live Discord request, voice session or release artifact has been
+verified. Capability claims and their evidence live in [Coverage](/coverage) and
+[Project status](/status).

@@ -52,9 +52,23 @@ Implemented and tested surfaces:
 - Shared protocol model batches: users, guilds, applications, channels, commands,
   components, interactions, messages, monetization, resources, voice control and
   social.
+- Documented REST endpoint wrappers for applications, audit logs, auto-moderation,
+  bans, channels, commands, discovery, emoji, entitlements, guilds, identities,
+  interactions, invites, lobbies, members, messages, OAuth2, partner SDK,
+  permissions, pins, polls, reactions, role connections, roles, scheduled events,
+  SKUs, soundboard, stages, stickers, subscriptions, templates, threads, users,
+  voice state and webhooks. Each wrapper builds an encoded target and uses the
+  shared scheduler; response bodies remain raw unless a typed parser is recorded.
+- A client facade that composes the REST client, Gateway session, dispatch and
+  sharding ownership rules without starting hidden services.
+- Native and hybrid sharding topology contracts, including identify budgets,
+  REST coordination and the versioned bounded control IPC.
+- Signed interaction verification, callback lifecycle handling and typed
+  interaction/webhook event parsing.
+- Deterministic allocator-failure, parser-mutation and IPC-mutation tests.
 
-No REST endpoint wrapper, automatic Gateway reconnect orchestration, sharding
-mode, client facade or voice capability is implemented or live verified.
+All of the above is offline verified. Automatic Gateway reconnect orchestration,
+live voice and any live Discord operation remain unimplemented or gated.
 Dispositions for the remaining documented product surfaces, including external
 and deprecated SDKs, are in [Product scope](/scope). Planned and gated surfaces
 remain in the internal inventory with a source and rationale; they are not
@@ -79,6 +93,8 @@ separate and require explicit authorization.
 ```bash
 python tools/check_coverage.py
 python tools/check_coverage.py --self-test
+python tools/check_docs_snippets.py
+python tools/check_docs_snippets.py --self-test
 python tools/check_api_drift.py --self-test
 zig build check
 ```

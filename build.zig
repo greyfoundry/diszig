@@ -528,6 +528,36 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&b.addRunArtifact(endpoint_tests).step);
     }
 
+    const fault_allocation_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/faults/allocations.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "diszig", .module = diszig }},
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(fault_allocation_tests).step);
+
+    const fuzz_protocol_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/fuzz/protocol.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "diszig", .module = diszig }},
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(fuzz_protocol_tests).step);
+
+    const fuzz_ipc_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/fuzz/ipc.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "diszig", .module = diszig }},
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(fuzz_ipc_tests).step);
+
     const public_shared_models_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/protocol/models/shared.zig"),
@@ -1387,6 +1417,9 @@ pub fn build(b: *std.Build) void {
         .{ "commands_example", "examples/commands.zig" },
         .{ "rest_only_example", "examples/rest_only.zig" },
         .{ "components_v2_example", "examples/components_v2.zig" },
+        .{ "docs_installation_example", "examples/docs_installation.zig" },
+        .{ "docs_gateway_example", "examples/docs_gateway.zig" },
+        .{ "docs_voice_example", "examples/docs_voice.zig" },
     }) |item| {
         const example = b.addExecutable(.{
             .name = item[0],
@@ -1424,6 +1457,12 @@ pub fn build(b: *std.Build) void {
     cross_step.dependOn(&cross_rest.step);
 
     const docs_step = b.step("docs", "Validate the Mintlify handbook");
+    const docs_snippets = b.addSystemCommand(&.{ "python", "tools/check_docs_snippets.py" });
+    const docs_snippets_self_test = b.addSystemCommand(&.{ "python", "tools/check_docs_snippets.py", "--self-test" });
+    docs_step.dependOn(&docs_snippets.step);
+    docs_step.dependOn(&docs_snippets_self_test.step);
+    check_step.dependOn(&docs_snippets.step);
+    check_step.dependOn(&docs_snippets_self_test.step);
     const docs = b.addSystemCommand(&.{ "mint", "validate" });
     docs.setCwd(b.path("docs"));
     docs_step.dependOn(&docs.step);

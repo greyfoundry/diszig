@@ -2,7 +2,10 @@
 title: 'Ownership and concurrency'
 ---
 
-These are the binding contracts for Diszig implementation. The REST transport and the Gateway framing boundary exist today; the session, client and dispatcher must keep following these rules as they are built. The contracts are written before public signatures so allocator and lifetime mistakes are not frozen into the API.
+These are the binding contracts for Diszig implementation. The REST transport,
+Gateway framing boundary, client facade and sharding supervisor exist today; new
+code must keep following these rules so allocator and lifetime mistakes are not
+frozen into the API.
 
 ## Allocators
 
