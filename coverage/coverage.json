@@ -3672,6 +3672,63 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/message.mdx",
       "live_verified": false
+    },
+    {
+      "id": "api.channels-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/channels.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/channels.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/channel.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.guilds-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/guilds.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/guilds.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/guild.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.users-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/users.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/users.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/user.mdx",
+      "live_verified": false
     }
   ]
 }
