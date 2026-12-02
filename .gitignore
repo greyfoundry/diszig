@@ -13,6 +13,7 @@
 **/*.key
 **/coverage/
 **/test-results/
+/dist/
 # The root coverage manifest is evidence, not generated coverage output.
 !/coverage/
 !/coverage/**

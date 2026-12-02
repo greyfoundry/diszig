@@ -28,6 +28,7 @@
         "third_party/websocket",
         "tools/fetch_libdave.py",
         "tools/fetch_opus.py",
+        "tools/release_candidate.py",
         "LICENSE",
         "NOTICE",
         "THIRD_PARTY_NOTICES.md",
