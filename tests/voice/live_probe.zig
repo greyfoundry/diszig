@@ -23,8 +23,8 @@ const json = std.json;
 
 const max_dave_version: u16 = 1;
 const intents: u64 = (1 << 0) | (1 << 7); // GUILDS | GUILD_VOICE_STATES
-const overall_timeout_ms: i64 = 85_000;
-const voice_timeout_ms: i64 = 40_000;
+const overall_timeout_ms: i64 = 150_000;
+const voice_timeout_ms: i64 = 90_000;
 const max_message_bytes: usize = 512 * 1024;
 const max_dave_payload: usize = 20 * 1024;
 const user_agent = "DiscordBot (https://github.com/greyfoundry/diszig, 0.0.0)";
