@@ -70,6 +70,8 @@ pub const Message = struct {
     nonce: ?std.json.Value = null,
     pinned: ?bool = null,
     webhook_id: ?Snowflake = null,
+    /// User who triggered the message when not the author, e.g. bot join.
+    actor: ?shared.User = null,
     type: ?json.InboundEnum(MessageType) = null,
     flags: ?u64 = null,
     message_reference: ?std.json.Value = null,
@@ -123,4 +125,11 @@ test "unknown message type is retained" {
     defer parsed.deinit();
     try std.testing.expectEqual(@as(?MessageType, null), parsed.value.type.?.known());
     try std.testing.expectEqual(@as(i64, 250), parsed.value.type.?.raw.integer);
+}
+
+test "message actor is retained" {
+    var parsed = try std.json.parseFromSlice(Message, std.testing.allocator, "{\"id\":\"1\",\"actor\":{\"id\":\"2\",\"username\":\"actor-user\"}}", .{});
+    defer parsed.deinit();
+    try std.testing.expect(parsed.value.actor != null);
+    try std.testing.expectEqualStrings("actor-user", parsed.value.actor.?.username);
 }
