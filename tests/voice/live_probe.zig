@@ -1998,14 +1998,26 @@ fn discoverUdp(
     const request = try voice.udp.writeRequest(request_buffer, ssrc);
     try udp.socket.send(probe.io, &server, request);
 
-    const deadline = nowMs(probe.io) + 20_000;
-    while (nowMs(probe.io) < deadline) {
-        const message = udp.socket.receiveTimeout(probe.io, response_buffer, 1000) catch continue;
+    var watchdog = UdpWatchdog{
+        .transport = udp,
+        .deadline_ms = nowMs(probe.io) + 20000,
+        .io = probe.io,
+    };
+    try watchdog.start();
+
+    while (!watchdog.closed.load(.acquire)) {
+        const message = udp.socket.receiveBlocking(probe.io, response_buffer) catch |err| {
+            watchdog.stop();
+            if (watchdog.closed.load(.acquire)) return error.UdpDiscoveryTimeout;
+            return err;
+        };
         if (voice.udp.parseResponse(message.data, ssrc)) |discovery| {
+            watchdog.stop();
             return discovery;
         } else |_| continue;
     }
-    return error.UdpDiscoveryRejected;
+    watchdog.stop();
+    return error.UdpDiscoveryTimeout;
 }
 
 fn parseVoiceAddress(text: []const u8, port: u16) !net.IpAddress {
