@@ -22,6 +22,9 @@ pub const Options = struct {
     ca_bundle: ?std.crypto.Certificate.Bundle = null,
     max_response_bytes: usize = 8 * 1024 * 1024,
     max_redirects: u8 = 3,
+    /// Discord rejects bot requests without a recognisable User-Agent (40333).
+    /// The slice is borrowed for the client lifetime.
+    user_agent: []const u8 = "DiscordBot (https://github.com/greyfoundry/diszig, 0.0.0)",
 };
 
 pub const RequestOptions = struct {
@@ -45,6 +48,7 @@ pub const Error = error{
     BaseUrlTooLong,
     AuthTooLong,
     InvalidAuth,
+    InvalidUserAgent,
     CrossOriginRedirect,
     RedirectRequiresResend,
     TooManyRedirects,
@@ -62,6 +66,7 @@ pub const Client = struct {
     auth_len: usize = 0,
     max_response_bytes: usize,
     max_redirects: u8,
+    user_agent: []const u8,
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
         var self = Client{
@@ -75,7 +80,13 @@ pub const Client = struct {
             .api_version = options.api_version,
             .max_response_bytes = options.max_response_bytes,
             .max_redirects = options.max_redirects,
+            .user_agent = options.user_agent,
         };
+
+        if (options.user_agent.len == 0 or options.user_agent.len > 256) return error.InvalidUserAgent;
+        for (options.user_agent) |c| {
+            if (c == '\r' or c == '\n' or c == 0) return error.InvalidUserAgent;
+        }
 
         const base_url = options.base_url orelse options.api_version.baseUrl();
         if (base_url.len > self.base_url.len) return error.BaseUrlTooLong;
@@ -222,7 +233,10 @@ pub const Client = struct {
 
         var request = try self.http.request(method, uri, .{
             .redirect_behavior = .unhandled,
-            .headers = .{ .authorization = auth_override },
+            .headers = .{
+                .authorization = auth_override,
+                .user_agent = .{ .override = self.user_agent },
+            },
             .extra_headers = options.extra_headers,
         });
         defer request.deinit();

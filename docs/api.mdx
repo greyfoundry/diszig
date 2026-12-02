@@ -41,6 +41,12 @@ Endpoint wrappers never place a token in a route template, never bypass the
 scheduler and never retry an ambiguous non-idempotent write. Response bodies stay
 raw unless a documented typed parser is recorded for that operation.
 
+Discord rejects bot requests that lack a recognisable `User-Agent` with HTTP 403
+and code 40333 (`internal network error`). `rest.client.Options.user_agent`
+defaults to `DiscordBot (https://github.com/greyfoundry/diszig, 0.0.0)`; empty,
+CR/LF or NUL values are rejected. Any external live probe (including PowerShell)
+must send the same header explicitly.
+
 ## Gateway and client
 
 `gateway.Connection` owns the socket, compression state and heartbeat. `next`

@@ -242,6 +242,10 @@ loop so `shutdown` can stop and join it; the controller never creates threads.
 
 ## Authorized live verification (post-beta)
 
+Discord requires a recognisable `User-Agent` on bot REST requests; without it the
+API returns 403 code 40333 even for valid tokens. The REST client sends a default
+`DiscordBot (...)` header, and any external probe must set one explicitly.
+
 No live voice check has been recorded. When authorized, run these against a
 disposable guild and channel and attach dated evidence:
 
