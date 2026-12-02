@@ -1318,9 +1318,32 @@
     {
       "id": "voice.transport-dave",
       "kind": "planned-surface",
-      "status": "planned",
+      "status": "partial",
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/topics/voice-connections.mdx",
-      "reason": "Voice gateway v8, UDP/RTP framing, the DAVE session lifecycle and Opus are not implemented. Discord discontinued legacy non-DAVE connections; ordinary calls require DAVE and stage channels are exempt. Official libdave v1.3.0 artifacts are pinned and the optional ABI probe passes on Windows x86-64 (protocol 1, 393-byte key package); the default build links nothing."
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/voice/transport.zig",
+        "packages/voice/udp_transport.zig",
+        "packages/voice/dave_live.zig",
+        "packages/voice/controller.zig"
+      ],
+      "tests": [
+        "tests/voice/transport.zig",
+        "tests/voice/udp_transport.zig",
+        "tests/voice/dave_live.zig"
+      ],
+      "docs": [
+        "docs/voice.mdx"
+      ],
+      "live_verified": true,
+      "live_evidence": {
+        "date": "2026-12-02",
+        "authorization": "user authorized disposable guild/channel live run",
+        "artifact": "b91662f",
+        "result": "voice join, AES-256-GCM, DAVE welcome transition 0, encrypted Opus send, clean leave; receive/decrypt and nonzero transitions unverified"
+      },
+      "notes": "Optional voice: send path live verified; receive/nonzero transitions/reconnect/platform packaging remain gaps. Default build links nothing."
     },
     {
       "id": "protocol.models-messages-02",
