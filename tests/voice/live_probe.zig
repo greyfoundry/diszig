@@ -360,7 +360,7 @@ fn run(init: std.process.Init, out: *std.Io.Writer, probe: *Probe) !void {
     var update_buffer: [192]u8 = undefined;
     const update = try std.fmt.bufPrint(
         &update_buffer,
-        "{{\"op\":4,\"d\":{{\"guild_id\":\"{d}\",\"channel_id\":\"{d}\",\"self_mute\":true,\"self_deaf\":true}}}}",
+        "{{\"op\":4,\"d\":{{\"guild_id\":\"{d}\",\"channel_id\":\"{d}\",\"self_mute\":false,\"self_deaf\":false}}}}",
         .{ probe.guild_id.toU64(), probe.channel_id.toU64() },
     );
     try session.connection.sendText(update);
