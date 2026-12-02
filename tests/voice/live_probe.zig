@@ -1998,30 +1998,13 @@ fn discoverUdp(
     const request = try voice.udp.writeRequest(request_buffer, ssrc);
     try udp.socket.send(probe.io, &server, request);
 
-    var watchdog = UdpWatchdog{
-        .transport = udp,
-        .deadline_ms = nowMs(probe.io) + 20000,
-        .io = probe.io,
-    };
-    try watchdog.start();
-
-    var attempts: u8 = 0;
-    while (attempts < 4) : (attempts += 1) {
-        const message = udp.socket.receiveBlocking(probe.io, response_buffer) catch |err| {
-            watchdog.stop();
-            if (watchdog.closed.load(.acquire)) {
-                udp.cipher.deinit();
-                probe.udp = null;
-                return error.UdpDiscoveryTimeout;
-            }
-            return err;
-        };
+    const deadline = nowMs(probe.io) + 20_000;
+    while (nowMs(probe.io) < deadline) {
+        const message = udp.socket.receiveTimeout(probe.io, response_buffer, 1000) catch continue;
         if (voice.udp.parseResponse(message.data, ssrc)) |discovery| {
-            watchdog.stop();
             return discovery;
         } else |_| continue;
     }
-    watchdog.stop();
     return error.UdpDiscoveryRejected;
 }
 
