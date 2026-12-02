@@ -85,6 +85,29 @@ self-bot or permission-escalation path is provided.
 - A candidate requires human review of the complete diff and the security
   findings. An agent review is not human approval.
 
+## Automated analysis and dependency updates
+
+The advanced CodeQL workflow analyzes Python maintenance/test tooling and GitHub
+Actions workflows on pull requests, pushes to `master`, weekly schedules and
+manual runs. It uses the `security-and-quality` query suite, immutable action
+pins and a separate job for each supported language. Private local research is
+excluded from analysis.
+
+CodeQL does not support Zig. Its results do not establish memory safety,
+protocol correctness or security coverage for the SDK's Zig implementation;
+compiler safety checks, behavioural tests and independent review remain required.
+See [CodeQL language support](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/).
+
+Dependabot checks GitHub Actions pins weekly. Security updates are grouped
+separately from minor/patch version updates; major version updates remain
+individual reviewable pull requests. Updates are not automatically merged.
+
+There are no supported Python or npm dependency manifests in this checkout.
+Dependabot does not maintain `build.zig.zon`, vendored WebSocket code, Zig download
+hashes or the pinned zlib, libdave and Opus artifacts. Those inputs require explicit
+upstream/provenance review and the existing integrity checks. See
+[Dependabot ecosystems](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories).
+
 ## Residual risks
 
 - Private vulnerability reporting must be enabled and verified before release.
