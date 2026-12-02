@@ -30,6 +30,7 @@ pub const recovery = @import("recovery.zig");
 pub const rtp = @import("rtp.zig");
 pub const session = @import("session.zig");
 pub const transport = @import("transport.zig");
+pub const udp_transport = @import("udp_transport.zig");
 pub const transitions = @import("transitions.zig");
 pub const udp = @import("udp.zig");
 

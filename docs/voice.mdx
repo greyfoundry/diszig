@@ -37,6 +37,10 @@ not a platform limitation.
   binary frames, and drives Hello/Ready/session-description/heartbeat/close
   through the control state machine. UDP, live DAVE media and audio remain later
   batches; no live voice session is claimed.
+- **Voice UDP transport**: `packages/voice/udp_transport.zig` adds bounded
+  discovery, RTP send/receive, AEAD encryption, source binding and keepalive over
+  the existing UDP/RTP primitives. Loopback tests cover round-trip decryption and
+  unexpected-source rejection. No live Discord UDP socket is claimed.
 - **Offline recovery tests**: `tests/voice/recovery.zig` covers fatal, resume and
   unknown close outcomes, finite reconnect budgets, kick/stop behaviour, secret
   clearing and the descriptive `error.UnsupportedVoice` path. These tests open no

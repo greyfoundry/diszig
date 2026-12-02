@@ -17,7 +17,7 @@ pub const Error = error{
     InvalidPort,
     BufferTooSmall,
     TimedOut,
-};
+} || net.Socket.ReceiveTimeoutError;
 
 pub const request_type: u16 = 0x1;
 pub const response_type: u16 = 0x2;
@@ -51,10 +51,18 @@ pub const UdpSocket = struct {
     }
 
     pub fn receiveTimeout(self: *UdpSocket, io: std.Io, buffer: []u8, timeout_ms: u32) Error!net.IncomingMessage {
-        return self.socket.receiveTimeout(io, buffer, .{ .duration = .fromMilliseconds(timeout_ms) }) catch |err| switch (err) {
+        return self.socket.receiveTimeout(io, buffer, .{ .duration = .{
+            .raw = .fromMilliseconds(timeout_ms),
+            .clock = .awake,
+        } }) catch |err| switch (err) {
             error.Timeout => error.TimedOut,
             else => return err,
         };
+    }
+
+    /// Blocking receive for callers that already have a datagram queued.
+    pub fn receiveBlocking(self: *UdpSocket, io: std.Io, buffer: []u8) !net.IncomingMessage {
+        return self.socket.receive(io, buffer);
     }
 
     /// Sends one discovery request and waits for a matching response. The
