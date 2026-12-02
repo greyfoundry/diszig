@@ -82,6 +82,15 @@ not a platform limitation.
   with the pinned official Opus v1.5.2 sources, compiled by Zig. The optional
   probe encodes and decodes a real 20 ms frame and is excluded from the default
   build.
+- **PCM adapters and pipeline wiring**: `packages/voice/audio_io.zig` connects
+  application-supplied file or pipe PCM sources/sinks (raw little-endian 48 kHz
+  stereo 20 ms frames) to the existing pacer, speaking/silence policy, jitter
+  buffer and encoder/decoder vtables. Receive stays disabled until the
+  application calls `grantConsent()`; no audio device is opened by the package
+  and nothing is recorded. Queues are fixed-capacity, cancellation is explicit,
+  and source/codec/sink failures return typed errors. `examples/voice_echo.zig`
+  compiles the wiring with a deterministic stand-in codec; it is not a live
+  audio path.
 - `examples/voice.zig` demonstrates the isolated pipeline with no socket, audio
   device or codec dependency.
 - **Recovery policy**: `packages/voice/recovery.zig` maps voice close codes to a

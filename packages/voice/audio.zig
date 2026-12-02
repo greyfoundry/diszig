@@ -28,6 +28,8 @@ pub const frame_bytes: usize = frame_samples * channels * @sizeOf(i16);
 pub const frame_interval_ms: u32 = 20;
 /// Opus packets are bounded; 1275 bytes is the largest standard packet.
 pub const max_packet_bytes: usize = 1275;
+/// Largest supported jitter depth. The buffer is fixed-size by design.
+pub const max_jitter_capacity: usize = 16;
 
 pub const SpeakingFlags = packed struct(u8) {
     microphone: bool = false,
@@ -115,6 +117,24 @@ pub const SendPipeline = struct {
         self.cancelled = true;
     }
 
+    /// Encodes one frame. Codec failures are reported as `EncoderFailed`
+    /// instead of propagating arbitrary vtable errors, so encoding state stays
+    /// intact and the control path is unaffected.
+    pub fn encodeFrame(
+        self: *SendPipeline,
+        encoder: Encoder,
+        pcm: []const i16,
+        out: []u8,
+    ) ![]const u8 {
+        const packet = encoder.encode(pcm, out) catch |err| switch (err) {
+            error.InvalidFrame => return error.InvalidFrame,
+            else => return error.EncoderFailed,
+        };
+        if (packet.len == 0 or packet.len > max_packet_bytes) return error.EncoderFailed;
+        self.frames_sent += 1;
+        return packet;
+    }
+
     /// Encodes and returns one frame when the pacer allows it. The caller owns
     /// the packet buffer. Cancellation is checked before encoding so a cancelled
     /// pipeline never touches the codec.
@@ -128,10 +148,7 @@ pub const SendPipeline = struct {
         if (self.cancelled) return error.Cancelled;
         if (!self.speaking.canSend()) return null;
         if (!self.pacer.ready(now_ms)) return null;
-        const packet = try encoder.encode(pcm, out);
-        if (packet.len == 0 or packet.len > max_packet_bytes) return error.EncoderFailed;
-        self.frames_sent += 1;
-        return packet;
+        return try self.encodeFrame(encoder, pcm, out);
     }
 };
 
@@ -149,16 +166,16 @@ const slot_empty = std.math.maxInt(u16);
 pub const JitterBuffer = struct {
     capacity: usize,
     max_packet: usize,
-    packets: [16][max_packet_bytes]u8 = undefined,
-    lengths: [16]u16 = @splat(0),
-    sequences: [16]u16 = @splat(slot_empty),
+    packets: [max_jitter_capacity][max_packet_bytes]u8 = undefined,
+    lengths: [max_jitter_capacity]u16 = @splat(0),
+    sequences: [max_jitter_capacity]u16 = @splat(slot_empty),
     count: usize = 0,
     next_sequence: ?u16 = null,
     deadline_ms: u64,
     delay_ms: u32,
 
     pub fn init(capacity: usize, delay_ms: u32) !JitterBuffer {
-        if (capacity == 0 or capacity > 16) return error.InvalidFrame;
+        if (capacity == 0 or capacity > max_jitter_capacity) return error.InvalidFrame;
         return .{
             .capacity = capacity,
             .max_packet = max_packet_bytes,
@@ -271,6 +288,17 @@ pub const ReceivePipeline = struct {
         try self.jitter.push(sequence, packet, now_ms);
     }
 
+    /// Decodes one packet with the same typed-error policy as the encoder: a
+    /// codec failure is `DecoderFailed` and clears no queue or consent state.
+    pub fn decodeFrame(self: *ReceivePipeline, packet: []const u8, pcm: []i16) ![]const i16 {
+        const decoded = self.decoder.decode(packet, pcm) catch |err| switch (err) {
+            error.InvalidFrame => return error.InvalidFrame,
+            else => return error.DecoderFailed,
+        };
+        self.decoded_frames += 1;
+        return decoded;
+    }
+
     /// Pops one packet and decodes it into `pcm`. On loss, returns
     /// `packet_lost` and the caller decides whether to conceal.
     pub fn step(self: *ReceivePipeline, pcm: []i16, now_ms: u64) !?[]const i16 {
@@ -281,11 +309,7 @@ pub const ReceivePipeline = struct {
                 self.losses += 1;
                 return null;
             },
-            .packet => |packet| {
-                const decoded = try self.decoder.decode(packet, pcm);
-                self.decoded_frames += 1;
-                return decoded;
-            },
+            .packet => |packet| return try self.decodeFrame(packet, pcm),
         }
     }
 };

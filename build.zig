@@ -450,6 +450,18 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_voice_media_tests).step);
 
+    const public_voice_audio_io_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/voice/audio_io.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_voice_audio_io_tests).step);
+
     const public_transport_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("tests/rest/transport.zig"),
@@ -1444,6 +1456,20 @@ pub fn build(b: *std.Build) void {
     });
     examples_step.dependOn(&b.addInstallArtifact(voice_example, .{}).step);
     check_step.dependOn(&voice_example.step);
+
+    const voice_echo_example = b.addExecutable(.{
+        .name = "voice_echo_example",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/voice_echo.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    examples_step.dependOn(&b.addInstallArtifact(voice_echo_example, .{}).step);
+    check_step.dependOn(&voice_echo_example.step);
 
     const native_example = b.addExecutable(.{
         .name = "native_shards_example",
