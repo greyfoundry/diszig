@@ -901,9 +901,13 @@ fn handleDaveBinary(probe: *Probe, frame: []const u8) !void {
             const action = dave.coordinator.onCommit(transition_id, commit) catch return error.DaveCommitRejected;
             dave.group_applied = true;
             switch (action) {
-                .send_transition_ready => |id| try sendDaveTransitionReady(probe, id),
+                .send_transition_ready => |id| if (id != 0) try sendDaveTransitionReady(probe, id),
                 .recreate_group_and_send_invalid_commit => |id| try sendDaveInvalidCommit(probe, id),
                 else => {},
+            }
+            if (transition_id == 0) {
+                _ = dave.coordinator.onExecuteTransition(0) catch {};
+                probe.result.dave_ready = dave.coordinator.mediaReady();
             }
             try stdoutPrint(probe, "voice-live: dave commit applied transition={d} bytes={d}\n", .{ transition_id, commit.len });
         },
@@ -918,9 +922,14 @@ fn handleDaveBinary(probe: *Probe, frame: []const u8) !void {
                 .recreate_group_and_send_invalid_commit => |id| try sendDaveInvalidCommit(probe, id),
                 else => {},
             }
-            // A welcomed member must acknowledge the transition even when the
-            // coordinator already applied the group state.
-            try sendDaveTransitionReady(probe, transition_id);
+            // Transition ID 0 is the initial group: it executes locally and must
+            // NOT be acknowledged with opcode 23 (discord.js/DAVE reference).
+            if (transition_id == 0) {
+                _ = dave.coordinator.onExecuteTransition(0) catch {};
+                probe.result.dave_ready = dave.coordinator.mediaReady();
+            } else {
+                try sendDaveTransitionReady(probe, transition_id);
+            }
             try stdoutPrint(probe, "voice-live: dave welcome applied transition={d} bytes={d}\n", .{ transition_id, welcome.len });
         },
         else => {},
