@@ -6,7 +6,7 @@
     "light": "/assets/brand/logo-light.svg",
     "dark": "/assets/brand/logo-dark.svg"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "/assets/brand/icon-512.png",
   "colors": {
     "primary": "#6D28D9",
     "light": "#A78BFA",
