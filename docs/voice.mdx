@@ -246,8 +246,10 @@ Discord requires a recognisable `User-Agent` on bot REST requests; without it th
 API returns 403 code 40333 even for valid tokens. The REST client sends a default
 `DiscordBot (...)` header, and any external probe must set one explicitly.
 
-No live voice check has been recorded. When authorized, run these against a
-disposable guild and channel and attach dated evidence:
+On 2026-12-02 an authorized live run on Windows x86-64 reached voice join,
+AES-256-GCM transport, DAVE welcome transition 0, encrypted Opus send and a clean
+leave. Receive/decrypt, non-zero transitions, reconnect/move and stage-channel
+behaviour remain unverified.
 
 1. **Join**: Gateway voice-state update, voice Identify, Ready, IP discovery,
    one Select Protocol, Session Description. Confirm the close code is not 4017
