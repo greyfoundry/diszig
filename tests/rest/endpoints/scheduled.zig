@@ -37,3 +37,17 @@ test "scheduled event routes use documented methods" {
     try std.testing.expectEqual(std.http.Method.DELETE, scheduled.delete_event.method);
     try std.testing.expectEqual(std.http.Method.DELETE, scheduled.delete_exception.method);
 }
+
+test "scheduled event creation and exception mutations" {
+    const guild = try diszig.Snowflake.parse("1");
+    const event = try diszig.Snowflake.parse("2");
+    var buffer: [256]u8 = undefined;
+
+    try std.testing.expectEqualStrings(
+        "/guilds/1/scheduled-events/2/exceptions",
+        try scheduled.exceptionsPath(&buffer, guild, event),
+    );
+    try std.testing.expectEqual(std.http.Method.POST, scheduled.create_event.method);
+    try std.testing.expectEqual(std.http.Method.POST, scheduled.create_exception.method);
+    try std.testing.expectEqual(std.http.Method.PATCH, scheduled.patch_exception.method);
+}

@@ -245,3 +245,112 @@ pub fn searchThreads(
 ) !client_mod.Response {
     return client.sendRetry(.GET, try searchPath(buffer, channel_id, query), .{}, .safe, .{});
 }
+
+pub const active_guild_threads = routes.Route{
+    .method = .GET,
+    .template = "/guilds/{}/threads/active",
+    .major = .guild,
+};
+pub const thread_from_message = routes.Route{
+    .method = .POST,
+    .template = "/channels/{}/messages/{}/threads",
+    .major = .channel,
+};
+pub const start_thread = routes.Route{
+    .method = .POST,
+    .template = "/channels/{}/threads",
+    .major = .channel,
+};
+pub const join_thread = routes.Route{
+    .method = .PUT,
+    .template = "/channels/{}/thread-members/@me",
+    .major = .channel,
+};
+pub const add_thread_member = routes.Route{
+    .method = .PUT,
+    .template = "/channels/{}/thread-members/{}",
+    .major = .channel,
+};
+
+pub fn guildActivePath(buffer: []u8, guild_id: Snowflake) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("guilds");
+    try appendId(&path, &id_buffer, guild_id);
+    try path.segment("threads");
+    try path.segment("active");
+    return path.done();
+}
+
+pub fn messageThreadsPath(
+    buffer: []u8,
+    channel_id: Snowflake,
+    message_id: Snowflake,
+) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("channels");
+    try appendId(&path, &id_buffer, channel_id);
+    try path.segment("messages");
+    try appendId(&path, &id_buffer, message_id);
+    try path.segment("threads");
+    return path.done();
+}
+
+pub fn channelThreadsPath(buffer: []u8, channel_id: Snowflake) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("channels");
+    try appendId(&path, &id_buffer, channel_id);
+    try path.segment("threads");
+    return path.done();
+}
+
+pub fn getActiveGuildThreads(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try guildActivePath(buffer, guild_id), .{}, .safe, .{});
+}
+
+pub fn createFromMessage(
+    client: *client_mod.Client,
+    buffer: []u8,
+    channel_id: Snowflake,
+    message_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.POST, try messageThreadsPath(buffer, channel_id, message_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .non_idempotent, .{});
+}
+
+pub fn startThread(
+    client: *client_mod.Client,
+    buffer: []u8,
+    channel_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.POST, try channelThreadsPath(buffer, channel_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .non_idempotent, .{});
+}
+
+pub fn join(client: *client_mod.Client, buffer: []u8, channel_id: Snowflake) !client_mod.Response {
+    return client.sendRetry(.PUT, try memberMePath(buffer, channel_id), .{}, .idempotent, .{});
+}
+
+pub fn addMember(
+    client: *client_mod.Client,
+    buffer: []u8,
+    channel_id: Snowflake,
+    user_id: Snowflake,
+) !client_mod.Response {
+    return client.sendRetry(.PUT, try memberPath(buffer, channel_id, user_id), .{}, .idempotent, .{});
+}

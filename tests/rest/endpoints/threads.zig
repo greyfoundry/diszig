@@ -35,3 +35,19 @@ test "archived and search thread paths" {
     );
     try std.testing.expectEqual(std.http.Method.GET, threads.search.method);
 }
+
+test "thread creation and membership paths" {
+    const guild = try diszig.Snowflake.parse("1");
+    const channel = try diszig.Snowflake.parse("2");
+    const message = try diszig.Snowflake.parse("3");
+    var buffer: [256]u8 = undefined;
+
+    try std.testing.expectEqualStrings("/guilds/1/threads/active", try threads.guildActivePath(&buffer, guild));
+    try std.testing.expectEqualStrings(
+        "/channels/2/messages/3/threads",
+        try threads.messageThreadsPath(&buffer, channel, message),
+    );
+    try std.testing.expectEqualStrings("/channels/2/threads", try threads.channelThreadsPath(&buffer, channel));
+    try std.testing.expectEqual(std.http.Method.POST, threads.start_thread.method);
+    try std.testing.expectEqual(std.http.Method.PUT, threads.add_thread_member.method);
+}

@@ -272,3 +272,88 @@ pub fn deleteException(
         .{},
     );
 }
+
+pub const create_event = routes.Route{
+    .method = .POST,
+    .template = "/guilds/{}/scheduled-events",
+    .major = .guild,
+};
+pub const create_exception = routes.Route{
+    .method = .POST,
+    .template = "/guilds/{}/scheduled-events/{}/exceptions",
+    .major = .guild,
+};
+pub const patch_exception = routes.Route{
+    .method = .PATCH,
+    .template = "/guilds/{}/scheduled-events/{}/exceptions/{}",
+    .major = .guild,
+};
+
+pub fn exceptionsPath(buffer: []u8, guild_id: Snowflake, event_id: Snowflake) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("guilds");
+    try appendId(&path, &id_buffer, guild_id);
+    try path.segment("scheduled-events");
+    try appendId(&path, &id_buffer, event_id);
+    try path.segment("exceptions");
+    return path.done();
+}
+
+pub fn createEvent(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+    reason: ?[]const u8,
+) !client_mod.Response {
+    var reason_buffer: [768]u8 = undefined;
+    const encoded = try reasonHeader(&reason_buffer, reason);
+    if (encoded) |value| {
+        return client.sendRetry(.POST, try eventsPath(buffer, guild_id, .{}), .{
+            .body = json_body,
+            .extra_headers = &.{
+                .{ .name = "content-type", .value = "application/json" },
+                .{ .name = "X-Audit-Log-Reason", .value = value },
+            },
+        }, .non_idempotent, .{});
+    }
+    return client.sendRetry(.POST, try eventsPath(buffer, guild_id, .{}), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .non_idempotent, .{});
+}
+
+pub fn createException(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    event_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.POST, try exceptionsPath(buffer, guild_id, event_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .non_idempotent, .{});
+}
+
+pub fn patchException(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    event_id: Snowflake,
+    exception_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(
+        .PATCH,
+        try exceptionPath(buffer, guild_id, event_id, exception_id),
+        .{
+            .body = json_body,
+            .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+        },
+        .idempotent,
+        .{},
+    );
+}
