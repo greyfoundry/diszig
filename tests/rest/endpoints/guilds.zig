@@ -49,3 +49,18 @@ test "guild widget, welcome and request paths" {
     try std.testing.expectEqual(diszig.rest.routes.AuthDomain.none, guilds.get_widget_json.auth);
     try std.testing.expectEqual(std.http.Method.PATCH, guilds.patch_guild.method);
 }
+
+test "guild join request and management routes" {
+    const guild = try diszig.Snowflake.parse("1");
+    const request_id = try diszig.Snowflake.parse("2");
+    var buffer: [256]u8 = undefined;
+
+    try std.testing.expectEqualStrings(
+        "/guilds/1/requests/2",
+        try guilds.requestsItemPath(&buffer, guild, request_id),
+    );
+    try std.testing.expectEqual(std.http.Method.POST, guilds.create_channel.method);
+    try std.testing.expectEqual(std.http.Method.POST, guilds.begin_prune.method);
+    try std.testing.expectEqual(std.http.Method.PUT, guilds.incident_actions.method);
+    try std.testing.expectEqual(std.http.Method.PUT, guilds.put_onboarding.method);
+}

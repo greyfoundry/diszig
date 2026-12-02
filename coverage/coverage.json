@@ -3995,6 +3995,158 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/message.mdx",
       "live_verified": false
+    },
+    {
+      "id": "api.lobbies-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/lobbies.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/lobbies.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/lobby.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.soundboard-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/soundboard.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/soundboard.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/soundboard.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.stickers-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/stickers.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/stickers.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/sticker.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.templates-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/templates.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/templates.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/guild-template.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.guilds-03",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/guilds.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/guilds.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/guild.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.lobbies-02",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/lobbies.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/lobbies.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/lobby.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.scheduled-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/scheduled.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/scheduled.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/guild-scheduled-event.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.threads-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/threads.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/threads.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/channel.mdx",
+      "live_verified": false
     }
   ]
 }

@@ -175,6 +175,41 @@ pub const patch_guild = routes.Route{
     .template = "/guilds/{}",
     .major = .guild,
 };
+pub const update_channels = routes.Route{
+    .method = .PATCH,
+    .template = "/guilds/{}/channels",
+    .major = .guild,
+};
+pub const create_channel = routes.Route{
+    .method = .POST,
+    .template = "/guilds/{}/channels",
+    .major = .guild,
+};
+pub const patch_welcome_screen = routes.Route{
+    .method = .PATCH,
+    .template = "/guilds/{}/welcome-screen",
+    .major = .guild,
+};
+pub const patch_widget = routes.Route{
+    .method = .PATCH,
+    .template = "/guilds/{}/widget",
+    .major = .guild,
+};
+pub const begin_prune = routes.Route{
+    .method = .POST,
+    .template = "/guilds/{}/prune",
+    .major = .guild,
+};
+pub const incident_actions = routes.Route{
+    .method = .PUT,
+    .template = "/guilds/{}/incident-actions",
+    .major = .guild,
+};
+pub const put_onboarding = routes.Route{
+    .method = .PUT,
+    .template = "/guilds/{}/onboarding",
+    .major = .guild,
+};
 
 pub const RequestQuery = struct {
     status: ?[]const u8 = null,
@@ -253,6 +288,158 @@ pub fn updateGuild(
         }, .idempotent, .{});
     }
     return client.sendRetry(.PATCH, try guildPath(buffer, guild_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+fn appendReasonHeader(
+    headers: []std.http.Header,
+    buffer: []u8,
+    reason: ?[]const u8,
+) ![]const std.http.Header {
+    const value = reason orelse return headers;
+    var writer = std.Io.Writer.fixed(buffer);
+    @import("../audit.zig").encode(&writer, value) catch return error.InvalidReason;
+    headers[1] = .{ .name = "X-Audit-Log-Reason", .value = writer.buffered() };
+    return headers[0..2];
+}
+
+pub fn requestsItemPath(
+    buffer: []u8,
+    guild_id: Snowflake,
+    request_id: Snowflake,
+) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("guilds");
+    try appendId(&path, &id_buffer, guild_id);
+    try path.segment("requests");
+    try appendId(&path, &id_buffer, request_id);
+    return path.done();
+}
+
+pub fn updateChannelPositions(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+    reason: ?[]const u8,
+) !client_mod.Response {
+    var headers = [_]std.http.Header{
+        .{ .name = "content-type", .value = "application/json" },
+        .{ .name = "", .value = "" },
+    };
+    var reason_buffer: [768]u8 = undefined;
+    const chosen = try appendReasonHeader(&headers, &reason_buffer, reason);
+    return client.sendRetry(.PATCH, try guildSubPath(buffer, guild_id, "channels"), .{
+        .body = json_body,
+        .extra_headers = chosen,
+    }, .idempotent, .{});
+}
+
+pub fn createChannel(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+    reason: ?[]const u8,
+) !client_mod.Response {
+    var headers = [_]std.http.Header{
+        .{ .name = "content-type", .value = "application/json" },
+        .{ .name = "", .value = "" },
+    };
+    var reason_buffer: [768]u8 = undefined;
+    const chosen = try appendReasonHeader(&headers, &reason_buffer, reason);
+    return client.sendRetry(.POST, try guildSubPath(buffer, guild_id, "channels"), .{
+        .body = json_body,
+        .extra_headers = chosen,
+    }, .non_idempotent, .{});
+}
+
+pub fn updateJoinRequest(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    request_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PATCH, try requestsItemPath(buffer, guild_id, request_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+pub fn patchWelcomeScreen(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PATCH, try guildSubPath(buffer, guild_id, "welcome-screen"), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+pub fn patchWidget(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+    reason: ?[]const u8,
+) !client_mod.Response {
+    var headers = [_]std.http.Header{
+        .{ .name = "content-type", .value = "application/json" },
+        .{ .name = "", .value = "" },
+    };
+    var reason_buffer: [768]u8 = undefined;
+    const chosen = try appendReasonHeader(&headers, &reason_buffer, reason);
+    return client.sendRetry(.PATCH, try guildSubPath(buffer, guild_id, "widget"), .{
+        .body = json_body,
+        .extra_headers = chosen,
+    }, .idempotent, .{});
+}
+
+pub fn beginPrune(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+    reason: ?[]const u8,
+) !client_mod.Response {
+    var headers = [_]std.http.Header{
+        .{ .name = "content-type", .value = "application/json" },
+        .{ .name = "", .value = "" },
+    };
+    var reason_buffer: [768]u8 = undefined;
+    const chosen = try appendReasonHeader(&headers, &reason_buffer, reason);
+    return client.sendRetry(.POST, try guildSubPath(buffer, guild_id, "prune"), .{
+        .body = json_body,
+        .extra_headers = chosen,
+    }, .non_idempotent, .{});
+}
+
+pub fn incidentActions(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PUT, try guildSubPath(buffer, guild_id, "incident-actions"), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
+}
+
+pub fn putOnboarding(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PUT, try guildSubPath(buffer, guild_id, "onboarding"), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .idempotent, .{});
