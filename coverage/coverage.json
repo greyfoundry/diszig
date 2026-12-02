@@ -3615,6 +3615,63 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/emoji.mdx",
       "live_verified": false
+    },
+    {
+      "id": "api.commands-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/commands.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/commands.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/message.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.interactions-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/interactions.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/interactions.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/message.mdx",
+      "live_verified": false
+    },
+    {
+      "id": "api.messages-01",
+      "kind": "endpoint",
+      "status": "partial",
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/messages.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/messages.zig"
+      ],
+      "docs": [
+        "docs/architecture.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/message.mdx",
+      "live_verified": false
     }
   ]
 }

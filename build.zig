@@ -516,7 +516,7 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(public_ban_endpoint_tests).step);
 
-    inline for (.{ "applications", "automod", "emoji", "polls", "members", "subscriptions", "oauth", "discovery", "stages" }) |name| {
+    inline for (.{ "applications", "automod", "emoji", "polls", "members", "subscriptions", "oauth", "discovery", "stages", "commands", "interactions", "messages" }) |name| {
         const endpoint_tests = b.addTest(.{
             .root_module = b.createModule(.{
                 .root_source_file = b.path(b.fmt("tests/rest/endpoints/{s}.zig", .{name})),
