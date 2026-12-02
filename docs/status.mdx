@@ -2,11 +2,12 @@
 title: 'Project status'
 ---
 
-Diszig is pre-release. The repository contains an offline-verified R0 candidate
+Diszig is pre-release. The repository contains an R0 candidate with offline-tested components
 for a native Zig Discord SDK: REST endpoint wrappers, shared protocol models,
 Gateway transport and recovery policy, builders, interactions, a client facade,
-and native/hybrid sharding. No tag, package, live Discord session or voice
-session has been verified.
+and native/hybrid sharding. Component tests do not establish integrated SDK
+parity or release readiness. The earlier voice verification report is recorded
+below; it does not establish receive, move or platform support.
 
 ## Implemented and offline verified
 
@@ -15,9 +16,11 @@ session has been verified.
   components, interactions, messages, monetization, resources, voice control and
   social.
 - A standalone REST transport with bot/bearer separation, same-origin redirects,
-  encoded paths/queries, learned buckets, global pause, finite retries, explicit
+  path/query helpers, finite retries, explicit
   ambiguity handling, multipart, pagination, audit reasons, CDN helpers and
-  OAuth2 request builders.
+  OAuth2 request builders. Learned-bucket and global-pause helpers exist
+  separately; the public HTTP client does not yet integrate their admission
+  and response feedback. Its retry path does not yet honour server retry waits.
 - Route/path/query wrappers for every reviewed endpoint group: applications,
   audit logs, auto-moderation, bans, channels, commands, discovery, emoji,
   entitlements, guilds, identities, interactions, invites, lobbies, members,
@@ -42,7 +45,7 @@ session has been verified.
 | Hosted CI | Ubuntu and Windows jobs cover tests, fixtures and package gates |
 | Cross-compilation | protocol/REST compile-only checks; not runtime support |
 | Live Discord REST/Gateway | not tested |
-| Live voice/DAVE/Opus interoperability | not tested; requires authorization |
+| Live voice/DAVE/Opus interoperability | earlier limited send report below; other scenarios require authorization and evidence |
 | External SDK parity | not claimed |
 | Endpoint-level REST v9 | not claimed |
 | Release artifact/tag | none published |
@@ -52,7 +55,7 @@ session has been verified.
 | Requirement | State |
 | --- | --- |
 | Native and local hybrid sharding | implemented, offline tested |
-| Shared Identify/REST budgets | implemented, offline tested |
+| Shared Identify/REST budgets | coordination helpers tested; public-path integration remains incomplete |
 | REST and Gateway recovery policy | implemented, offline tested |
 | Commands and interactions | implemented, offline tested |
 | Legacy and Components V2 builders | implemented, offline tested |
@@ -79,10 +82,24 @@ reconnect storm is verified. The user reviewed the completed work on 2026-12-02 
 
 - Automatic Gateway reconnect orchestration beyond the documented recovery
   policy and caller-driven pump.
-- Active voice transport, UDP media, audio devices or a formed MLS group. The
-  default build links no native voice library.
+- An integrated voice player/resource/subscription API. Optional transport,
+  UDP media and native DAVE/Opus components exist, but availability depends on
+  the build and scenario. The default build links no native voice library.
 - Account-token/self-bot paths, rate-limit bypass or undocumented endpoints.
 - Optional external SDK emulation.
+
+## Independent review (2026-12-02)
+
+The existing Debug test target passed 555 tests on Windows x86-64 with Zig
+0.17.1. Separate regression probes reproduced an ignored server retry wait,
+an allocation-failure leak in resource cloning, corrupted pre-encoded paths,
+and premature promotion of partial cached messages. These defects remain
+unfixed in the implementation. Existing test discovery also needs review:
+the passing target does not exercise every inline production test.
+
+Treat the earlier candidate account above as historical evidence, not approval
+of the current SDK. Full behavioural parity, integrated recovery and the
+affected correctness contracts remain under review.
 
 See [Coverage](/coverage), [Operations](/operations), [Performance](/performance)
 and [Security](/security) for the detailed evidence rules.

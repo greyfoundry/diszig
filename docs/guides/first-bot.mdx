@@ -11,13 +11,10 @@ current facade.
 
 `diszig.client.Client.init` composes the REST client, a Gateway session and the
 optional voice controller. REST-only mode is the default. To use the Gateway,
-set `.gateway` explicitly:
-
-```text
-var client = try diszig.client.Client.init(allocator, io, .{
-    .gateway = .{ .url = "wss://gateway.discord.gg/?v=10&encoding=json" },
-});
-```
+set `.gateway` explicitly. Its required fields are `.url` and `.identify`;
+the latter carries the token, intents and connection properties. The REST
+authentication option is configured separately. See the compiled examples
+and [Gateway transport](/gateway) for the current low-level setup.
 
 The URL, version and encoding are caller-owned. There is no hidden downgrade.
 
@@ -33,9 +30,12 @@ explicitly; do not silently add them.
 events are delivered as raw events, not dropped. Callback data is borrowed for the
 callback; call the event copy helper to retain it.
 
-Callbacks run on bounded capacity, never on the heartbeat path. A slow callback
-can fill the dispatch queue; the queue then returns `QueueFull` and increments its
-dropped counter. Decide whether to log, shed work or close.
+The current facade invokes callbacks synchronously inside `Client.pump`, in
+registration order. A callback error stops that dispatch. Slow callbacks delay
+the next socket read, including receipt of heartbeat acknowledgements, even
+when heartbeat sending has its own thread. The separate bounded dispatch
+queue is not automatically connected to this facade; applications must account
+for callback work and borrowed event lifetimes explicitly.
 
 ## Shutdown
 
