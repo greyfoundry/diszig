@@ -1039,19 +1039,9 @@ fn receiveAudio(probe: *Probe) !void {
     var plain_buffer: [1400]u8 = undefined;
     var dave_buffer: [1400]u8 = undefined;
 
-    var watchdog = UdpWatchdog{
-        .transport = udp,
-        .deadline_ms = nowMs(probe.io) + 20000,
-        .io = probe.io,
-    };
-    try watchdog.start();
-
-    var attempts: usize = 0;
-    while (attempts < 3) : (attempts += 1) {
-        const frame = udp.receiveBlocking(probe.io, &packet_buffer, &plain_buffer) catch {
-            if (watchdog.closed.load(.acquire)) break;
-            continue;
-        };
+    const deadline = nowMs(probe.io) + 20_000;
+    while (nowMs(probe.io) < deadline) {
+        const frame = udp.receive(probe.io, &packet_buffer, &plain_buffer) catch continue;
         probe.result.received_packets += 1;
         const remote = probe.remoteUser() orelse continue;
         const decrypted = dave.coordinator.decryptFrame(&dave_buffer, remote, frame) catch {
@@ -1060,11 +1050,6 @@ fn receiveAudio(probe: *Probe) !void {
         };
         probe.result.decrypted_packets += 1;
         try stdoutPrint(probe, "voice-live: received dave frame bytes={d}\n", .{decrypted.len});
-    }
-    watchdog.stop();
-    if (watchdog.closed.load(.acquire)) {
-        udp.cipher.deinit();
-        probe.udp = null;
     }
 }
 
