@@ -76,6 +76,16 @@ and deprecated SDKs, are in [Product scope](/scope). Planned and gated surfaces
 remain in the internal inventory with a source and rationale; they are not
 counted as shipped.
 
+## Pinned inventory audit
+
+The REL-02 audit reconciled 258 REST operations, 542 schema/model rows, 82
+Gateway receive entries, 8 Gateway send entries, 12 webhook events, 20 component
+types, 347 wire/opcode/close entries, 204 source pages and 877 protocol tables.
+Every inventory row is assigned to a verified owning package, and every
+implemented or partial coverage surface has symbol, test and documentation
+evidence. The only remaining planned surface is the optional voice transport,
+which is audited separately by REL-VOICE.
+
 ## Gated and external scopes
 
 A surface may be marked `gated`, `external` or `deprecated` with a source and

@@ -1218,30 +1218,82 @@
     {
       "id": "xs.lobbies",
       "kind": "endpoint-batch",
-      "status": "planned",
+      "status": "implemented",
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/lobby.mdx",
-      "reason": "Sixteen documented server routes with 100-per-2-hours development limits; retained for a later endpoint batch, not implemented."
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/lobbies.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/lobbies.zig"
+      ],
+      "docs": [
+        "docs/api.mdx"
+      ],
+      "notes": "16 documented prose operations map to 15 method/path rows because channel link/unlink share PATCH /lobbies/{}/channel-linking.",
+      "live_verified": false
     },
     {
       "id": "xs.provisional-accounts",
       "kind": "endpoint-batch",
-      "status": "planned",
+      "status": "implemented",
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/discord-social-sdk/development-guides/provisional-accounts/bot-token-endpoint.mdx",
-      "reason": "Documented bot-token and client-credential provisional token and unmerge endpoints; retained for a later endpoint batch. Identity-provider auth types are already typed as wire strings."
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/partner.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/partner.zig"
+      ],
+      "docs": [
+        "docs/api.mdx"
+      ],
+      "notes": "Bot and client-credential token/unmerge endpoints implemented in API-PARTNER-01.",
+      "live_verified": false
     },
     {
       "id": "xs.application-identity-profile",
       "kind": "endpoint-batch",
-      "status": "planned",
+      "status": "implemented",
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/social-layer/game-stats-widgets/sending-game-data.mdx",
-      "reason": "The PATCH and GET Application Identity Profile routes are documented bot-token server endpoints; retained for a later endpoint batch, not implemented."
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/endpoints/identities.zig",
+        "packages/rest/endpoints/root.zig"
+      ],
+      "tests": [
+        "tests/rest/endpoints/identities.zig"
+      ],
+      "docs": [
+        "docs/api.mdx"
+      ],
+      "notes": "GET and PATCH application identity profile routes implemented in API-IDENTITIES-01.",
+      "live_verified": false
     },
     {
       "id": "xs.oauth2-account-merge",
       "kind": "oauth2-extension",
-      "status": "planned",
+      "status": "implemented",
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/discord-social-sdk/development-guides/provisional-accounts/merging-accounts.mdx",
-      "reason": "Account merging extends the OAuth2 token exchange with external_auth_type and external_auth_token. The current helpers do not send those fields; retained for a later OAuth2 extension."
+      "typed": true,
+      "raw": true,
+      "symbols": [
+        "packages/rest/oauth2.zig",
+        "packages/rest/root.zig"
+      ],
+      "tests": [
+        "tests/rest/oauth2.zig"
+      ],
+      "docs": [
+        "docs/oauth2.mdx"
+      ],
+      "notes": "Authorization-code exchange accepts optional external_auth_type and external_auth_token as a required pair with validation.",
+      "live_verified": false
     },
     {
       "id": "voice.capability",

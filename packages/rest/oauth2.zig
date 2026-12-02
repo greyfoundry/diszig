@@ -43,6 +43,7 @@ pub const Error = error{
     InvalidToken,
     InvalidTokenTypeHint,
     InvalidSecret,
+    InvalidExternalAuth,
     BufferTooSmall,
     WriteFailed,
 };
@@ -182,6 +183,9 @@ pub const AuthorizationCodeExchange = struct {
     /// Must equal the value used in the authorization request.
     redirect_uri: []const u8,
     code_verifier: ?[]const u8 = null,
+    /// Optional account-merge extension. Both fields must be supplied together.
+    external_auth_type: ?[]const u8 = null,
+    external_auth_token: ?[]const u8 = null,
 };
 
 pub const RefreshRequest = struct {
@@ -234,6 +238,14 @@ pub fn writeAuthorizationCodeBody(
     try form.add("code", exchange.code);
     try form.add("redirect_uri", exchange.redirect_uri);
     try writeAuthFields(&form, auth, exchange.code_verifier);
+    if ((exchange.external_auth_type == null) != (exchange.external_auth_token == null)) {
+        return error.InvalidExternalAuth;
+    }
+    if (exchange.external_auth_type) |kind| {
+        try validateOpaqueToken(kind, error.InvalidExternalAuth);
+        try form.add("external_auth_type", kind);
+        try form.add("external_auth_token", exchange.external_auth_token.?);
+    }
     return form.done();
 }
 
@@ -581,6 +593,31 @@ test "public client exchange sends client_id and verifier" {
     });
     try std.testing.expect(std.mem.startsWith(u8, body, "grant_type=authorization_code&code=abc"));
     try std.testing.expect(std.mem.endsWith(u8, body, "&client_id=123456789012345678&code_verifier=verifier-value"));
+}
+
+test "account-merge exchange sends both external auth fields" {
+    var buffer: [512]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    const body = try writeAuthorizationCodeBody(&writer, .{
+        .none = .{ .client_id = "123456789012345678", .code_verifier = "verifier-value" },
+    }, .{
+        .code = "abc",
+        .redirect_uri = "http://localhost:3000/callback",
+        .external_auth_type = "discord",
+        .external_auth_token = "external-token",
+    });
+    try std.testing.expect(std.mem.indexOf(u8, body, "external_auth_type=discord") != null);
+    try std.testing.expect(std.mem.indexOf(u8, body, "external_auth_token=external-token") != null);
+
+    var partial_buffer: [512]u8 = undefined;
+    var partial_writer = std.Io.Writer.fixed(&partial_buffer);
+    try std.testing.expectError(error.InvalidExternalAuth, writeAuthorizationCodeBody(&partial_writer, .{
+        .none = .{ .client_id = "123456789012345678", .code_verifier = "verifier-value" },
+    }, .{
+        .code = "abc",
+        .redirect_uri = "http://localhost:3000/callback",
+        .external_auth_type = "discord",
+    }));
 }
 
 test "basic auth value is standard base64 and redaction hides the secret" {
