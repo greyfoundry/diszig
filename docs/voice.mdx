@@ -62,6 +62,17 @@ not a platform limitation.
   assignment. The probe exercises session creation, key packages and passthrough
   media frames. A formed MLS group, ratcheted media and live transitions require
   voice-server payloads and remain pending authorized live verification.
+- **DAVE live coordinator**: `packages/voice/dave_live.zig` drives the binary
+  DAVE opcodes through a backend interface (external sender, key package,
+  proposals, commit/welcome, prepare/execute transitions) and encrypts/decrypts
+  media only after an epoch is applied. It rejects plaintext before the group is
+  active, drops frames during an epoch change, refuses a non-advancing epoch and
+  zeroes retained group payloads on close. Fake-backend tests cover ordering,
+  invalid commit/welcome, rekeying and close. The native libdave adapter
+  (`packages/voice/dave_native.zig`) is compiled and run only by the optional
+  `voice-probe` step; it creates a real session, produces a key package and
+  fails closed without a ratchet. A real MLS group still requires voice-server
+  payloads, so no live interoperability is claimed.
 - **Audio pipeline**: `packages/voice/audio.zig` provides 48 kHz stereo 20 ms
   frame geometry, a 20 ms pacer with bounded catch-up, speaking/silence policy,
   cancellation, a fixed-capacity jitter buffer with explicit loss policy,

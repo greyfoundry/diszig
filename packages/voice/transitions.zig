@@ -115,7 +115,9 @@ pub const Session = struct {
     pub fn onPrepareTransition(self: *Session, transition_id: u16, version: u16) Error!Action {
         if (self.phase == .stopped) return error.InvalidState;
         if (version > self.max_version) return error.UnsupportedVersion;
-        if (version != 0) self.version = version;
+        // Version 0 is the documented downgrade: it must stick, otherwise the
+        // execute step would reactivate encrypted media for a cleared epoch.
+        self.version = version;
         if (transition_id == 0) {
             if (version == 0) {
                 self.pending_epoch = null;

@@ -131,6 +131,40 @@ pub fn build(b: *std.Build) void {
             dave_module.linkSystemLibrary("dave", .{});
         }
 
+        // Native adapter for the pure `dave_live` coordinator. This module only
+        // exists in the optional probe graph; the default `voice` module never
+        // imports it and links nothing.
+        const dave_native_module = b.createModule(.{
+            .root_source_file = b.path("packages/voice/dave_native.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .imports = &.{
+                .{ .name = "voice", .module = voice },
+                .{ .name = "voice_dave", .module = dave_module },
+            },
+        });
+
+        const native_probe = b.addExecutable(.{
+            .name = "dave_native_probe",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/voice/dave_native_probe.zig"),
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .imports = &.{
+                    .{ .name = "voice_dave_native", .module = dave_native_module },
+                },
+            }),
+        });
+        const run_native_probe = b.addRunArtifact(native_probe);
+        switch (target.result.os.tag) {
+            .windows => run_native_probe.setEnvironmentVariable("PATH", b.pathJoin(&.{ dir, "bin" })),
+            .macos => run_native_probe.setEnvironmentVariable("DYLD_LIBRARY_PATH", b.pathJoin(&.{ dir, "bin" })),
+            else => run_native_probe.setEnvironmentVariable("LD_LIBRARY_PATH", b.pathJoin(&.{ dir, "bin" })),
+        }
+        voice_probe_step.dependOn(&run_native_probe.step);
+
         const probe = b.addExecutable(.{
             .name = "dave_probe",
             .root_module = b.createModule(.{
@@ -367,6 +401,18 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(public_voice_transition_tests).step);
+
+    const public_voice_dave_live_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/voice/dave_live.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_voice_dave_live_tests).step);
 
     const public_voice_recovery_tests = b.addTest(.{
         .root_module = b.createModule(.{

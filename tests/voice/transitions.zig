@@ -44,6 +44,7 @@ test "downgrade clears the encrypted epoch and mls failure is explicit" {
         try session.onExecuteTransition(9),
     );
     try std.testing.expectEqual(@as(?u64, null), session.pending_epoch);
+    try std.testing.expectEqual(transitions.Phase.external_sender_set, session.phase);
 
     _ = try session.onPrepareEpoch(2, 1);
     _ = try session.onAnnounceCommit(10);
