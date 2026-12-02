@@ -78,6 +78,19 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    // Optional voice control module. It imports only protocol and Gateway
+    // control types; no UDP, libdave, Opus or native library is linked unless a
+    // caller references a transport submodule. See packages/voice/root.zig.
+    const voice = b.addModule("voice", .{
+        .root_source_file = b.path("packages/voice/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "protocol", .module = protocol },
+            .{ .name = "gateway", .module = gateway },
+        },
+    });
+
     const client_mod = b.addModule("client", .{
         .root_source_file = b.path("packages/client/root.zig"),
         .target = target,
@@ -87,19 +100,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "rest", .module = rest },
             .{ .name = "gateway", .module = gateway },
             .{ .name = "sharding", .module = sharding },
-        },
-    });
-
-    // Optional voice capability report. Control code needs only protocol; the
-    // transport submodule reuses the Gateway WebSocket boundary when referenced.
-    // See packages/voice/root.zig and .private/reports/decisions/voice.md.
-    const voice = b.addModule("voice", .{
-        .root_source_file = b.path("packages/voice/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "protocol", .module = protocol },
-            .{ .name = "gateway", .module = gateway },
+            .{ .name = "voice", .module = voice },
         },
     });
 
@@ -461,6 +462,18 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(public_voice_audio_io_tests).step);
+
+    const public_voice_controller_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/voice/controller.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_voice_controller_tests).step);
 
     const public_transport_tests = b.addTest(.{
         .root_module = b.createModule(.{

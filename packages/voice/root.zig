@@ -1,9 +1,14 @@
-//! Optional voice capability report.
+//! Optional voice capability report and bounded controller.
 //!
-//! Voice is not implemented and remains fully separate from REST and basic
-//! bots: this module imports no WebSocket, UDP, Opus, libdave or other native
-//! dependency, so a build that never references `diszig.voice` links nothing
-//! voice-related.
+//! Voice is not live-verified and remains fully separate from REST and basic
+//! bots: this module imports no UDP, Opus, libdave or other native dependency,
+//! and the controller below owns no socket or thread. A build that never
+//! references `diszig.voice` links nothing voice-related.
+//!
+//! `controller.zig` is a synchronous state machine for main-Gateway voice
+//! correlation and join/leave/move/kick/recovery/shutdown bookkeeping. It
+//! returns explicit actions for an application-owned transport; it does not
+//! pretend to connect.
 //!
 //! Why there is no partial voice path:
 //!
@@ -18,12 +23,14 @@
 //!   tests and per-target verification before voice can be advertised.
 //!
 //! A future implementation must add those dependencies with provenance,
-//! licence, transitive and ABI review. Until then every entry point reports
-//! `error.UnsupportedVoice`; nothing pretends to connect.
+//! licence, transitive and ABI review. The capability gate still reports
+//! `error.UnsupportedVoice` and nothing pretends to connect; the controller
+//! above performs only local control bookkeeping.
 
 const std = @import("std");
 
 pub const gateway = @import("gateway.zig");
+pub const controller = @import("controller.zig");
 pub const audio = @import("audio.zig");
 pub const audio_io = @import("audio_io.zig");
 pub const dave_live = @import("dave_live.zig");

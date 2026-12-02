@@ -3,10 +3,11 @@ title: Voice (optional, in progress)
 description: Current voice status, DAVE requirements and the libdave integration plan
 ---
 
-Voice is **not implemented yet**. Discord voice itself is fully supported; what
-Discord discontinued was the **legacy non-DAVE connection**. Ordinary calls now
-require DAVE end-to-end encryption, with enforcement from 2026-03-02. Stage
-channels are exempt from the E2EE requirement.
+No live voice connection has been implemented or verified yet. Discord voice
+itself is fully supported; what Discord discontinued was the **legacy non-DAVE
+connection**. Ordinary calls now require DAVE end-to-end encryption, with
+enforcement from 2026-03-02. Stage channels are exempt from the E2EE
+requirement.
 
 `diszig.voice` is currently an explicit capability report: `isAvailable()` is
 false, `require()` returns `error.UnsupportedVoice`, and the default build links
@@ -102,6 +103,22 @@ not a platform limitation.
   Description), selects AEAD without fallback, copies the 32-byte key into owned
   storage, tracks the heartbeat interval, delegates DAVE transitions, and fails
   closed on bad keys/order. The caller still owns sockets and payload buffers.
+- **Bounded controller**: `packages/voice/controller.zig` correlates
+  `VOICE_STATE_UPDATE` and `VOICE_SERVER_UPDATE` in either order, tracks at most
+  four guild sessions, and returns explicit `join`, `rejoin` (move) and `stop`
+  actions. It owns leave/kick/move/recovery/shutdown bookkeeping, joins
+  application-attached work exactly once, and copies the session id, token and
+  endpoint into fixed buffers that are wiped when a session ends. It opens no
+  socket, starts no thread and has no native dependency.
+- **Client-facade seam**: `packages/client/voice.zig` forwards decoded voice
+  events from `Client.dispatch` to the controller and calls an application
+  handler for every action. `Client.Options.voice` is null by default; setting
+  it requires a Gateway session. `Client.pump` forwards the main-Gateway recovery
+  decision when it returns `.closed`/`.reconnect_required`, and
+  `Client.notifyGatewayReconnect(decision)` is available for a custom
+  reconnection loop. The facade does not open a voice transport; a `join` action is
+  a request for the application to start one and call
+  `controller.markEstablished`/`attachWork`. No live join is implied.
 - **UDP socket**: `packages/voice/udp.zig` also provides a bound `UdpSocket`
   with send/receive timeouts and a bounded discovery exchange. A loopback test
   covers real send/receive and response parsing; no Discord server is contacted.
@@ -179,10 +196,14 @@ The optional Opus source is pinned separately; its licence ships as
    sources. Remaining: ratcheted media send/receive through RTP and live audio.
 8. **Recovery and packaging** (recovery policy done): finite resume/reconnect
    budgets with backoff and fatal-stop rules. Remaining: per-target consumer
-   builds, shutdown/join guarantees and socket integration.
-9. **Verification**: deterministic protocol/encryption fixtures first; live
-   voice checks only with explicit authorization and dated evidence. No
-   operational voice claim before that.
+   builds and full socket integration.
+9. **Client lifecycle** (done non-live): main-Gateway voice-state/server
+   correlation in either order, bounded join/move/kick/reconnect/shutdown
+   actions, joined application work, and an explicit client-facade seam. No
+   transport is opened by the facade and no live join is claimed.
+10. **Verification**: deterministic protocol/encryption/controller fixtures
+    first; live voice checks only with explicit authorization and dated
+    evidence. No operational voice claim before that.
 
 ## Current surface
 
@@ -202,6 +223,22 @@ if (voice.isAvailable()) {
 and the missing transport. `voice.documented_gateway_version` is 8 and
 `voice.encryption_modes` lists the two current AEAD modes. `voice.libdave_release`
 is `v1.3.0/cpp`.
+
+The controller can also be driven directly, without the client facade:
+
+```zig
+var controller = diszig.voice.controller.Controller.init(bot_user_id);
+const actions = try controller.onState(state_update);  // or onServer first
+for (actions.slice()) |action| switch (action) {
+    .join => |join| startOwnVoiceTransport(join), // not provided by Diszig
+    .rejoin => |move| closeOwnVoiceTransport(move),
+    .stop => |stop| closeOwnVoiceTransport(stop),
+};
+```
+
+Action slices borrow controller buffers until the next controller call. The
+application must copy anything it retains. `attachWork` registers the own voice
+loop so `shutdown` can stop and join it; the controller never creates threads.
 
 ## Authorized live verification (post-beta)
 

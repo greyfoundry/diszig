@@ -18,4 +18,18 @@ pub fn surfaceSnippet() void {
     }
 }
 
+pub fn controllerSnippet(bot_user_id: diszig.Snowflake, state_update: diszig.voice.gateway.StateUpdate) !void {
+    var controller = diszig.voice.controller.Controller.init(bot_user_id);
+    const actions = try controller.onState(state_update); // or onServer first
+    for (actions.slice()) |action| switch (action) {
+        .join => |join| startOwnVoiceTransport(join), // not provided by Diszig
+        .rejoin => |move| closeOwnVoiceTransport(move),
+        .stop => |stop| closeOwnVoiceTransport(stop),
+    };
+}
+
+fn startOwnVoiceTransport(_: diszig.voice.controller.Join) void {}
+
+fn closeOwnVoiceTransport(_: anytype) void {}
+
 pub fn main() void {}

@@ -16,6 +16,7 @@ const protocol = @import("protocol");
 const rest = @import("rest");
 const gateway = @import("gateway");
 const sharding = @import("sharding");
+const voice_mod = @import("voice.zig");
 
 pub const max_listeners = 16;
 pub const default_max_event_bytes: usize = 1024 * 1024;
@@ -24,6 +25,7 @@ pub const Error = error{
     MultipleShardsUnsupported,
     RestOnly,
     TooManyListeners,
+    VoiceRequiresGateway,
 } || sharding.assignment.Error;
 
 pub const Callback = *const fn (context: *anyopaque, event: gateway.events.Event) anyerror!void;
@@ -48,6 +50,9 @@ pub const Options = struct {
     rest: rest.client.Options = .{},
     /// Null keeps the client REST-only; no WebSocket initialization occurs.
     gateway: ?GatewayOptions = null,
+    /// Null leaves the bounded voice controller disabled. Setting this also
+    /// requires a Gateway session; no voice transport is opened by the facade.
+    voice: ?voice_mod.Options = null,
     shard_id: u16 = 0,
     shard_total: u16 = 1,
     max_event_bytes: usize = default_max_event_bytes,
@@ -65,6 +70,7 @@ pub const Client = struct {
     io: std.Io,
     rest: rest.client.Client,
     gateway: ?*gateway.Session,
+    voice_client: ?*voice_mod.Voice,
     shard: sharding.ShardId,
     shard_set: sharding.ShardSet,
     max_event_bytes: usize,
@@ -80,6 +86,7 @@ pub const Client = struct {
             .io = io,
             .rest = try rest.client.Client.init(allocator, io, options.rest),
             .gateway = null,
+            .voice_client = null,
             .shard = shard,
             .shard_set = shard_set,
             .max_event_bytes = options.max_event_bytes,
@@ -114,10 +121,24 @@ pub const Client = struct {
             self.gateway = session;
         }
 
+        if (options.voice) |voice_options| {
+            if (self.gateway == null) return error.VoiceRequiresGateway;
+            const client_voice = try allocator.create(voice_mod.Voice);
+            client_voice.* = voice_mod.Voice.init(voice_options);
+            errdefer allocator.destroy(client_voice);
+            try self.subscribe(client_voice, voice_mod.Voice.onEvent);
+            self.voice_client = client_voice;
+        }
+
         return self;
     }
 
     pub fn deinit(self: *Client) void {
+        if (self.voice_client) |client_voice| {
+            client_voice.deinit();
+            self.allocator.destroy(client_voice);
+            self.voice_client = null;
+        }
         if (self.gateway) |session| {
             session.deinit();
             self.allocator.destroy(session);
@@ -130,6 +151,18 @@ pub const Client = struct {
 
     pub fn isRestOnly(self: *const Client) bool {
         return self.gateway == null;
+    }
+
+    /// Null unless `Options.voice` was set. The facade does not open a voice
+    /// transport; callers execute the controller's join/leave actions.
+    pub fn voice(self: *Client) ?*voice_mod.Voice {
+        return self.voice_client;
+    }
+
+    /// Forward the main-Gateway recovery decision to the optional voice
+    /// controller. A no-op when voice is disabled.
+    pub fn notifyGatewayReconnect(self: *Client, decision: gateway.Decision) !void {
+        if (self.voice_client) |client_voice| try client_voice.onGatewayReconnect(decision);
     }
 
     pub fn shardId(self: *const Client) sharding.ShardId {
@@ -172,7 +205,10 @@ pub const Client = struct {
         const session = self.gateway orelse return error.RestOnly;
         const detailed = try session.nextDetailed();
         switch (detailed.message.kind) {
-            .close => return .closed,
+            .close => {
+                if (session.lastDecision()) |decision| try self.notifyGatewayReconnect(decision);
+                return .closed;
+            },
             .binary => return .ignored,
             .text => {
                 const parsed = detailed.parsed orelse return .ignored;
@@ -185,7 +221,10 @@ pub const Client = struct {
                         });
                         return .handled;
                     },
-                    .reconnect, .invalid_session => return .reconnect_required,
+                    .reconnect, .invalid_session => {
+                        if (session.lastDecision()) |decision| try self.notifyGatewayReconnect(decision);
+                        return .reconnect_required;
+                    },
                     else => return .ignored,
                 }
             },
