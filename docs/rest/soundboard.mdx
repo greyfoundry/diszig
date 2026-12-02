@@ -1,0 +1,18 @@
+---
+title: 'Soundboard REST API'
+description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+---
+
+All 7 reviewed **soundboard** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `DELETE` | `/guilds/{}/soundboard-sounds/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/soundboard-sounds` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/soundboard-sounds/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/soundboard-default-sounds` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/guilds/{}/soundboard-sounds/{}` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/channels/{}/send-soundboard-sound` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/guilds/{}/soundboard-sounds` | Route wrapper; encoded path/query; shared retry class |
+
+Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.

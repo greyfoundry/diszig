@@ -1,5 +1,11 @@
 # Diszig
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/readme-banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/readme-banner-light.png">
+  <img alt="Diszig - native Zig library for Discord" src="docs/assets/brand/readme-banner-light.png" width="100%">
+</picture>
+
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 ![Language: Zig](https://img.shields.io/badge/Zig-native-F7A41D?logo=zig&logoColor=white)
 
@@ -7,7 +13,7 @@
 
 Diszig is a native Discord SDK for Zig. We're building the kind of library Zig developers should be able to reach for when they want to write a Discord bot: a client that handles the connection, typed events, builders for the things you send to Discord, and direct access to the API when you need it.
 
-> Early implementation. A Zig build, protocol module, standalone REST transport and Gateway transport/session control exist (Snowflake, ISO8601 timestamps, CDN identity, error context, tolerant JSON helpers, REST transport, multipart uploads, WebSocket framing, bounded zlib-stream decompression, Hello parsing, jittered heartbeat/ACK liveness, Identify/Resume payloads, close classification, bounded recovery policy, a fixed-capacity dispatch queue with raw fallback, validated intents with privileged acknowledgement, all documented send builders, a 120-events-per-60-seconds send limiter, the first typed channel, guild, member and message event batches, application command permissions, integrations, interaction envelopes, invites, message/embed builders and the users, guilds, applications, channels, commands, components, interactions, messages, monetization, resources, voice-control and social model batches, plus documented OAuth2 request builders). REST endpoints, automatic Gateway reconnect orchestration, typed event payloads beyond the current batches, sharding and the client facade are not implemented. Voice is not implemented yet: the optional package reports unavailable and links nothing by default, while pinned official libdave v1.3.0 artifacts and an optional C-ABI probe exist; see docs/voice.mdx. There is no installable release or supported public client API yet. The features below describe the direction of the project.
+> **Candidate status (2026-12-02).** Diszig now has a native REST transport with documented endpoint wrappers, shared protocol models, Gateway transport/recovery, typed events, message/embed/component builders, signed interactions, a client facade, and native/hybrid sharding. Optional voice has a real WebSocket/UDP/DAVE send path with an authorized live join and encrypted Opus send; receive/decrypt, move/rejoin and non-Windows packaging remain unverified. There is still no published release: a source candidate exists, but publication needs human review and explicit authorization. See [Project status](docs/status.mdx) and [Coverage](docs/coverage.mdx) for the exact boundary.
 
 ## Why Diszig?
 

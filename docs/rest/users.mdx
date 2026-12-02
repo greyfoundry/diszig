@@ -1,0 +1,19 @@
+---
+title: 'Users REST API'
+description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+---
+
+All 8 reviewed **users** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `DELETE` | `/users/@me/guilds/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/users/@me` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/users/@me/connections` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/users/@me/guilds` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/users/@me/guilds/{}/member` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/users/{}` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/users/@me` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/users/@me/channels` | Route wrapper; encoded path/query; shared retry class |
+
+Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.

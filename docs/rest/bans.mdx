@@ -1,0 +1,16 @@
+---
+title: 'Bans REST API'
+description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+---
+
+All 5 reviewed **bans** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `DELETE` | `/guilds/{}/bans/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/bans` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/bans/{}` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/guilds/{}/bulk-ban` | Route wrapper; encoded path/query; shared retry class |
+| `PUT` | `/guilds/{}/bans/{}` | Route wrapper; encoded path/query; shared retry class |
+
+Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.

@@ -1,0 +1,15 @@
+---
+title: 'Oauth REST API'
+description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+---
+
+All 4 reviewed **oauth** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/oauth2/@me` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/oauth2/applications/@me` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/oauth2/keys` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/oauth2/userinfo` | Route wrapper; encoded path/query; shared retry class |
+
+Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.

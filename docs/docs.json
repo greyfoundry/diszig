@@ -2,9 +2,93 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "Diszig",
-  "colors": {"primary": "#C87817", "light": "#F7A41D", "dark": "#A75812"},
-  "navigation": {"groups": [
-    {"group": "Diszig", "pages": ["index", "installation", "status", "architecture"]},
-    {"group": "Engineering", "pages": ["ownership", "coverage", "api", "security", "operations", "performance", "gateway", "builders", "interactions", "client", "oauth2", "scope", "voice", "sharding", "hybrid", "compatibility", "migrations", "references", "contributing"]}
-  ]}
+  "logo": {
+    "light": "/assets/brand/logo-light.svg",
+    "dark": "/assets/brand/logo-dark.svg"
+  },
+  "favicon": "/favicon.svg",
+  "colors": {
+    "primary": "#6D28D9",
+    "light": "#A78BFA",
+    "dark": "#6D28D9"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Diszig",
+        "pages": [
+          "index",
+          "installation",
+          "status",
+          "architecture"
+        ]
+      },
+      {
+        "group": "REST API",
+        "pages": [
+          "api-reference",
+          "rest/applications",
+          "rest/audit",
+          "rest/automod",
+          "rest/bans",
+          "rest/channels",
+          "rest/commands",
+          "rest/discovery",
+          "rest/emoji",
+          "rest/entitlements",
+          "rest/guilds",
+          "rest/identities",
+          "rest/interactions",
+          "rest/invites",
+          "rest/lobbies",
+          "rest/members",
+          "rest/messages",
+          "rest/oauth",
+          "rest/partner",
+          "rest/permissions",
+          "rest/pins",
+          "rest/polls",
+          "rest/reactions",
+          "rest/role-connections",
+          "rest/roles",
+          "rest/scheduled",
+          "rest/skus",
+          "rest/soundboard",
+          "rest/stages",
+          "rest/stickers",
+          "rest/subscriptions",
+          "rest/templates",
+          "rest/threads",
+          "rest/users",
+          "rest/voice",
+          "rest/webhooks"
+        ]
+      },
+      {
+        "group": "Engineering",
+        "pages": [
+          "ownership",
+          "coverage",
+          "api",
+          "brand",
+          "security",
+          "operations",
+          "performance",
+          "gateway",
+          "builders",
+          "interactions",
+          "client",
+          "oauth2",
+          "scope",
+          "voice",
+          "sharding",
+          "hybrid",
+          "compatibility",
+          "migrations",
+          "references",
+          "contributing"
+        ]
+      }
+    ]
+  }
 }

@@ -1,0 +1,35 @@
+---
+title: 'Guilds REST API'
+description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+---
+
+All 24 reviewed **guilds** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `DELETE` | `/guilds/{}/integrations/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/channels` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/integrations` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/new-member-welcome` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/onboarding` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/preview` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/prune` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/regions` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/requests` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/vanity-url` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/welcome-screen` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/widget` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/widget.json` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/widget.png` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/guilds/{}` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/guilds/{}/channels` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/guilds/{}/requests/{}` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/guilds/{}/welcome-screen` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/guilds/{}/widget` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/guilds/{}/channels` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/guilds/{}/prune` | Route wrapper; encoded path/query; shared retry class |
+| `PUT` | `/guilds/{}/incident-actions` | Route wrapper; encoded path/query; shared retry class |
+| `PUT` | `/guilds/{}/onboarding` | Route wrapper; encoded path/query; shared retry class |
+
+Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.

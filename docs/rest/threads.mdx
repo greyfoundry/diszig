@@ -1,0 +1,24 @@
+---
+title: 'Threads REST API'
+description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+---
+
+All 13 reviewed **threads** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `DELETE` | `/channels/{}/thread-members/@me` | Route wrapper; encoded path/query; shared retry class |
+| `DELETE` | `/channels/{}/thread-members/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/channels/{}/thread-members` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/channels/{}/thread-members/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/channels/{}/threads/archived/private` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/channels/{}/threads/archived/public` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/channels/{}/threads/search` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/channels/{}/users/@me/threads/archived/private` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/guilds/{}/threads/active` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/channels/{}/messages/{}/threads` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/channels/{}/threads` | Route wrapper; encoded path/query; shared retry class |
+| `PUT` | `/channels/{}/thread-members/@me` | Route wrapper; encoded path/query; shared retry class |
+| `PUT` | `/channels/{}/thread-members/{}` | Route wrapper; encoded path/query; shared retry class |
+
+Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.

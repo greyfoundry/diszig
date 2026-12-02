@@ -1,0 +1,26 @@
+---
+title: 'Lobbies REST API'
+description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+---
+
+All 15 reviewed **lobbies** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `DELETE` | `/lobbies/{}` | Route wrapper; encoded path/query; shared retry class |
+| `DELETE` | `/lobbies/{}/members/@me` | Route wrapper; encoded path/query; shared retry class |
+| `DELETE` | `/lobbies/{}/members/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/lobbies/{}` | Route wrapper; encoded path/query; shared retry class |
+| `GET` | `/lobbies/{}/messages` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/lobbies/{}` | Route wrapper; encoded path/query; shared retry class |
+| `PATCH` | `/lobbies/{}/channel-linking` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/lobbies` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/lobbies/{}/members/@me/invites` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/lobbies/{}/members/bulk` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/lobbies/{}/members/{}/invites` | Route wrapper; encoded path/query; shared retry class |
+| `POST` | `/lobbies/{}/messages` | Route wrapper; encoded path/query; shared retry class |
+| `PUT` | `/lobbies` | Route wrapper; encoded path/query; shared retry class |
+| `PUT` | `/lobbies/{}/members/{}` | Route wrapper; encoded path/query; shared retry class |
+| `PUT` | `/lobbies/{}/messages/{}/moderation-metadata` | Route wrapper; encoded path/query; shared retry class |
+
+Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
