@@ -905,10 +905,12 @@ fn handleDaveBinary(probe: *Probe, frame: []const u8) !void {
             dave.group_applied = true;
             probe.result.dave_welcome = true;
             switch (action) {
-                .send_transition_ready => |id| try sendDaveTransitionReady(probe, id),
                 .recreate_group_and_send_invalid_commit => |id| try sendDaveInvalidCommit(probe, id),
                 else => {},
             }
+            // A welcomed member must acknowledge the transition even when the
+            // coordinator already applied the group state.
+            try sendDaveTransitionReady(probe, transition_id);
             try stdoutPrint(probe, "voice-live: dave welcome applied transition={d} bytes={d}\n", .{ transition_id, welcome.len });
         },
         else => {},
@@ -939,6 +941,7 @@ fn applyExternalSender(probe: *Probe) !void {
 }
 
 fn sendDaveBinary(probe: *Probe, opcode: voice.gateway.Opcode, payload: []const u8) !void {
+    try stdoutPrint(probe, "voice-live: send binary opcode={d} bytes={d}\n", .{ @backingInt(opcode), payload.len });
     var frame_buffer: [max_dave_payload + 1]u8 = undefined;
     const frame = try voice.gateway.writeBinaryMessage(&frame_buffer, opcode, payload);
     try probe.voiceConnection().sendBinary(frame);
