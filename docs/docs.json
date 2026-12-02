@@ -15,12 +15,27 @@
   "navigation": {
     "groups": [
       {
-        "group": "Diszig",
+        "group": "Getting started",
         "pages": [
           "index",
           "installation",
-          "status",
-          "architecture"
+          "quickstart",
+          "status"
+        ]
+      },
+      {
+        "group": "Guides",
+        "pages": [
+          "guides/first-bot",
+          "guides/rest",
+          "gateway",
+          "interactions",
+          "builders",
+          "oauth2",
+          "sharding",
+          "hybrid",
+          "voice",
+          "examples"
         ]
       },
       {
@@ -65,28 +80,29 @@
         ]
       },
       {
-        "group": "Engineering",
+        "group": "Reference",
         "pages": [
-          "ownership",
-          "coverage",
           "api",
-          "brand",
+          "architecture",
+          "ownership",
+          "client",
+          "coverage",
           "security",
           "operations",
           "performance",
-          "gateway",
-          "builders",
-          "interactions",
-          "client",
-          "oauth2",
-          "scope",
-          "voice",
-          "sharding",
-          "hybrid",
           "compatibility",
           "migrations",
+          "scope",
+          "brand",
           "references",
           "contributing"
+        ]
+      },
+      {
+        "group": "Help",
+        "pages": [
+          "faq",
+          "troubleshooting"
         ]
       }
     ]

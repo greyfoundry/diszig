@@ -1,0 +1,60 @@
+---
+title: 'REST guide'
+description: 'Authentication, scheduling, retries, errors, pagination and uploads.'
+---
+
+The REST layer is independently usable. Import `diszig.rest.client.Client` or use
+the facade. Every endpoint wrapper builds an encoded target and calls the shared
+scheduler.
+
+## Authentication
+
+| Credential | Wire form | Use |
+| --- | --- | --- |
+| Bot | `Authorization: Bot <token>` | Bot REST calls |
+| Bearer | `Authorization: Bearer <token>` | OAuth2 user calls |
+| Webhook | token in the route path | Webhook execution |
+| Interaction | token in the route path | Interaction callbacks |
+| None | no header | public discovery/template routes |
+
+Webhook and interaction tokens are opaque path segments. They never appear in a
+route template, a bucket key or a diagnostic.
+
+## Scheduling and retries
+
+- Bucket limits are learned from response headers.
+- A global 429 pauses all governed queues.
+- Retries are finite; shutdown cancels waiting work.
+- Ambiguous non-idempotent writes return an explicit error and are never replayed
+  automatically.
+
+Choose an endpoint wrapper when one exists. Use the raw `send`/`sendRetry` API
+only when you have read the documented route and security requirements.
+
+## Errors
+
+`rest.errors.ApiError` preserves the HTTP status, Discord numeric code, retry
+delay and bounded field path. Diagnostics are redacted. A 204/304 response has no
+body and is not parsed as JSON.
+
+## Pagination
+
+Cursor semantics are endpoint-specific. Use `rest.pagination` for bounded pages;
+do not assume one universal `before`/`after` iterator. A repeated cursor must stop
+or fail explicitly.
+
+## Uploads
+
+`rest.multipart` streams files with `payload_json` and `files[n]`. Referenced
+attachments must exist and filenames must be unique. Never buffer a large file
+just to send it.
+
+## CDN
+
+`rest.cdn` builds documented image/attachment URLs with format and size rules.
+Signed attachment query credentials are caller-owned and must not be logged.
+
+## Diagnostics
+
+The client never places tokens in errors. Route templates are redacted before
+storage. If you add diagnostics, keep them bounded and credential-free.

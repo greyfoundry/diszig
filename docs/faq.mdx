@@ -1,0 +1,61 @@
+---
+title: 'FAQ'
+description: 'Common questions about scope, safety, versions and support.'
+---
+
+## Is Diszig a Discord.js port?
+
+No. It takes interface lessons from discord.js and Rust/Go SDKs, but ownership,
+errors, allocation and concurrency are native Zig. It is not a line-by-line port
+and does not emulate a JavaScript runtime.
+
+## Is there a release?
+
+No tagged release has been published. A source candidate exists. Publication
+requires human review and explicit authorization.
+
+## Which Discord API version is supported?
+
+REST v10 is the default and review target. REST v9 is an explicit transport
+option, but endpoint-level v9 coverage is not claimed. There is no silent
+downgrade or fallback. Gateway and Voice versions are independent.
+
+## Do I need Redis, a database or Node?
+
+No. The core is a native Zig library. Optional hybrid sharding uses local child
+processes and a bounded IPC channel; it does not require Redis. Optional voice
+uses native libdave/Opus only when enabled.
+
+## Can I use my user token?
+
+No. Diszig is a bot SDK and does not support self-bots, user-token automation or
+account-token abuse.
+
+## Are all documented endpoints live verified?
+
+No. Route/path/query wrappers exist for all reviewed v10 operations, but live
+verification is recorded separately. Typed, raw, tested, documented and
+live-verified are independent axes.
+
+## Is voice supported?
+
+Optional voice has a live-verified join, AES-256-GCM transport, DAVE transition 0
+and encrypted Opus send. Receive/decrypt, move/rejoin, non-zero execute/media and
+non-Windows packaging are not verified. The default build links no voice native
+code.
+
+## How do I report a security issue?
+
+Use GitHub private vulnerability reporting, which is enabled for this repository.
+Do not post tokens, webhook URLs or private logs publicly.
+
+## Why did a request return 403 code 40333?
+
+Discord requires a recognisable `User-Agent` on bot REST requests. Diszig sends a
+default; external probes must set one explicitly.
+
+## Can I use the docs site layout?
+
+The approved brand assets and rules are documented in [Brand](/brand). Do not
+recolour, stretch or rearrange the mark, and do not imply Discord or Zig
+affiliation.

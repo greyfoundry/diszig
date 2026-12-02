@@ -1,0 +1,62 @@
+---
+title: 'Quickstart'
+description: 'Build Diszig, create a client, and make the first safe request.'
+---
+
+This quickstart uses the current source checkout. There is no published package
+yet, so use the path dependency described in [Installation](/installation).
+
+## Requirements
+
+- Zig **0.17.1**
+- Git
+- Python 3 for the repository gates
+- A Discord bot token only when you are ready to make a real request
+
+## Build and test
+
+```bash
+git clone https://github.com/greyfoundry/diszig.git
+cd diszig
+zig build test
+zig build check
+```
+
+`zig build check` runs the unit tests plus the repository, package, coverage,
+drift, consumer and documentation gates.
+
+## Create a REST-only client
+
+The smallest useful object is a REST client with an explicit allocator and
+`std.Io`. It performs no network request until you call an endpoint.
+
+```zig
+const diszig = @import("diszig");
+
+pub fn createClient(allocator: std.mem.Allocator, io: std.Io) !diszig.client.Client {
+    return diszig.client.Client.init(allocator, io, .{});
+}
+```
+
+The caller owns the client and calls `deinit` exactly once.
+
+## Make a request
+
+Use a documented endpoint wrapper or the raw `send` API. Credentials belong in
+your environment or secret store, never in source:
+
+```text
+Authorization: Bot <token>
+User-Agent: DiscordBot (https://github.com/greyfoundry/diszig, 0.0.0)
+```
+
+Discord rejects bot requests without a recognisable `User-Agent` with HTTP 403
+code 40333. Diszig sends a default header; do not override it with an empty value.
+
+## Next steps
+
+- [First bot](/guides/first-bot): Gateway connection, intents and events.
+- [REST guide](/guides/rest): scheduler, retries, rate limits and errors.
+- [API map](/api): every public module and ownership rule.
+- [REST API reference](/api-reference): all reviewed v10 operations.
+- [Examples](/examples): compiled examples in the repository.

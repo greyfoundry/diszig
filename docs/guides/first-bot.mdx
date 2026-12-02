@@ -1,0 +1,57 @@
+---
+title: 'First bot'
+description: 'Connect the client facade to the Gateway, handle events and shut down cleanly.'
+---
+
+This guide describes the supported building blocks. It does not require a live
+Discord connection to compile; the compiled `examples/basic_bot.zig` shows the
+current facade.
+
+## Create the client
+
+`diszig.client.Client.init` composes the REST client, a Gateway session and the
+optional voice controller. REST-only mode is the default. To use the Gateway,
+set `.gateway` explicitly:
+
+```text
+var client = try diszig.client.Client.init(allocator, io, .{
+    .gateway = .{ .url = "wss://gateway.discord.gg/?v=10&encoding=json" },
+});
+```
+
+The URL, version and encoding are caller-owned. There is no hidden downgrade.
+
+## Intents
+
+Intents are explicit. Privileged intents require an acknowledgement and must be
+enabled in the Discord Developer Portal. Invalid or unapproved intents fail
+explicitly; do not silently add them.
+
+## Pump and dispatch
+
+`Client.pump` reads one Gateway message and dispatches typed events. Unknown
+events are delivered as raw events, not dropped. Callback data is borrowed for the
+callback; call the event copy helper to retain it.
+
+Callbacks run on bounded capacity, never on the heartbeat path. A slow callback
+can fill the dispatch queue; the queue then returns `QueueFull` and increments its
+dropped counter. Decide whether to log, shed work or close.
+
+## Shutdown
+
+Shutdown order is fixed: stop accepting work, wake waiters, close the transport,
+join owned work, then release memory. `deinit` is called once. See
+[Ownership and concurrency](/ownership).
+
+## Commands and interactions
+
+Application-command registration and interaction callbacks are in the REST
+endpoint layer. Signed interaction verification and response helpers are in the
+`interactions` module. Public-key verification happens before JSON parsing.
+
+## Next steps
+
+- [Gateway transport](/gateway)
+- [Interactions](/interactions)
+- [Sharding](/sharding)
+- [Examples](/examples)

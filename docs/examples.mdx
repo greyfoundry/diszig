@@ -1,0 +1,27 @@
+---
+title: 'Examples'
+description: 'Compiled examples shipped with the source checkout.'
+---
+
+Every example is compiled by `zig build examples` and `zig build check`. They make
+no live Discord request unless their comments say otherwise.
+
+| Example | Shows |
+| --- | --- |
+| `examples/basic_bot.zig` | Client facade, REST-only mode and shard identity |
+| `examples/rest_only.zig` | Explicit REST-only client |
+| `examples/oauth2.zig` | OAuth2 URL/form builders and redaction |
+| `examples/http_interactions.zig` | Signed interaction verification and response construction |
+| `examples/commands.zig` | Command and response payload construction |
+| `examples/components_v2.zig` | Components V2 builders |
+| `examples/native_shards.zig` | Native sharding ownership and budgets |
+| `examples/hybrid_shards.zig` | Local hybrid supervisor/worker topology |
+| `examples/voice.zig` | Optional voice capability report |
+| `examples/voice_echo.zig` | File/pipe PCM capture and playback with a stand-in codec |
+| `examples/docs_installation.zig` | Compiles the installation snippet |
+| `examples/docs_quickstart.zig` | Compiles the quickstart snippet |
+| `examples/docs_gateway.zig` | Compiles the Gateway documentation snippet |
+| `examples/docs_voice.zig` | Compiles the voice documentation snippet |
+
+Run them with `zig build examples`. Do not place a real token in source; read it
+from the environment when you adapt an example.

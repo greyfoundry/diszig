@@ -1577,6 +1577,7 @@ pub fn build(b: *std.Build) void {
         .{ "rest_only_example", "examples/rest_only.zig" },
         .{ "components_v2_example", "examples/components_v2.zig" },
         .{ "docs_installation_example", "examples/docs_installation.zig" },
+        .{ "docs_quickstart_example", "examples/docs_quickstart.zig" },
         .{ "docs_gateway_example", "examples/docs_gateway.zig" },
         .{ "docs_voice_example", "examples/docs_voice.zig" },
     }) |item| {

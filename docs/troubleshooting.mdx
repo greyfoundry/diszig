@@ -1,0 +1,56 @@
+---
+title: 'Troubleshooting'
+description: 'Diagnose build, authentication, Gateway, REST and voice problems.'
+---
+
+## Build fails
+
+- Check `zig version` is exactly **0.17.1**.
+- Run `zig build test` and `zig build check` from the repository root.
+- Delete a stale `.zig-cache` only when no build is running; it is regenerated.
+- Do not use a global Zig cache from a different compiler version.
+
+## 401 Unauthorized
+
+- Confirm the credential kind: bot vs bearer vs webhook/interaction token.
+- A bot token uses `Authorization: Bot <token>`.
+- A user token is not supported. Regenerate a leaked token.
+
+## 403 code 40333
+
+Discord is rejecting the request because the `User-Agent` is missing or not
+recognised. Diszig sends `DiscordBot (https://github.com/greyfoundry/diszig,
+0.0.0)` by default. External probes must send the same header.
+
+## 429 Too Many Requests
+
+- Let the shared scheduler wait; do not bypass it.
+- A global 429 pauses all governed queues.
+- Do not retry an ambiguous non-idempotent write. Reconcile first.
+
+## Gateway closes immediately
+
+- Check the close code against the documented classified policy.
+- 4004/4013/4014 are fatal; do not loop reconnect.
+- Verify intents, especially privileged ones, are enabled and acknowledged.
+- Check that the URL includes the intended `v` and `encoding` query values.
+
+## Heartbeats or callbacks stall
+
+Heartbeats must not run behind user callbacks. Callbacks use bounded capacity; a
+full queue returns `QueueFull`. Inspect pending/dropped counters and shed work.
+
+## Voice joins but no audio is received
+
+- Ensure the bot is not deafened and both `self_mute`/`self_deaf` are false.
+- Confirm the bot has Connect/Speak and the channel is a voice channel.
+- Check UDP discovery and Select Protocol succeeded.
+- Receive/decrypt is currently unverified in Diszig; zero inbound packets has
+  been observed in live diagnostics.
+- Check host firewall/NAT for inbound UDP.
+
+## Docs validation fails
+
+Run `zig build docs`. A changed Zig snippet must match its compiled example in
+`examples/docs_*.zig`; the snippet checker fails on drift. Missing navigation
+pages fail `tools/check_repository.py`.
