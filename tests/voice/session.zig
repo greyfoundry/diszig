@@ -15,7 +15,7 @@ test "sequenced handshake through the public API" {
     var state = try session.Session.init(1);
     try std.testing.expectEqual(session.Action.send_identify, try state.onHello(.{
         .heartbeat_interval = 40,
-        .version = 8,
+        .v = 8,
     }));
     const ready = try state.onReady(.{
         .ssrc = 9,
@@ -40,7 +40,7 @@ test "sequenced handshake through the public API" {
 
 test "zero dave version disables dave and close stops" {
     var state = try session.Session.init(0);
-    _ = try state.onHello(.{ .heartbeat_interval = 20, .version = 8 });
+    _ = try state.onHello(.{ .heartbeat_interval = 20, .v = 8 });
     try std.testing.expectError(error.UnsupportedVersion, state.onPrepareEpoch(1, 1));
     try std.testing.expectEqual(session.Action{ .closed = .stop }, state.onClose(4017));
 }

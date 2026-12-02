@@ -47,6 +47,9 @@ pub const Options = struct {
     handshake_timeout_ms: u32 = 10_000,
     ca_bundle: ?std.crypto.Certificate.Bundle = null,
     max_dave_version: u16 = 1,
+    /// Extra handshake headers ("Name: value" pairs joined by CRLF). Discord's
+    /// edge rejects upgrades without a recognisable User-Agent.
+    extra_handshake_headers: ?[]const u8 = null,
 };
 
 pub const Connection = struct {
@@ -63,6 +66,7 @@ pub const Connection = struct {
             .compression = .none,
             .handshake_timeout_ms = options.handshake_timeout_ms,
             .ca_bundle = options.ca_bundle,
+            .extra_handshake_headers = options.extra_handshake_headers,
         });
         return .{ .inner = inner };
     }

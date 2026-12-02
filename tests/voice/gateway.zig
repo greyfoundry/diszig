@@ -63,6 +63,20 @@ test "identify and heartbeat builders" {
     try std.testing.expectEqualStrings("{\"op\":3,\"d\":{\"t\":5,\"seq_ack\":-1}}", heartbeat);
 }
 
+test "gateway hello parses the documented v field" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const hello = try gateway.parsePayload(
+        gateway.Hello,
+        arena.allocator(),
+        "{\"op\":8,\"d\":{\"v\":8,\"heartbeat_interval\":13750}}",
+        .hello,
+        512,
+    );
+    try std.testing.expectEqual(@as(u32, 13750), hello.heartbeat_interval);
+    try std.testing.expectEqual(@as(u8, 8), hello.v);
+}
+
 fn parseReady(allocator: std.mem.Allocator, payload: []const u8) !void {
     var arena = std.heap.ArenaAllocator.init(allocator);
     defer arena.deinit();

@@ -45,6 +45,7 @@ fn ReadLoopHandler(comptime T: type) type {
 pub const Client = struct {
     io: Io,
     stream: Stream,
+    host: []const u8,
     _reader: Reader,
     _closed: bool,
     _compression_opts: ?CompressionOpts,
@@ -161,6 +162,7 @@ pub const Client = struct {
         return .{
             .io = io,
             .stream = stream,
+            .host = config.host,
             ._closed = false,
             ._own_bp = own_bp,
             ._mask_fn = config.mask_fn orelse generateMask,
@@ -205,6 +207,7 @@ pub const Client = struct {
         return .{
             .io = io,
             .stream = stream,
+            .host = config.host,
             ._closed = false,
             ._own_bp = own_bp,
             ._mask_fn = config.mask_fn orelse generateMask,
@@ -237,13 +240,13 @@ pub const Client = struct {
         // we've already setup our reader, and the reader has a static buffer
         // we might as well use it!
         const buf = self._reader.static;
+        var encoded_key: [24]u8 = undefined;
         const key = blk: {
             const bin_key = generateKey(self.io);
-            var encoded_key: [24]u8 = undefined;
             break :blk std.base64.standard.Encoder.encode(&encoded_key, &bin_key);
         };
 
-        try sendHandshake(path, key, buf, &opts, self._compression_opts != null, stream);
+        try sendHandshake(self.host, path, key, buf, &opts, self._compression_opts != null, stream);
 
         self.handshake_failure = null;
         const res = try HandShakeReply.read(buf, key, &opts, self._compression_opts != null, stream, &self.handshake_failure);
@@ -832,7 +835,7 @@ fn generateMask(io: Io) [4]u8 {
     return mask;
 }
 
-fn sendHandshake(path: []const u8, key: []const u8, buf: []u8, opts: *const Client.HandshakeOpts, compression: bool, stream: anytype) !void {
+fn sendHandshake(host: []const u8, path: []const u8, key: []const u8, buf: []u8, opts: *const Client.HandshakeOpts, compression: bool, stream: anytype) !void {
     @memcpy(buf[0..4], "GET ");
     var pos: usize = 4;
     var end = pos + path.len;
@@ -843,13 +846,22 @@ fn sendHandshake(path: []const u8, key: []const u8, buf: []u8, opts: *const Clie
     }
 
     {
-        const headers = " HTTP/1.1\r\ncontent-length: 0\r\nupgrade: websocket\r\nsec-websocket-version: 13\r\nconnection: upgrade\r\nsec-websocket-key: ";
+        const prefix = " HTTP/1.1\r\nHost: ";
+        end = pos + prefix.len;
+        @memcpy(buf[pos..end], prefix);
+        pos = end;
+        end = pos + host.len;
+        @memcpy(buf[pos..end], host);
+        pos = end;
+
+        const headers = "\r\ncontent-length: 0\r\nupgrade: websocket\r\nsec-websocket-version: 13\r\nconnection: upgrade\r\nsec-websocket-key: ";
         end = pos + headers.len;
         @memcpy(buf[pos..end], headers);
 
         pos = end;
         end = pos + key.len;
         @memcpy(buf[pos..end], key);
+        pos = end;
     }
 
     if (compression) {
@@ -858,14 +870,13 @@ fn sendHandshake(path: []const u8, key: []const u8, buf: []u8, opts: *const Clie
         pos = end;
         end = pos + permessage_deflate.len;
         @memcpy(buf[pos..end], permessage_deflate);
+        pos = end;
     }
 
-    {
-        pos = end;
-        end = pos + 2;
-        @memcpy(buf[pos..end], "\r\n");
-        pos = end;
-    }
+    // Terminate the final key/extension line before any extra headers.
+    buf[pos] = '\r';
+    buf[pos + 1] = '\n';
+    pos += 2;
 
     if (opts.headers) |extra_headers| {
         end = pos + extra_headers.len;
@@ -877,6 +888,7 @@ fn sendHandshake(path: []const u8, key: []const u8, buf: []u8, opts: *const Clie
             pos += 2;
         }
     }
+
     buf[pos] = '\r';
     buf[pos + 1] = '\n';
 
@@ -1000,65 +1012,61 @@ const HandShakeReply = struct {
                     continue;
                 }
 
-                for (line, 0..) |b, i| {
-                    // find the colon and lowercase the header while we're iterating
-                    if ('A' <= b and b <= 'Z') {
-                        line[i] = b + 32;
-                        continue;
-                    }
+                const colon = std.mem.indexOfScalar(u8, line, ':') orelse continue;
+                // Header names are case-insensitive; values are not (the
+                // Sec-WebSocket-Accept digest is base64 and case-sensitive).
+                for (line[0..colon]) |*b| {
+                    if ('A' <= b.* and b.* <= 'Z') b.* += 32;
+                }
+                const i = colon;
 
-                    if (b != ':') {
-                        continue;
-                    }
+                switch (i) {
+                    7 => if (std.mem.eql(u8, line[0..i], "upgrade")) {
+                        if (!ascii.eqlIgnoreCase(std.mem.trim(u8, line[i + 1 ..], &ascii.whitespace), "websocket")) {
+                            return error.InvalidUpgradeHeader;
+                        }
+                        complete_response |= 2;
+                    },
+                    10 => if (std.mem.eql(u8, line[0..i], "connection")) {
+                        if (!ascii.eqlIgnoreCase(std.mem.trim(u8, line[i + 1 ..], &ascii.whitespace), "upgrade")) {
+                            return error.InvalidConnectionHeader;
+                        }
+                        complete_response |= 4;
+                    },
+                    20 => if (std.mem.eql(u8, line[0..i], "sec-websocket-accept")) {
+                        var h: [20]u8 = undefined;
+                        {
+                            var hasher = std.crypto.hash.Sha1.init(.{});
+                            hasher.update(key);
+                            hasher.update("258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
+                            hasher.final(&h);
+                        }
 
-                    switch (i) {
-                        7 => if (std.mem.eql(u8, line[0..i], "upgrade")) {
-                            if (!ascii.eqlIgnoreCase(std.mem.trim(u8, line[i + 1 ..], &ascii.whitespace), "websocket")) {
-                                return error.InvalidUpgradeHeader;
+                        var encoded_buf: [28]u8 = undefined;
+                        const sec_hash = std.base64.standard.Encoder.encode(&encoded_buf, &h);
+                        const header_value = std.mem.trim(u8, line[i + 1 ..], &ascii.whitespace);
+
+                        if (!std.mem.eql(u8, header_value, sec_hash)) {
+                            return error.InvalidWebsocketAcceptHeader;
+                        }
+                        complete_response |= 8;
+                    },
+                    24 => if (std.mem.eql(u8, line[0..i], "sec-websocket-extensions")) {
+                        if (try parseExtension(line[i + 1 ..])) |sc| {
+                            if (!compression) {
+                                // server is saying compression, but we didn't ask for it.
+                                return error.InvalidExtensionHeader;
                             }
-                            complete_response |= 2;
-                        },
-                        10 => if (std.mem.eql(u8, line[0..i], "connection")) {
-                            if (!ascii.eqlIgnoreCase(std.mem.trim(u8, line[i + 1 ..], &ascii.whitespace), "upgrade")) {
-                                return error.InvalidConnectionHeader;
-                            }
-                            complete_response |= 4;
-                        },
-                        20 => if (std.mem.eql(u8, line[0..i], "sec-websocket-accept")) {
-                            var h: [20]u8 = undefined;
-                            {
-                                var hasher = std.crypto.hash.Sha1.init(.{});
-                                hasher.update(key);
-                                hasher.update("258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
-                                hasher.final(&h);
+                            if (!sc.client_no_context_takeover or !sc.server_no_context_takeover) {
+                                // as of Zig 0.15, we no longer support context takeover
+                                // We told the server this, it should have respected it.
+                                return error.InvalidExtensionHeader;
                             }
 
-                            var encoded_buf: [28]u8 = undefined;
-                            const sec_hash = std.base64.standard.Encoder.encode(&encoded_buf, &h);
-                            const header_value = std.mem.trim(u8, line[i + 1 ..], &ascii.whitespace);
-
-                            if (!std.mem.eql(u8, header_value, sec_hash)) {
-                                return error.InvalidWebsocketAcceptHeader;
-                            }
-                            complete_response |= 8;
-                        },
-                        24 => if (std.mem.eql(u8, line[0..i], "sec-websocket-extensions")) {
-                            if (try parseExtension(line[i + 1 ..])) |sc| {
-                                if (!compression) {
-                                    // server is saying compression, but we didn't ask for it.
-                                    return error.InvalidExtensionHeader;
-                                }
-                                if (!sc.client_no_context_takeover or !sc.server_no_context_takeover) {
-                                    // as of Zig 0.15, we no longer support context takeover
-                                    // We told the server this, it should have respected it.
-                                    return error.InvalidExtensionHeader;
-                                }
-
-                                server_compression = true;
-                            }
-                        },
-                        else => {}, // some other header we don't care about
-                    }
+                            server_compression = true;
+                        }
+                    },
+                    else => {}, // some other header we don't care about
                 }
             }
 

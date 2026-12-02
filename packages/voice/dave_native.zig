@@ -164,6 +164,26 @@ fn create(allocator: std.mem.Allocator, config: Config) live.Error!*Native {
     return native;
 }
 
+fn discardLog(_: c_uint, _: [*c]const u8, _: c_int, _: [*c]const u8) callconv(.c) void {}
+
+/// Suppresses libdave's verbose default logger, which prints marshalled key
+/// packages on every key-package generation. The probe reports its own
+/// sanitized result instead.
+pub fn silenceLogs() void {
+    dave.c.daveSetLogSinkCallback(discardLog);
+}
+
+/// Marks a user announced by voice opcode 11 as recognized before proposals
+/// arrive. libdave only accepts add proposals for users the signaling layer
+/// has announced.
+pub fn addRecognizedUser(backend: live.Backend, user_id: []const u8) live.Error!void {
+    if (!validId(user_id, max_user_id)) return error.InvalidSender;
+    const native = cast(backend.ctx);
+    var buffer: [max_user_id]u8 = @splat(0);
+    @memcpy(buffer[0..user_id.len], user_id);
+    native.driver.addRecognizedUser(buffer[0..user_id.len :0].ptr);
+}
+
 fn cast(ctx: *anyopaque) *Native {
     return @ptrCast(@alignCast(ctx));
 }

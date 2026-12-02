@@ -432,7 +432,8 @@ pub fn parseBinaryHeader(frame: []const u8) Error!BinaryHeader {
 
 pub const Hello = struct {
     heartbeat_interval: u32,
-    version: u8,
+    /// Wire field is `v`; this is the negotiated voice gateway version.
+    v: u8,
 };
 
 pub const Ready = struct {
@@ -650,7 +651,7 @@ test "payload parser enforces the opcode and bounds" {
         \\{"op":8,"d":{"heartbeat_interval":41250,"v":8}}
     , .hello, 1024);
     try std.testing.expectEqual(@as(u32, 41250), hello.heartbeat_interval);
-    try std.testing.expectEqual(@as(u8, 8), hello.version);
+    try std.testing.expectEqual(@as(u8, 8), hello.v);
 
     try std.testing.expectError(
         error.UnexpectedOpcode,

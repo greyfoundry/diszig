@@ -107,6 +107,7 @@ pub fn build(b: *std.Build) void {
     // Optional libdave ABI probe. Nothing here runs unless -Dlibdave-dir is set;
     // default builds remain free of native voice dependencies.
     const voice_probe_step = b.step("voice-probe", "Build and run the optional libdave ABI probe");
+    var dave_native_for_live: ?*std.Build.Module = null;
     if (libdave_dir) |dir| {
         const dave_module = b.createModule(.{
             .root_source_file = b.path("packages/voice/dave.zig"),
@@ -145,6 +146,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "voice_dave", .module = dave_module },
             },
         });
+        dave_native_for_live = dave_native_module;
 
         const native_probe = b.addExecutable(.{
             .name = "dave_native_probe",
@@ -273,6 +275,34 @@ pub fn build(b: *std.Build) void {
             .{ .name = "voice", .module = voice },
         },
     });
+
+    // Optional live voice probe. It joins a real voice channel and drives the
+    // documented control/transport/DAVE path. The default build and `check`
+    // never link libdave; this step exists only when -Dlibdave-dir is supplied.
+    const voice_live_step = b.step("voice-live", "Build the live Discord voice join probe (requires -Dlibdave-dir)");
+    if (dave_native_for_live) |dave_native_module| {
+        const live_probe = b.addExecutable(.{
+            .name = "voice_live_probe",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("tests/voice/live_probe.zig"),
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .imports = &.{
+                    .{ .name = "diszig", .module = diszig },
+                    .{ .name = "voice_dave_native", .module = dave_native_module },
+                },
+            }),
+        });
+        voice_live_step.dependOn(&b.addInstallArtifact(live_probe, .{}).step);
+    } else {
+        const fail = b.addSystemCommand(&.{
+            "python",
+            "-c",
+            "import sys; print('voice-live requires -Dlibdave-dir=<extracted official libdave release>'); sys.exit(2)",
+        });
+        voice_live_step.dependOn(&fail.step);
+    }
 
     const fixture_name = if (target.result.os.tag == .windows) "worker_fixture.exe" else "worker_fixture";
     const process_options = b.addOptions();

@@ -28,7 +28,7 @@ test "driver walks hello, ready, session description and heartbeat" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
 
-    const hello = try nextEvent(&driver, &arena, "{\"op\":8,\"d\":{\"heartbeat_interval\":100,\"version\":8}}");
+    const hello = try nextEvent(&driver, &arena, "{\"op\":8,\"d\":{\"heartbeat_interval\":100,\"v\":8}}");
     switch (hello) {
         .action => |action| try std.testing.expect(action == .send_identify),
         else => return error.ExpectedAction,

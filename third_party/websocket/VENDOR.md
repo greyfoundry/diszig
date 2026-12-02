@@ -52,6 +52,12 @@ and the 52 DER trust fixtures are not copied.
    transport. This removes the pmdeflate dependency and its import entirely;
    Diszig never negotiates `permessage-deflate` (the upstream client disables
    it too).
+4. The client handshake in `src/client/client.zig` was corrected after live
+   verification: it now sends the mandatory `Host` header, appends
+   `HandshakeOpts.headers` before the terminating CRLF instead of after it,
+   keeps the generated base64 key alive for the response check, and lowercases
+   only header names (not case-sensitive `Sec-WebSocket-Accept` values).
+   These are protocol fixes, not feature changes.
 
 Nothing else in the copied files is edited. Client framing, masking,
 fragmentation, TLS and error mapping are upstream code.

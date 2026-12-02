@@ -53,6 +53,7 @@ pub const Error = error{
     RedirectRequiresResend,
     TooManyRedirects,
     TransportReadFailed,
+    UnsupportedContentEncoding,
 };
 
 pub const Client = struct {
@@ -271,7 +272,15 @@ pub const Client = struct {
         }
 
         var transfer_buffer: [64]u8 = undefined;
-        const reader = response.reader(&transfer_buffer);
+        const decompress_buffer: []u8 = switch (response.head.content_encoding) {
+            .identity => &.{},
+            .gzip, .deflate => try self.allocator.alloc(u8, std.compress.flate.max_window_len),
+            .zstd => try self.allocator.alloc(u8, std.compress.zstd.default_window_len),
+            else => return error.UnsupportedContentEncoding,
+        };
+        defer if (decompress_buffer.len > 0) self.allocator.free(decompress_buffer);
+        var decompress: std.http.Decompress = undefined;
+        const reader = response.readerDecompressing(&transfer_buffer, &decompress, decompress_buffer);
         const body = reader.allocRemaining(
             self.allocator,
             .limited(self.maxBody(options)),

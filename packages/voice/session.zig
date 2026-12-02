@@ -74,7 +74,7 @@ pub const Session = struct {
 
     pub fn onHello(self: *Session, hello: gateway.Hello) Error!Action {
         if (self.phase != .awaiting_hello and self.phase != .resuming) return error.InvalidState;
-        self.version = hello.version;
+        self.version = hello.v;
         self.heartbeat_interval_ms = hello.heartbeat_interval;
         if (self.phase == .resuming) return .send_resume;
         self.phase = .awaiting_ready;
