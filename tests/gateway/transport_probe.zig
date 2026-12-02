@@ -32,6 +32,17 @@ pub fn main(init: std.process.Init) !void {
     var stdout = std.Io.File.stdout().writer(init.io, &stdout_buffer);
     const out = &stdout.interface;
 
+    if (std.mem.eql(u8, mode, "binary")) {
+        const message = try connection.next();
+        if (message.kind != .binary) return error.ExpectedBinary;
+        try out.print("binary:{d}\n", .{message.data.len});
+        try connection.sendBinary("dave-echo");
+        const closed = try connection.next();
+        if (closed.kind == .close) try out.print("close:{?d}\n", .{closed.close_code});
+        try out.flush();
+        return;
+    }
+
     if (std.mem.eql(u8, mode, "partial") or std.mem.eql(u8, mode, "bomb")) {
         const result = connection.next();
         if (result) |message| {

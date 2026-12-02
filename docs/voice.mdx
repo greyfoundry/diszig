@@ -32,6 +32,11 @@ not a platform limitation.
   correlation in either order, endpoint normalization, Identify/Select Protocol/
   Heartbeat/Resume/Speaking/Media Sink Wants builders, JSON payload parsing and
   server binary framing. It opens no socket and sends no audio.
+- **Voice WebSocket transport**: `packages/voice/transport.zig` builds the
+  version 8 endpoint, reuses the vendored WebSocket client, supports text and
+  binary frames, and drives Hello/Ready/session-description/heartbeat/close
+  through the control state machine. UDP, live DAVE media and audio remain later
+  batches; no live voice session is claimed.
 - **Offline recovery tests**: `tests/voice/recovery.zig` covers fatal, resume and
   unknown close outcomes, finite reconnect budgets, kick/stop behaviour, secret
   clearing and the descriptive `error.UnsupportedVoice` path. These tests open no

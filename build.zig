@@ -90,14 +90,16 @@ pub fn build(b: *std.Build) void {
         },
     });
 
-    // Optional voice capability report. It intentionally has no dependencies;
-    // see packages/voice/root.zig and .private/reports/decisions/voice.md.
+    // Optional voice capability report. Control code needs only protocol; the
+    // transport submodule reuses the Gateway WebSocket boundary when referenced.
+    // See packages/voice/root.zig and .private/reports/decisions/voice.md.
     const voice = b.addModule("voice", .{
         .root_source_file = b.path("packages/voice/root.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "protocol", .module = protocol },
+            .{ .name = "gateway", .module = gateway },
         },
     });
 
@@ -579,6 +581,16 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(voice_recovery_tests).step);
+
+    const voice_transport_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/voice/transport.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "diszig", .module = diszig }},
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(voice_transport_tests).step);
 
     const public_shared_models_tests = b.addTest(.{
         .root_module = b.createModule(.{

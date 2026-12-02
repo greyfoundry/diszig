@@ -39,6 +39,11 @@ def serve(conn: socket.socket, mode: str) -> list[str]:
         # Two complete frames delivered in one TCP write.
         conn.sendall(frame(1, b"first") + frame(1, b"second"))
         notes.append("sent-two-frames-one-write")
+    elif mode == "binary":
+        conn.sendall(frame(2, b"dave"))
+        opcode, data = read_frame(conn)
+        notes.append(f"binary-echo:{opcode}:{data.decode('ascii', 'replace')}")
+        conn.sendall(frame(8, struct.pack("!H", 1000) + b"bye"))
     elif mode == "fragmented":
         conn.sendall(frame(1, b'{"op":10', fin=False))
         conn.sendall(frame(9, b"hb"))  # ping between fragments
@@ -125,6 +130,7 @@ def main() -> int:
     )
     failures += run_case("bomb", 1024, ["error:MessageTooLarge"])
     failures += run_case("server-close", 65536, ["close:1000"])
+    failures += run_case("binary", 65536, ["binary:4", "close:1000"])
 
     if failures:
         print("FAIL:", "; ".join(failures))

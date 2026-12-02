@@ -248,6 +248,19 @@ pub const Connection = struct {
         try self.client.writeText(copy);
     }
 
+    /// Sends one binary message. Voice gateways use binary frames for DAVE
+    /// opcodes; the payload is copied and zeroed for the same reason as text.
+    pub fn sendBinary(self: *Connection, payload: []const u8) !void {
+        if (self.closed) return error.Closed;
+        if (payload.len > self.max_message_bytes) return error.MessageTooLarge;
+        const copy = try self.allocator.dupe(u8, payload);
+        defer {
+            @memset(copy, 0);
+            self.allocator.free(copy);
+        }
+        try self.client.writeBin(copy);
+    }
+
     /// Best-effort close frame. Errors are ignored because the transport may
     /// already be gone; callers that need certainty should inspect `isClosed`.
     pub fn close(self: *Connection, code: ?u16, reason: []const u8) void {
