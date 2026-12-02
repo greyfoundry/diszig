@@ -52,6 +52,7 @@ const Result = struct {
     dave_welcome: bool = false,
     dave_execute: bool = false,
     dave_ready: bool = false,
+    existing_members: bool = false,
     audio_sent: bool = false,
     leave_sent: bool = false,
     received_packets: usize = 0,
@@ -180,6 +181,7 @@ const Probe = struct {
     self_text_len: usize = 0,
     remote_user: [32]u8 = @splat(0),
     remote_user_len: usize = 0,
+    existing_members: bool = false,
 
     fn deinit(self: *Probe) void {
         // Stop external readers first so teardown does not race a watchdog.
@@ -763,6 +765,7 @@ fn handleVoiceText(
                 }
             }
             try stdoutPrint(probe, "voice-live: clients connect count={d}\n", .{parsed.d.user_ids.len});
+            if (parsed.d.user_ids.len > 0) probe.existing_members = true;
         },
         @backingInt(voice.gateway.Opcode.speaking) => {
             const Speaking = struct {
@@ -874,6 +877,13 @@ fn handleDaveBinary(probe: *Probe, frame: []const u8) !void {
         .dave_mls_proposals => {
             probe.result.dave_proposals = true;
             if (!dave.epoch_prepared) return;
+            // If someone was already in the call, they own the initial group
+            // commit. Committing here races the existing member and Discord
+            // will not execute the transition. Wait for announce/welcome.
+            if (probe.existing_members) {
+                try stdoutPrint(probe, "voice-live: waiting for existing member commit\n", .{});
+                return;
+            }
             const action = dave.coordinator.onProposals(header.payload) catch return error.DaveProposalsRejected;
             switch (action) {
                 .send_commit_welcome => |bytes| {
