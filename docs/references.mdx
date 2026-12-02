@@ -19,6 +19,19 @@ The REST inventory uses [discord/discord-api-spec](https://github.com/discord/di
 
 At this pin both inputs define 250 operations and 542 model names, but five models differ. Equal counts do not imply identical semantics. The schema repository describes its input as preview-quality; presence in the schema is an inventory fact, not proof of a permitted, stable or implemented API. The docs pin and schema pin are independent baselines and must not be treated as one synchronized snapshot.
 
+## Upstream drift review (2026-12-02)
+
+- Standard and preview OpenAPI were re-fetched from `discord/discord-api-spec`
+  `main` and compared with the pin: **no operation or model drift**.
+- `discord/discord-api-docs` `main` was 5 commits ahead of the docs pin, touching
+  22 files. No endpoint removals or route changes were found.
+- Semantic changes reviewed: an additive message `actor?` user field (not yet
+  modeled), clarified OAuth2 `scope` behaviour (`bot` is not an access-token
+  scope and may produce an empty `scope`), and manual-anchor/link fixes in
+  Gateway, permission and reference pages.
+- Action: model `actor` in a future message-model batch; no endpoint wrapper
+  change is required. Do not copy upstream prose without rights review.
+
 ## Reference licensing
 
 The pinned repository's [README](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/README.md) identifies its documentation as [CC BY-SA 4.0](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/LICENSE) and code samples as [MIT](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/LICENSE-CODE), except where otherwise noted. The spec repository is [MIT licensed](https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/LICENSE). These are upstream licences, separate from Diszig's Apache-2.0 licence. This page records source metadata and links; no upstream documentation or implementation is bundled with Diszig.
