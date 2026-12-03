@@ -121,12 +121,52 @@ pub const Overwrite = struct {
     deny: u64 = 0,
 };
 
+pub const ChannelKind = enum(u16) {
+    guild_text = 0,
+    dm = 1,
+    guild_voice = 2,
+    group_dm = 3,
+    guild_category = 4,
+    guild_announcement = 5,
+    announcement_thread = 10,
+    public_thread = 11,
+    private_thread = 12,
+    guild_stage_voice = 13,
+    guild_directory = 14,
+    guild_forum = 15,
+    guild_media = 16,
+    unknown = 0xffff,
+};
+
 pub const Channel = struct {
     id: Snowflake,
     guild_id: ?Snowflake = null,
     type: ?u16 = null,
     name: ?[]u8 = null,
     overwrites: ?[]Overwrite = null,
+
+    /// Documented channel capability kind. Unknown inbound numbers stay
+    /// `.unknown` rather than being coerced into a text channel.
+    pub fn kind(self: Channel) ChannelKind {
+        const raw = self.type orelse return .unknown;
+        return std.enums.fromInt(ChannelKind, raw) orelse .unknown;
+    }
+
+    pub fn isTextLike(self: Channel) bool {
+        return switch (self.kind()) {
+            .guild_text,
+            .dm,
+            .group_dm,
+            .guild_announcement,
+            .announcement_thread,
+            .public_thread,
+            .private_thread,
+            .guild_forum,
+            .guild_media,
+            => true,
+            else => false,
+        };
+    }
 
     pub fn clone(self: Channel, allocator: std.mem.Allocator) !Channel {
         var copy = Channel{
@@ -1141,4 +1181,21 @@ test "cached role grants and revokes keep member rows owned" {
     try std.testing.expect(managers.member(guild, user).?.roles == null);
     try managers.removeCachedRole(guild, user, role, 0);
     try std.testing.expect(managers.member(guild, user).?.roles == null);
+}
+
+test "channel kinds map known numbers and reject unknown ones" {
+    const text = Channel{ .id = try Snowflake.parse("1"), .type = 0 };
+    const forum = Channel{ .id = try Snowflake.parse("1"), .type = 15 };
+    const voice = Channel{ .id = try Snowflake.parse("1"), .type = 2 };
+    const future = Channel{ .id = try Snowflake.parse("1"), .type = 99 };
+    const missing = Channel{ .id = try Snowflake.parse("1") };
+
+    try std.testing.expectEqual(ChannelKind.guild_text, text.kind());
+    try std.testing.expect(text.isTextLike());
+    try std.testing.expectEqual(ChannelKind.guild_forum, forum.kind());
+    try std.testing.expect(forum.isTextLike());
+    try std.testing.expectEqual(ChannelKind.guild_voice, voice.kind());
+    try std.testing.expect(!voice.isTextLike());
+    try std.testing.expectEqual(ChannelKind.unknown, future.kind());
+    try std.testing.expectEqual(ChannelKind.unknown, missing.kind());
 }

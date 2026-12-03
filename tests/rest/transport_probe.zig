@@ -187,6 +187,36 @@ pub fn main(init: std.process.Init) !void {
         try facade.banMember(guild, user, 0, "spam");
         try facade.unbanMember(guild, user, "appeal");
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "edit-channel")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        var edited = try facade.editChannel(channel, "{\"name\":\"renamed\"}", .{});
+        defer edited.deinit(init.gpa);
+        if (edited.kind() != .guild_text) return error.WrongKind;
+        if (facade.managers().channel(channel).?.name == null) return error.NotCached;
+        try stdout.interface.print("channel={s} textlike={}\n", .{ edited.name.?, edited.isTextLike() });
+    } else if (std.mem.eql(u8, mode, "move-channels")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        try facade.moveChannels(
+            try diszig.Snowflake.parse("1"),
+            "[{\"id\":\"2\",\"position\":1}]",
+            "reorder",
+        );
+        try stdout.interface.print("moved=ok\n", .{});
     } else if (std.mem.eql(u8, mode, "reactions")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

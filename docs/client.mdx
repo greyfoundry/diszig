@@ -142,6 +142,20 @@ facade never fabricates a ban entry. `banMember` sends the documented
 `delete_message_seconds` body field and never retries the write automatically
 after a transport error.
 
+## Channels
+
+`fetchChannel`, `editChannel`, `deleteChannel` and `moveChannels` cover the
+documented channel manager operations. `editChannel` returns the authoritative
+response and caches it; a delete tombstones the cached row. `moveChannels`
+accepts the documented bulk position body and an optional audit-log reason and
+sends one PATCH.
+
+`Managers.Channel.kind()` maps documented channel numbers to `ChannelKind`
+(`guild_text`, `guild_voice`, `public_thread`, `guild_forum`, ...). Numbers the
+SDK does not know stay `.unknown`; they are never coerced into text channels.
+`isTextLike()` groups the message-bearing kinds. Thread archive/lock and forum
+tag behavior remain explicit endpoint calls rather than implicit side effects.
+
 ## Running the facade
 
 `Client.initFromConfig` accepts the beginner `Config`: one token, intents and

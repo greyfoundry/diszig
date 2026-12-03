@@ -946,6 +946,49 @@ pub const Client = struct {
         for (ids) |id| _ = self.resources.messages.mark(id.toU64(), .deleted);
     }
 
+    /// Edits a channel and caches the authoritative response.
+    pub fn editChannel(
+        self: *Client,
+        channel_id: Snowflake,
+        json_body: []const u8,
+        options: FetchOptions,
+    ) !managers_mod.Channel {
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.channels.updateChannel(&self.rest, &path_buffer, channel_id, json_body);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.events.channels.Channel,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != channel_id.toU64()) return error.MismatchedChannel;
+
+        var value = try self.channelFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.channels.put(channel_id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Applies the documented bulk channel-position body for a guild.
+    pub fn moveChannels(self: *Client, guild_id: Snowflake, json_body: []const u8, reason: ?[]const u8) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.guilds.updateChannelPositions(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
     /// Fetches a guild over REST and caches the authoritative result.
     pub fn fetchGuild(self: *Client, guild_id: Snowflake, options: FetchOptions) !?managers_mod.Guild {
         if (options.cache and !options.force) {

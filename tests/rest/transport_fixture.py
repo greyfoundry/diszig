@@ -88,6 +88,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._read_body()
         if self.path == "/channels/2/messages/3":
             self._send(200, EDITED_MESSAGE_JSON)
+        elif self.path == "/channels/2":
+            self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"renamed"}')
+        elif self.path == "/guilds/1/channels":
+            self._send(204)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -336,6 +340,21 @@ def main():
             failures.append("current-user")
         if records[p1] != [("/users/@me", "Bearer abc"), ("/users/@me/channels", "Bearer abc")]:
             failures.append("current-user-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("edit-channel", p1)
+        if result.returncode != 0 or "channel=renamed textlike=true" not in result.stdout:
+            failures.append("edit-channel")
+        if records[p1] != [("/channels/2", "Bearer abc")]:
+            failures.append("edit-channel-path")
+
+        records[p1] = []
+        result = run("move-channels", p1)
+        if result.returncode != 0 or "moved=ok" not in result.stdout:
+            failures.append("move-channels")
+        if records[p1] != [("/guilds/1/channels", "Bearer abc")]:
+            failures.append("move-channels-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []
