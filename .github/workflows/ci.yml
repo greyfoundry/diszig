@@ -60,9 +60,9 @@ jobs:
           zig version
           zig fmt --check $(git ls-files '*.zig')
           zig build check
-          zig build test -Doptimize=ReleaseSafe
+          zig build test -Doptimize=safe
           for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-macos aarch64-macos aarch64-windows-gnu; do
-            zig build cross-check "-Dtarget=$target" -Doptimize=ReleaseSafe
+            zig build cross-check "-Dtarget=$target" -Doptimize=safe
           done
 
   voice-native:

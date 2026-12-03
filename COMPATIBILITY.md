@@ -6,7 +6,7 @@ Compiler checks are enforced by `python tools/check_compiler.py`; `--advisory` r
 
 ## Verified compiler facts
 
-The official x86-64 Windows archive for 0.17.1 was checked against the SHA-256 in the download index and its minisign signature was verified. A focused probe using the installed standard library passes in Debug and ReleaseSafe on Windows 11 x86-64. The root package and its protocol module also build and pass `zig build test` in both modes on that host, and an external package consumer imports the root module.
+The official x86-64 Windows archive for 0.17.1 was checked against the SHA-256 in the download index and its minisign signature was verified. A focused probe using the installed standard library passes in Debug and `-Doptimize=safe` on Windows 11 x86-64. The root package and its protocol module also build and pass `zig build test` in both modes on that host, and an external package consumer imports the root module.
 
 This establishes compiler usability for the first implementation slice. It does not establish a supported compiler range, Linux or macOS runtime support, ARM64 support, CI coverage or live Discord behaviour.
 
@@ -14,7 +14,7 @@ This establishes compiler usability for the first implementation slice. It does 
 
 | Target | Evidence |
 | --- | --- |
-| Windows 11 x86-64 | Native Debug/ReleaseSafe tests, package fetch, HTTP transport fixture, benchmarks |
+| Windows 11 x86-64 | Native Debug/`safe` tests, package fetch, HTTP transport fixture, benchmarks |
 | Ubuntu x86-64 | Hosted CI tests, fixtures, package/transport gates |
 | Windows x86-64 (CI) | Hosted CI tests, fixtures, package/transport gates |
 | Linux x86-64/aarch64, macOS x86-64/aarch64, Windows aarch64 | Compile-only `cross-check` of protocol and REST modules |

@@ -14,7 +14,9 @@ Each surface tracks these independently:
 - **Typed**: a real public type or function exists.
 - **Raw**: a documented raw request/event path exists. Raw support is not typed
   parity.
-- **Tested**: a test file exists and contains an executable test block.
+- **Tested**: a test declaration is collected by `zig build test` (core) or by
+  an explicitly documented feature-gated step, and it executes. A test file
+  that is never built is not tested.
 - **Documented**: a public documentation page or contract exists.
 - **Live verified**: an authorized test against Discord succeeded. This requires
   a date, authorization reference, exact artifact and result.

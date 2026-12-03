@@ -5,3 +5,11 @@ title: 'Contributing'
 Keep changes focused and talk to maintainers before starting substantial architectural work. Read and test the full diff, especially when using a coding assistant. Include relevant protocol references, regression tests, compiler version and limitations in your pull request.
 
 AI-assisted work is welcome and material assistance should be disclosed. Human review is required before merge. The repository's CONTRIBUTING.md and AI_POLICY.md define the full policy. Security issues should be reported privately using SECURITY.md.
+
+## Tests
+
+`zig build test` is the normal gate. Core package roots aggregate their inline
+tests with `std.testing.refAllDecls`; a module root alone collects none because
+Zig does not descend into imports for tests. Put public-surface tests under
+`tests/` and wire the file into `test_step`. Optional native voice probes are
+separate `voice-*` steps and must not enter the default graph.

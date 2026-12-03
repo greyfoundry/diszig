@@ -2,7 +2,11 @@
 title: 'Compatibility'
 ---
 
-Zig 0.17.1 is the initial research baseline. The actual compiler support range will be established by tested builds and examples. Linux, Windows and macOS on x86-64 and ARM64 are targets, not verified support claims. A focused standard-library probe and the root package's unit tests currently pass in Debug and ReleaseSafe on Windows 11 x86-64; that is build evidence for one host, not SDK platform support.
+Zig 0.17.1 is the initial research baseline. The actual compiler support range will be established by tested builds and examples. Linux, Windows and macOS on x86-64 and ARM64 are targets, not verified support claims. A focused standard-library probe and the root package's unit tests currently pass in Debug and `-Doptimize=safe` on Windows 11 x86-64; that is build evidence for one host, not SDK platform support.
+
+## Test discovery
+
+`zig build test` collects each core package's inline tests through a `std.testing.refAllDecls` aggregator in the package root, plus the public tests under `tests/`. A module root alone collects none because Zig does not descend into imports for tests. Optional native voice probes (`voice-probe`, `voice-audio-probe`, `voice-live`) are separate steps and require an explicit `-Dlibdave-dir` or `-Dopus-dir`; the normal gate never links them. Canonical optimize spellings in Zig 0.17.1 are `debug`, `safe`, `fast` and `small`.
 
 ## Discord REST versions
 
@@ -17,14 +21,14 @@ Selecting a version never changes Gateway, Voice, DAVE, OpenAPI or Diszig SDK ve
 
 | Target | Evidence |
 | --- | --- |
-| Windows 11 x86-64 | Native Debug/ReleaseSafe tests, package fetch, HTTP transport fixture |
+| Windows 11 x86-64 | Native Debug/`safe` tests, package fetch, HTTP transport fixture |
 | Ubuntu x86-64 | Hosted CI tests and package/transport gates |
 | Windows x86-64 (CI) | Hosted CI tests and package/transport gates |
 | Linux x86-64/aarch64, macOS x86-64/aarch64, Windows aarch64 | Compile-only `cross-check` of protocol and REST modules |
 | Live Discord | Not tested |
 | libdave v1.3.0 ABI probe | Windows x86-64 only, 2026-11-27: protocol 1 with a generated MLS key package |
 | Opus v1.5.2 probe | Windows x86-64 only, 2026-11-27: 20 ms frame encoded to 3 bytes and decoded to 1920 samples |
-| Voice transport | Not implemented; offline recovery tests only, no platform claim |
+| Voice transport | Optional WS/UDP/DAVE/Opus components; live join and encrypted send recorded. Receive/decrypt, move/rejoin and non-Windows packaging are unverified. |
 
 Compile-only targets are not runtime support claims. No macOS or ARM64 native run has been made.
 
