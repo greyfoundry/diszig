@@ -90,10 +90,11 @@ reconnect storm is verified. The user reviewed the completed work on 2026-12-02 
 
 ## Independent review and test discovery (2026-12-03)
 
-The clean Debug gate executes 933 tests on Windows x86-64 with Zig 0.17.1:
-932 passed and 1 skipped. The skipped case is the UDP loopback timeout test,
-because Zig 0.17.1 returns `ConcurrencyUnavailable` for `net_receive`
-concurrent batches on Windows; Windows voice receive remains unverified.
+The clean Debug and safe gates each execute 932 tests on Windows x86-64 with
+Zig 0.17.1: 931 passed and 1 skipped. The skipped case is the UDP loopback
+timeout test, because Zig 0.17.1 returns `ConcurrencyUnavailable` for
+`net_receive` concurrent batches on Windows; Windows voice receive remains
+unverified.
 
 Core package roots aggregate their inline tests with
 `std.testing.refAllDecls`; public tests under `tests/` are wired individually.
