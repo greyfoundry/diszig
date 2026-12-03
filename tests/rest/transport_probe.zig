@@ -219,6 +219,29 @@ pub fn main(init: std.process.Init) !void {
             facade.timeoutMember(guild, user, "not-a-time"),
         );
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "soundboard")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const channel = try diszig.Snowflake.parse("2");
+        const sound_id = try diszig.Snowflake.parse("8");
+
+        var list = try facade.listGuildSounds(guild);
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongSoundCount;
+        if (!std.mem.eql(u8, list.items[0].name.?, "bell")) return error.WrongSoundName;
+
+        var one = (try facade.fetchGuildSound(guild, sound_id)) orelse return error.MissingSound;
+        defer one.deinit(init.gpa);
+
+        try facade.sendSound(channel, sound_id, guild);
+        try stdout.interface.print("sounds={d}\n", .{list.items.len});
     } else if (std.mem.eql(u8, mode, "emoji")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

@@ -142,6 +142,15 @@ collections; `GUILD_UPDATE` normally omits them, so a partial update does not
 clear or invent rows. Server-side enforcement, role hierarchy, 2FA and owner
 rules still apply.
 
+## Soundboard
+
+`listGuildSounds` returns an owned `client.Managers.SoundboardSounds` container
+(free it with `deinit`), `fetchGuildSound` returns one owned sound or null, and
+`sendSound` posts the documented `/send-soundboard-sound` body with an optional
+source guild id. Sound data is not cached. Sending is non-idempotent and is
+never retried automatically after a transport error; Discord still enforces the
+voice-channel and permission checks.
+
 ## Emoji
 
 `fetchGuildEmoji`, `createGuildEmoji` and `deleteGuildEmoji` return owned

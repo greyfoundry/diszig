@@ -121,6 +121,45 @@ pub const Overwrite = struct {
     deny: u64 = 0,
 };
 
+pub const SoundboardSound = struct {
+    sound_id: Snowflake,
+    name: ?[]u8 = null,
+    volume: f64 = 1.0,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]u8 = null,
+    available: bool = false,
+    guild_id: ?Snowflake = null,
+
+    pub fn clone(self: SoundboardSound, allocator: std.mem.Allocator) !SoundboardSound {
+        var copy = SoundboardSound{
+            .sound_id = self.sound_id,
+            .volume = self.volume,
+            .emoji_id = self.emoji_id,
+            .available = self.available,
+            .guild_id = self.guild_id,
+        };
+        errdefer copy.deinit(allocator);
+        copy.name = try cloneText(allocator, self.name);
+        copy.emoji_name = try cloneText(allocator, self.emoji_name);
+        return copy;
+    }
+
+    pub fn deinit(self: *SoundboardSound, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        freeText(allocator, &self.emoji_name);
+        self.* = undefined;
+    }
+};
+
+pub const SoundboardSounds = struct {
+    items: []SoundboardSound,
+
+    pub fn deinit(self: SoundboardSounds, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
+    }
+};
+
 pub const Emoji = struct {
     id: Snowflake,
     name: ?[]u8 = null,

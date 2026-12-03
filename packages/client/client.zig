@@ -1093,6 +1093,96 @@ pub const Client = struct {
         return value;
     }
 
+    /// Lists guild soundboard sounds as an owned snapshot list.
+    pub fn listGuildSounds(self: *Client, guild_id: Snowflake) !managers_mod.SoundboardSounds {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.soundboard.listSounds(&self.rest, &path_buffer, guild_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            struct { items: []const protocol.models.voice_control.SoundboardSoundResponse },
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.SoundboardSound, parsed.value.items.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value.items, 0..) |wire, index| {
+            items[index] = try self.soundFromWire(wire);
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    /// Fetches one guild soundboard sound. A missing sound returns null.
+    pub fn fetchGuildSound(
+        self: *Client,
+        guild_id: Snowflake,
+        sound_id: Snowflake,
+    ) !?managers_mod.SoundboardSound {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.soundboard.getSound(&self.rest, &path_buffer, guild_id, sound_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.voice_control.SoundboardSoundResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.sound_id.toU64() != sound_id.toU64()) return error.MismatchedSound;
+        return try self.soundFromWire(parsed.value);
+    }
+
+    /// Plays a sound in a voice channel. The request is non-idempotent and is
+    /// never retried automatically after a transport error.
+    pub fn sendSound(self: *Client, channel_id: Snowflake, sound_id: Snowflake, source_guild_id: ?Snowflake) !void {
+        var body_buffer: [128]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&body_buffer);
+        try writer.print("{{\"sound_id\":\"{d}\"", .{sound_id.toU64()});
+        if (source_guild_id) |guild| {
+            try writer.print(",\"source_guild_id\":\"{d}\"", .{guild.toU64()});
+        }
+        try writer.writeByte('}');
+
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.soundboard.sendSound(
+            &self.rest,
+            &path_buffer,
+            channel_id,
+            writer.buffered(),
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    fn soundFromWire(
+        self: *Client,
+        wire: protocol.models.voice_control.SoundboardSoundResponse,
+    ) !managers_mod.SoundboardSound {
+        var value = managers_mod.SoundboardSound{
+            .sound_id = wire.sound_id,
+            .volume = wire.volume,
+            .emoji_id = wire.emoji_id,
+            .available = wire.available,
+            .guild_id = wire.guild_id,
+        };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, wire.name);
+        if (wire.emoji_name) |name| value.emoji_name = try self.allocator.dupe(u8, name);
+        return value;
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,

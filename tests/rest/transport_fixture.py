@@ -39,6 +39,11 @@ EMOJI_JSON = (
     b'"animated":false,"available":true}'
 )
 
+SOUND_JSON = (
+    b'{"name":"bell","sound_id":"8","volume":0.8,"emoji_id":null,"emoji_name":"bell",'
+    b'"available":true,"guild_id":"1"}'
+)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -87,6 +92,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, ROLE_JSON)
         elif self.path == "/guilds/1/emojis":
             self._send(200, EMOJI_JSON)
+        elif self.path == "/channels/2/send-soundboard-sound":
+            self._send(204)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -210,6 +217,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             )
         elif self.path == "/guilds/1/emojis/8":
             self._send(200, EMOJI_JSON)
+        elif self.path == "/guilds/1/soundboard-sounds":
+            self._send(200, b'{"items":[' + SOUND_JSON + b"]}")
+        elif self.path == "/guilds/1/soundboard-sounds/8":
+            self._send(200, SOUND_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -403,6 +414,18 @@ def main():
             failures.append("reply-mentions")
         if records[p1] != [("/channels/2/messages", "Bearer abc")]:
             failures.append("reply-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("soundboard", p1)
+        if result.returncode != 0 or "sounds=1" not in result.stdout:
+            failures.append("soundboard")
+        if records[p1] != [
+            ("/guilds/1/soundboard-sounds", "Bearer abc"),
+            ("/guilds/1/soundboard-sounds/8", "Bearer abc"),
+            ("/channels/2/send-soundboard-sound", "Bearer abc"),
+        ]:
+            failures.append("soundboard-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []
