@@ -131,6 +131,17 @@ so applications must populate those caches from role/member/channel events or
 their own REST fetch before relying on computed permissions. Server-side
 enforcement, role hierarchy, 2FA and owner rules still apply.
 
+## Member moderation
+
+`addMemberRole` and `removeMemberRole` call the documented role routes and then
+mirror the change in the cached member row when one exists. A missing cached
+member is a no-op for the cache; the REST result stays authoritative.
+`kickMember` tombstones a cached member, and `banMember`/`unbanMember` call the
+ban routes with the optional audit-log reason. Ban lists are not cached, so the
+facade never fabricates a ban entry. `banMember` sends the documented
+`delete_message_seconds` body field and never retries the write automatically
+after a transport error.
+
 ## Running the facade
 
 `Client.initFromConfig` accepts the beginner `Config`: one token, intents and

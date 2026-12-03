@@ -741,6 +741,81 @@ pub const Client = struct {
         _ = self.resources.channels.mark(channel_id.toU64(), .deleted);
     }
 
+    /// Grants a role and mirrors the change in the cached member when present.
+    pub fn addMemberRole(self: *Client, guild_id: Snowflake, user_id: Snowflake, role_id: Snowflake) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.members.addMemberRole(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            user_id,
+            role_id,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        try self.resources.addCachedRole(guild_id, user_id, role_id, self.nowMs());
+    }
+
+    /// Revokes a role and mirrors the change in the cached member when present.
+    pub fn removeMemberRole(self: *Client, guild_id: Snowflake, user_id: Snowflake, role_id: Snowflake) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.members.deleteMemberRole(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            user_id,
+            role_id,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        try self.resources.removeCachedRole(guild_id, user_id, role_id, self.nowMs());
+    }
+
+    /// Kicks a member and tombstones a cached row.
+    pub fn kickMember(self: *Client, guild_id: Snowflake, user_id: Snowflake) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.members.deleteMember(&self.rest, &path_buffer, guild_id, user_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        _ = self.resources.members.mark(managers_mod.memberKeyFor(guild_id, user_id), .deleted);
+    }
+
+    /// Bans a member. `delete_message_seconds` is the documented window; the
+    /// ban list is not cached by the facade.
+    pub fn banMember(
+        self: *Client,
+        guild_id: Snowflake,
+        user_id: Snowflake,
+        delete_message_seconds: u64,
+        reason: ?[]const u8,
+    ) !void {
+        var body_buffer: [96]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&body_buffer);
+        try writer.print("{{\"delete_message_seconds\":{d}}}", .{delete_message_seconds});
+
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.bans.createBan(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            user_id,
+            writer.buffered(),
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        _ = self.resources.members.mark(managers_mod.memberKeyFor(guild_id, user_id), .deleted);
+    }
+
+    /// Lifts a guild ban and clears any cached tombstone for the member.
+    pub fn unbanMember(self: *Client, guild_id: Snowflake, user_id: Snowflake, reason: ?[]const u8) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.bans.deleteBan(&self.rest, &path_buffer, guild_id, user_id, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        _ = self.resources.members.remove(managers_mod.memberKeyFor(guild_id, user_id));
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,

@@ -158,6 +158,35 @@ pub fn main(init: std.process.Init) !void {
         var dm = try facade.createDm(me.id, .{});
         defer dm.deinit(init.gpa);
         try stdout.interface.print("me={s} dm={d}\n", .{ me.username.?, dm.id.toU64() });
+    } else if (std.mem.eql(u8, mode, "moderation")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const user = try diszig.Snowflake.parse("1");
+        const role = try diszig.Snowflake.parse("3");
+
+        var member = (try facade.fetchMember(guild, user, .{})) orelse return error.MissingMember;
+        defer member.deinit(init.gpa);
+
+        try facade.addMemberRole(guild, user, role);
+        const after_add = facade.managers().member(guild, user).?.roles orelse return error.RoleNotCached;
+        if (after_add.len != 1 or after_add[0].toU64() != role.toU64()) return error.WrongCachedRole;
+
+        try facade.removeMemberRole(guild, user, role);
+        if (facade.managers().member(guild, user).?.roles != null) return error.RoleNotRemoved;
+
+        try facade.kickMember(guild, user);
+        if (facade.managers().memberStatus(guild, user, 0) != diszig.client.cache.Lookup.deleted) return error.KickNotTombstoned;
+
+        try facade.banMember(guild, user, 0, "spam");
+        try facade.unbanMember(guild, user, "appeal");
+        try stdout.interface.print("moderation=ok\n", .{});
     } else if (std.mem.eql(u8, mode, "reactions")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

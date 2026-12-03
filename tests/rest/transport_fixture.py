@@ -73,7 +73,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_PUT(self):
         self._begin()
         self._read_body()
-        if self.path in ("/channels/2/messages/3/reactions/ok/@me", "/channels/2/messages/pins/3"):
+        if self.path in (
+            "/channels/2/messages/3/reactions/ok/@me",
+            "/channels/2/messages/pins/3",
+            "/guilds/1/members/1/roles/3",
+            "/guilds/1/bans/1",
+        ):
             self._send(204)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
@@ -88,7 +93,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         self._begin()
-        if self.path in ("/channels/2/messages/3", "/channels/2/messages/3/reactions/ok/@me", "/channels/2/messages/pins/3"):
+        if self.path in (
+            "/channels/2/messages/3",
+            "/channels/2/messages/3/reactions/ok/@me",
+            "/channels/2/messages/pins/3",
+            "/guilds/1/members/1/roles/3",
+            "/guilds/1/members/1",
+            "/guilds/1/bans/1",
+        ):
             self._send(204)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
@@ -324,6 +336,21 @@ def main():
             failures.append("current-user")
         if records[p1] != [("/users/@me", "Bearer abc"), ("/users/@me/channels", "Bearer abc")]:
             failures.append("current-user-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("moderation", p1)
+        if result.returncode != 0 or "moderation=ok" not in result.stdout:
+            failures.append("moderation")
+        if records[p1] != [
+            ("/guilds/1/members/1", "Bearer abc"),
+            ("/guilds/1/members/1/roles/3", "Bearer abc"),
+            ("/guilds/1/members/1/roles/3", "Bearer abc"),
+            ("/guilds/1/members/1", "Bearer abc"),
+            ("/guilds/1/bans/1", "Bearer abc"),
+            ("/guilds/1/bans/1", "Bearer abc"),
+        ]:
+            failures.append("moderation-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

@@ -344,6 +344,69 @@ pub const Managers = struct {
         self.members.put(memberKey(value.guild_id, value.user_id), value, .present, now_ms);
     }
 
+    /// Adds a role id to a cached member after a successful REST role grant.
+    /// A missing member is a no-op: the cache never invents a row.
+    pub fn addCachedRole(
+        self: *Managers,
+        guild_id: Snowflake,
+        user_id: Snowflake,
+        role_id: Snowflake,
+        now_ms: u64,
+    ) !void {
+        const key = memberKey(guild_id, user_id);
+        const current = self.members.get(key) orelse return;
+        if (current.roles) |roles| {
+            for (roles) |cached_role| if (cached_role.toU64() == role_id.toU64()) return;
+        }
+
+        var copy = try current.clone(self.allocator);
+        errdefer copy.deinit(self.allocator);
+        const existing = copy.roles orelse &.{};
+        const roles = try self.allocator.alloc(Snowflake, existing.len + 1);
+        @memcpy(roles[0..existing.len], existing);
+        roles[existing.len] = role_id;
+        if (copy.roles) |old| self.allocator.free(old);
+        copy.roles = roles;
+        self.members.put(key, copy, .present, now_ms);
+    }
+
+    /// Removes a role id from a cached member. A missing member or role is a
+    /// no-op; the REST result is still authoritative.
+    pub fn removeCachedRole(
+        self: *Managers,
+        guild_id: Snowflake,
+        user_id: Snowflake,
+        role_id: Snowflake,
+        now_ms: u64,
+    ) !void {
+        const key = memberKey(guild_id, user_id);
+        const current = self.members.get(key) orelse return;
+        const existing = current.roles orelse return;
+
+        var index: ?usize = null;
+        for (existing, 0..) |cached_role, i| {
+            if (cached_role.toU64() == role_id.toU64()) {
+                index = i;
+                break;
+            }
+        }
+        const remove_at = index orelse return;
+
+        var copy = try current.clone(self.allocator);
+        errdefer copy.deinit(self.allocator);
+        if (existing.len == 1) {
+            self.allocator.free(copy.roles.?);
+            copy.roles = null;
+        } else {
+            const roles = try self.allocator.alloc(Snowflake, existing.len - 1);
+            @memcpy(roles[0..remove_at], existing[0..remove_at]);
+            @memcpy(roles[remove_at..], existing[remove_at + 1 ..]);
+            self.allocator.free(copy.roles.?);
+            copy.roles = roles;
+        }
+        self.members.put(key, copy, .present, now_ms);
+    }
+
     /// Computes the documented effective permissions for a cached member in a
     /// cached channel. Every role id on the member must resolve in the role
     /// cache; a partial role list returns `error.IncompleteMember` instead of
@@ -582,6 +645,11 @@ pub const Managers = struct {
 
 fn memberKey(guild_id: Snowflake, user_id: Snowflake) u128 {
     return (@as(u128, guild_id.toU64()) << 64) | @as(u128, user_id.toU64());
+}
+
+/// Public form of the member cache key for callers that manage tombstones.
+pub fn memberKeyFor(guild_id: Snowflake, user_id: Snowflake) u128 {
+    return memberKey(guild_id, user_id);
 }
 
 fn channelGuildMatches(guild_id: *const u64, value: *const Channel) bool {
@@ -1047,4 +1115,30 @@ test "guild owners receive the known permission mask" {
 
     const effective = try managers.effectivePermissions(guild_id, try Snowflake.parse("9"), user_id, 0);
     try std.testing.expectEqual(permissions.known_mask, effective.bits);
+}
+
+test "cached role grants and revokes keep member rows owned" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+
+    const guild = try Snowflake.parse("1");
+    const user = try Snowflake.parse("2");
+    const role = try Snowflake.parse("3");
+
+    try managers.addCachedRole(guild, user, role, 0);
+    try std.testing.expect(managers.member(guild, user) == null);
+
+    managers.storeMember(.{ .guild_id = guild, .user_id = user }, 0);
+    try managers.addCachedRole(guild, user, role, 0);
+    try managers.addCachedRole(guild, user, role, 0);
+    try std.testing.expectEqual(@as(usize, 1), managers.member(guild, user).?.roles.?.len);
+    try std.testing.expectEqual(role.toU64(), managers.member(guild, user).?.roles.?[0].toU64());
+
+    try managers.removeCachedRole(guild, user, try Snowflake.parse("9"), 0);
+    try std.testing.expect(managers.member(guild, user).?.roles != null);
+
+    try managers.removeCachedRole(guild, user, role, 0);
+    try std.testing.expect(managers.member(guild, user).?.roles == null);
+    try managers.removeCachedRole(guild, user, role, 0);
+    try std.testing.expect(managers.member(guild, user).?.roles == null);
 }
