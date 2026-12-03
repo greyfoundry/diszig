@@ -1012,6 +1012,31 @@ pub const Client = struct {
         _ = self.resources.roles.mark(role_id.toU64(), .deleted);
     }
 
+    /// Fetches a ban entry. A missing ban returns null; the ban list is not
+    /// cached by the facade.
+    pub fn fetchBan(self: *Client, guild_id: Snowflake, user_id: Snowflake) !?managers_mod.Ban {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.bans.getBan(&self.rest, &path_buffer, guild_id, user_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildBanResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.user.id.toU64() != user_id.toU64()) return error.MismatchedUser;
+
+        var value = managers_mod.Ban{ .user_id = parsed.value.user.id };
+        errdefer value.deinit(self.allocator);
+        value.username = try self.allocator.dupe(u8, parsed.value.user.username);
+        if (parsed.value.reason) |reason| value.reason = try self.allocator.dupe(u8, reason);
+        return value;
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,

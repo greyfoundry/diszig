@@ -170,7 +170,9 @@ facade never fabricates a ban entry. `banMember` sends the documented
 `delete_message_seconds` body field and never retries the write automatically
 after a transport error. `timeoutMember` applies or clears
 `communication_disabled_until`, rejects non-ISO8601 input before sending, and
-refreshes the cached member from the response.
+refreshes the cached member from the response. `fetchBan` returns an owned
+`client.Managers.Ban` (user id, username, reason) or null for a missing ban;
+ban lists stay uncached so nothing is fabricated locally.
 
 ## Channels
 

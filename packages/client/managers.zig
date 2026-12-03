@@ -121,6 +121,26 @@ pub const Overwrite = struct {
     deny: u64 = 0,
 };
 
+pub const Ban = struct {
+    user_id: Snowflake,
+    username: ?[]u8 = null,
+    reason: ?[]u8 = null,
+
+    pub fn clone(self: Ban, allocator: std.mem.Allocator) !Ban {
+        var copy = Ban{ .user_id = self.user_id };
+        errdefer copy.deinit(allocator);
+        copy.username = try cloneText(allocator, self.username);
+        copy.reason = try cloneText(allocator, self.reason);
+        return copy;
+    }
+
+    pub fn deinit(self: *Ban, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.username);
+        freeText(allocator, &self.reason);
+        self.* = undefined;
+    }
+};
+
 pub const ChannelKind = enum(u16) {
     guild_text = 0,
     dm = 1,

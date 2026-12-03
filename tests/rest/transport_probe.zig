@@ -219,6 +219,21 @@ pub fn main(init: std.process.Init) !void {
             facade.timeoutMember(guild, user, "not-a-time"),
         );
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "ban-lookup")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        var ban = (try facade.fetchBan(guild, try diszig.Snowflake.parse("1"))) orelse return error.MissingBan;
+        defer ban.deinit(init.gpa);
+        if (!std.mem.eql(u8, ban.reason.?, "spam")) return error.WrongBanReason;
+        if (try facade.fetchBan(guild, try diszig.Snowflake.parse("2")) != null) return error.UnexpectedBan;
+        try stdout.interface.print("ban={s}\n", .{ban.username.?});
     } else if (std.mem.eql(u8, mode, "roles")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

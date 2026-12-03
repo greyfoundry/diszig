@@ -195,6 +195,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             )
         elif self.path == "/guilds/1/roles/3":
             self._send(200, ROLE_JSON)
+        elif self.path == "/guilds/1/bans/1":
+            self._send(
+                200,
+                b'{"user":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"reason":"spam"}',
+            )
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -388,6 +393,14 @@ def main():
             failures.append("reply-mentions")
         if records[p1] != [("/channels/2/messages", "Bearer abc")]:
             failures.append("reply-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("ban-lookup", p1)
+        if result.returncode != 0 or "ban=tester" not in result.stdout:
+            failures.append("ban-lookup")
+        if records[p1] != [("/guilds/1/bans/1", "Bearer abc"), ("/guilds/1/bans/2", "Bearer abc")]:
+            failures.append("ban-lookup-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []
