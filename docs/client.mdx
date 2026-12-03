@@ -57,8 +57,9 @@ versions or retry ambiguous writes.
 `client.Managers` owns fixed-capacity caches for users, guilds, channels,
 members, messages and roles. Each cache is bounded at construction, evicts the
 least-recently-used entry on insert, and never allocates or performs I/O during
-a read. A miss returns `.miss` and null; it never fetches from REST. Fetching
-is an explicit caller action using the existing endpoint contracts.
+a read. A miss returns `.miss` and null; it never fetches from REST implicitly.
+Fetching is an explicit caller action through the facade helpers below or the
+endpoint contracts directly.
 
 `client.cache.Lookup` distinguishes `miss`, `present`, `partial`,
 `deleted`, `unavailable` and `stale`. Deleted and unavailable entries are
@@ -85,6 +86,55 @@ an absent field is preserved, `clear` stores explicit null and `value`
 replaces it. Caches are resource-type scoped; the message cache is globally
 bounded rather than a per-channel ring, and automatic REST refreshing is not
 performed.
+
+## Fetch helpers
+
+The facade offers typed fetch helpers over the same endpoint contracts:
+`fetchUser`, `fetchCurrentUser`, `fetchMember`, `fetchGuild`, `fetchChannel`
+and `fetchMessage`. Every fetch takes `FetchOptions`:
+
+- `cache = true` returns a cached present row without a request.
+- `force = true` ignores the cached row and performs the request.
+- `cache = false` performs the request but does not write the cache.
+
+A `404` returns `null`; other non-2xx statuses return
+`error.UnexpectedStatus`. Returned values own their strings and must be
+deinitialized with the client allocator. Authoritative responses promote the
+cache entry to `.present`.
+
+Message and channel mutations are explicit as well: `sendMessage`,
+`editMessage`, `deleteMessage`, `deleteChannel`, `react`, `removeReaction`,
+`pinMessage`, `unpinMessage`, `crosspostMessage` and `bulkDeleteMessages`.
+`deleteMessage` and `deleteChannel` tombstone a cached row so a later lookup
+reports `.deleted` instead of `.miss`. `bulkDeleteMessages` rejects fewer than
+two ids, more than 100 ids, duplicates and messages older than two weeks
+before sending any request. Pins use the current `/messages/pins` route; the
+legacy route is only used by callers that ask for it directly.
+
+`createDm` opens the direct-message channel and caches the channel row. The
+facade never sends a DM automatically.
+
+## Running the facade
+
+`Client.initFromConfig` accepts the beginner `Config`: one token, intents and
+the default Gateway URL. It validates the token shape, rejects privileged
+intents unless `allow_privileged` is set, and derives the same `Options` the
+explicit constructor uses.
+
+`run` is the blocking loop: it starts the owned dispatch worker when needed,
+pumps the Gateway and dispatches decoded events. It returns normally on close
+or `stop`; a reconnect decision is surfaced as `error.ReconnectRequired`
+instead of reconnecting silently. `stop` is a one-way flag read between pumps;
+it never interrupts a handler already running.
+
+When `startDispatch` is called the client owns one bounded worker that drains
+the dispatch queue; `Options.dispatch_capacity` fixes the queue size and
+`Options.handler_error` receives handler errors instead of losing them. The
+worker does not spawn extra threads and `stopDispatch`/`deinit` drain and join
+it. The client must not move after `startDispatch`. Heartbeats run
+independently of handler execution, so a slow handler delays dispatch but not
+keepalive. Synchronous `pump` remains the default mode and returns handler
+errors to its caller.
 
 
 ## Focused command dispatch

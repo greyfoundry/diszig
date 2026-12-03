@@ -278,7 +278,7 @@ pub const Client = struct {
     }
 
     fn nowMs(self: *Client) u64 {
-        const ns = std.Io.Timestamp.now(self.io, .awake).nanoseconds;
+        const ns = std.Io.Timestamp.now(self.io, .real).nanoseconds;
         if (ns <= 0) return 0;
         return @intCast(@divTrunc(ns, std.time.ns_per_ms));
     }
@@ -464,6 +464,14 @@ pub const Client = struct {
         self.stop_requested.store(true, .release);
     }
 
+    fn userFromWire(self: *Client, wire: protocol.models.users.UserResponse) !managers_mod.User {
+        var value = managers_mod.User{ .id = wire.id, .bot = wire.bot };
+        errdefer value.deinit(self.allocator);
+        value.username = try self.allocator.dupe(u8, wire.username);
+        if (wire.global_name) |name| value.global_name = try self.allocator.dupe(u8, name);
+        return value;
+    }
+
     /// Fetches a user over REST. A cached present user is returned unless
     /// `force` is set; an authoritative response promotes the cache. The
     /// returned value is owned by the caller and must be deinitialized.
@@ -487,15 +495,61 @@ pub const Client = struct {
         defer parsed.deinit();
         if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedUser;
 
-        var value = managers_mod.User{ .id = parsed.value.id, .bot = parsed.value.bot };
-        errdefer value.deinit(self.allocator);
-        value.username = try self.allocator.dupe(u8, parsed.value.username);
-        if (parsed.value.global_name) |name| value.global_name = try self.allocator.dupe(u8, name);
-
+        var value = try self.userFromWire(parsed.value);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
         self.resources.users.put(id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Fetches the token owner (`/users/@me`) and caches it under its own id.
+    pub fn fetchCurrentUser(self: *Client, options: FetchOptions) !managers_mod.User {
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.users.getCurrent(&self.rest, &path_buffer);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.users.UserResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        var value = try self.userFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.users.put(value.id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Opens (or returns) the direct-message channel with a recipient.
+    pub fn createDm(self: *Client, recipient_id: Snowflake, options: FetchOptions) !managers_mod.Channel {
+        var path_buffer: [64]u8 = undefined;
+        var id_buffer: [20]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&id_buffer);
+        try writer.print("{{\"recipient_id\":\"{d}\"}}", .{recipient_id.toU64()});
+
+        var response = try rest.endpoints.users.createDm(&self.rest, &path_buffer, writer.buffered());
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.events.channels.Channel,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        var value = try self.channelFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.channels.put(value.id.toU64(), value, .present, self.nowMs());
         return snapshot;
     }
 
@@ -673,6 +727,136 @@ pub const Client = struct {
         defer response.deinit();
         if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
         _ = self.resources.channels.mark(channel_id.toU64(), .deleted);
+    }
+
+    /// Fetches a guild member over REST and caches the authoritative result.
+    pub fn fetchMember(
+        self: *Client,
+        guild_id: Snowflake,
+        user_id: Snowflake,
+        options: FetchOptions,
+    ) !?managers_mod.Member {
+        if (options.cache and !options.force) {
+            if (self.resources.member(guild_id, user_id)) |cached| return try cached.clone(self.allocator);
+        }
+
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.members.getMember(&self.rest, &path_buffer, guild_id, user_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildMemberResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.user.id.toU64() != user_id.toU64()) return error.MismatchedMember;
+
+        var value = managers_mod.Member{ .guild_id = guild_id, .user_id = user_id };
+        errdefer value.deinit(self.allocator);
+        if (parsed.value.nick) |nick| value.nick = .{ .value = try self.allocator.dupe(u8, nick) };
+
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.storeMember(value, self.nowMs());
+        return snapshot;
+    }
+
+    /// Adds the current user's reaction to a message. `emoji` uses the
+    /// documented `name:id` form for custom emoji.
+    pub fn react(self: *Client, channel_id: Snowflake, message_id: Snowflake, emoji: []const u8) !void {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.reactions.putOwn(&self.rest, &path_buffer, channel_id, message_id, emoji);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Removes the current user's reaction from a message.
+    pub fn removeReaction(self: *Client, channel_id: Snowflake, message_id: Snowflake, emoji: []const u8) !void {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.reactions.deleteOwn(&self.rest, &path_buffer, channel_id, message_id, emoji);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Pins a message using the current (non-legacy) pin route.
+    pub fn pinMessage(self: *Client, channel_id: Snowflake, message_id: Snowflake) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.pins.pin(&self.rest, &path_buffer, channel_id, message_id, false);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Unpins a message using the current (non-legacy) pin route.
+    pub fn unpinMessage(self: *Client, channel_id: Snowflake, message_id: Snowflake) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.pins.unpin(&self.rest, &path_buffer, channel_id, message_id, false);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Crossposts a message in an announcement channel and caches the result.
+    pub fn crosspostMessage(
+        self: *Client,
+        channel_id: Snowflake,
+        message_id: Snowflake,
+        options: FetchOptions,
+    ) !managers_mod.Message {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.messages.crosspost(&self.rest, &path_buffer, channel_id, message_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.messages.MessageResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != message_id.toU64()) return error.MismatchedMessage;
+        var value = try self.messageFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.messages.put(message_id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Deletes 2-100 messages. Duplicates and messages older than the
+    /// two-week bulk window are rejected before any request is sent.
+    pub fn bulkDeleteMessages(self: *Client, channel_id: Snowflake, ids: []const Snowflake) !void {
+        if (ids.len < 2) return error.TooFewMessages;
+        if (ids.len > 100) return error.TooManyMessages;
+
+        const now_ms = self.nowMs();
+        const two_weeks_ms: u64 = 14 * 24 * 60 * 60 * 1000;
+        for (ids, 0..) |id, index| {
+            if (now_ms > id.timestampMs() and now_ms - id.timestampMs() > two_weeks_ms) return error.MessageTooOld;
+            for (ids[0..index]) |seen| {
+                if (seen.toU64() == id.toU64()) return error.DuplicateMessage;
+            }
+        }
+
+        var body_buffer: [2304]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&body_buffer);
+        try writer.writeAll("{\"messages\":[");
+        for (ids, 0..) |id, index| {
+            if (index != 0) try writer.writeByte(',');
+            try id.writeDecimal(&writer);
+        }
+        try writer.writeAll("]}");
+
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.messages.bulkDelete(&self.rest, &path_buffer, channel_id, writer.buffered());
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        for (ids) |id| _ = self.resources.messages.mark(id.toU64(), .deleted);
     }
 
     /// Fetches a guild over REST and caches the authoritative result.

@@ -64,7 +64,10 @@ Implemented and tested surfaces:
   live parity. Each wrapper builds an encoded target and uses the shared
   scheduler; response bodies remain raw unless a typed parser is recorded.
 - A client facade that composes the REST client, Gateway session, dispatch and
-  sharding ownership rules without starting hidden services.
+  sharding ownership rules without starting hidden services. The facade owns a
+  bounded resource cache fed by typed Gateway events and offers typed fetch
+  helpers with explicit cache/force policy for users, members, guilds, channels
+  and messages; raw endpoint wrappers remain the lower-level path.
 - Native and hybrid sharding topology contracts, including identify budgets,
   REST coordination and the versioned bounded control IPC.
 - Signed interaction verification, callback lifecycle handling and typed

@@ -313,6 +313,12 @@ pub const Managers = struct {
         return self.members.get(memberKey(guild_id, user_id));
     }
 
+    /// Stores an authoritative member row. Callers own the value on the way in;
+    /// the cache takes ownership of its allocations.
+    pub fn storeMember(self: *Managers, value: Member, now_ms: u64) void {
+        self.members.put(memberKey(value.guild_id, value.user_id), value, .present, now_ms);
+    }
+
     pub fn message(self: *Managers, id: Snowflake) ?*const Message {
         return self.messages.get(id.toU64());
     }
@@ -836,4 +842,20 @@ test "guild and channel deletion cascade to dependent caches" {
     defer channel_deleted.deinit();
     try managers.applyGatewayEvent(.{ .channel_delete = channel_deleted.value }, 3);
     try std.testing.expectEqual(Lookup.miss, managers.messageStatus(try Snowflake.parse("5"), 3));
+}
+
+test "storeMember caches an authoritative member row" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+
+    const guild = try Snowflake.parse("1");
+    const user = try Snowflake.parse("2");
+    managers.storeMember(.{
+        .guild_id = guild,
+        .user_id = user,
+        .nick = .{ .value = try std.testing.allocator.dupe(u8, "nick") },
+    }, 0);
+
+    try std.testing.expectEqual(Lookup.present, managers.memberStatus(guild, user, 0));
+    try std.testing.expectEqualStrings("nick", managers.member(guild, user).?.nick.get().?);
 }

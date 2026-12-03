@@ -144,6 +144,83 @@ pub fn main(init: std.process.Init) !void {
         var second = (try facade.fetchMessage(channel, message, .{ .force = true, .cache = false })) orelse return error.MissingMessage;
         defer second.deinit(init.gpa);
         try stdout.interface.print("force={s}\n", .{second.content.get().?});
+    } else if (std.mem.eql(u8, mode, "current-user")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        var me = try facade.fetchCurrentUser(.{});
+        defer me.deinit(init.gpa);
+        var dm = try facade.createDm(me.id, .{});
+        defer dm.deinit(init.gpa);
+        try stdout.interface.print("me={s} dm={d}\n", .{ me.username.?, dm.id.toU64() });
+    } else if (std.mem.eql(u8, mode, "reactions")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        const message = try diszig.Snowflake.parse("3");
+        try facade.react(channel, message, "ok");
+        try facade.removeReaction(channel, message, "ok");
+        try stdout.interface.print("reactions=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "pins")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        const message = try diszig.Snowflake.parse("3");
+        try facade.pinMessage(channel, message);
+        try facade.unpinMessage(channel, message);
+        var crossposted = try facade.crosspostMessage(channel, message, .{});
+        defer crossposted.deinit(init.gpa);
+        try stdout.interface.print("pins=ok crosspost={s}\n", .{crossposted.content.get().?});
+    } else if (std.mem.eql(u8, mode, "bulk-delete")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        const now_ms: u64 = @intCast(@divTrunc(std.Io.Timestamp.now(init.io, .real).nanoseconds, std.time.ns_per_ms));
+        const first = try diszig.Snowflake.fromTimestampMs(now_ms - 1000);
+        const second = try diszig.Snowflake.fromTimestampMs(now_ms - 2000);
+        try facade.bulkDeleteMessages(channel, &.{ first, second });
+        try std.testing.expectError(error.TooFewMessages, facade.bulkDeleteMessages(channel, &.{first}));
+        try std.testing.expectError(error.DuplicateMessage, facade.bulkDeleteMessages(channel, &.{ first, first }));
+        const old = try diszig.Snowflake.fromTimestampMs(now_ms - 15 * 24 * 60 * 60 * 1000);
+        try std.testing.expectError(error.MessageTooOld, facade.bulkDeleteMessages(channel, &.{ first, old }));
+        try stdout.interface.print("bulk=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "fetch-member")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const user = try diszig.Snowflake.parse("1");
+        var value = (try facade.fetchMember(guild, user, .{})) orelse return error.MissingMember;
+        defer value.deinit(init.gpa);
+        try stdout.interface.print("member={s}\n", .{value.nick.get().?});
     } else if (std.mem.eql(u8, mode, "empty")) {
         var response = try client.send(.GET, "/empty", .{});
         defer response.deinit();

@@ -2,6 +2,7 @@
 """Local REST transport checks: auth, redirects, 204, retry, rate waits and a global 429."""
 
 import http.server
+import json
 import pathlib
 import re
 import subprocess
@@ -55,9 +56,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         self._begin()
-        self._read_body()
+        body = self._read_body()
         if self.path == "/channels/2/messages":
             self._send(200, MESSAGE_JSON)
+        elif self.path == "/channels/2/messages/3/crosspost":
+            self._send(200, MESSAGE_JSON)
+        elif self.path == "/channels/2/messages/bulk-delete":
+            ids = json.loads(body)["messages"]
+            records["bulk_ids"] = ids
+            self._send(204)
+        elif self.path == "/users/@me/channels":
+            self._send(200, b'{"id":"9","type":1,"recipients":[]}')
+        else:
+            self._send(404, b'{"message":"Not Found","code":0}')
+
+    def do_PUT(self):
+        self._begin()
+        self._read_body()
+        if self.path in ("/channels/2/messages/3/reactions/ok/@me", "/channels/2/messages/pins/3"):
+            self._send(204)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -71,7 +88,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         self._begin()
-        if self.path == "/channels/2/messages/3":
+        if self.path in ("/channels/2/messages/3", "/channels/2/messages/3/reactions/ok/@me", "/channels/2/messages/pins/3"):
             self._send(204)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
@@ -112,12 +129,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 200,
                 b'{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null}',
             )
+        elif self.path == "/users/@me":
+            self._send(
+                200,
+                b'{"id":"7","username":"owner","discriminator":"0","public_flags":0,"flags":0,"global_name":null}',
+            )
         elif self.path == "/channels/2/messages/3":
             self._send(200, MESSAGE_JSON)
         elif self.path == "/guilds/1":
             self._send(
                 200,
                 b'{"id":"1","name":"testguild","icon":null,"description":null,"home_header":null,"splash":null,"discovery_splash":null,"features":[],"banner":null,"owner_id":"1","application_id":null,"region":null,"afk_channel_id":null,"afk_timeout":300,"system_channel_id":null,"system_channel_flags":0,"widget_enabled":false,"widget_channel_id":null,"verification_level":0,"roles":[],"default_message_notifications":0,"mfa_level":0,"explicit_content_filter":0,"max_presences":null,"max_members":null,"max_stage_video_channel_users":null,"max_video_channel_users":null,"vanity_url_code":null,"premium_tier":0,"premium_subscription_count":0,"preferred_locale":"en-US","rules_channel_id":null,"safety_alerts_channel_id":null,"public_updates_channel_id":null,"premium_progress_bar_enabled":false,"nsfw":false,"nsfw_level":0,"emojis":[],"stickers":[],"incidents_data":null}',
+            )
+        elif self.path == "/guilds/1/members/1":
+            self._send(
+                200,
+                b'{"avatar":null,"banner":null,"communication_disabled_until":null,"flags":0,"joined_at":"2026-01-01T00:00:00Z","nick":"nickname","pending":false,"premium_since":null,"roles":[],"user":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"mute":false,"deaf":false}',
             )
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
@@ -261,6 +288,53 @@ def main():
             ("/channels/2/messages/3", "Bearer abc"),
         ]:
             failures.append("message-force-bypass")
+
+        records[p1] = []
+        result = run("fetch-member", p1)
+        if result.returncode != 0 or "member=nickname" not in result.stdout:
+            failures.append("member")
+        if records[p1] != [("/guilds/1/members/1", "Bearer abc")]:
+            failures.append("member-cache")
+
+        records[p1] = []
+        result = run("reactions", p1)
+        if result.returncode != 0 or "reactions=ok" not in result.stdout:
+            failures.append("reactions")
+        if records[p1] != [
+            ("/channels/2/messages/3/reactions/ok/@me", "Bearer abc"),
+            ("/channels/2/messages/3/reactions/ok/@me", "Bearer abc"),
+        ]:
+            failures.append("reactions-paths")
+
+        records[p1] = []
+        result = run("pins", p1)
+        if result.returncode != 0 or "pins=ok crosspost=hello" not in result.stdout:
+            failures.append("pins")
+        if records[p1] != [
+            ("/channels/2/messages/pins/3", "Bearer abc"),
+            ("/channels/2/messages/pins/3", "Bearer abc"),
+            ("/channels/2/messages/3/crosspost", "Bearer abc"),
+        ]:
+            failures.append("pins-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("current-user", p1)
+        if result.returncode != 0 or "me=owner dm=9" not in result.stdout:
+            failures.append("current-user")
+        if records[p1] != [("/users/@me", "Bearer abc"), ("/users/@me/channels", "Bearer abc")]:
+            failures.append("current-user-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("bulk-delete", p1)
+        if result.returncode != 0 or "bulk=ok" not in result.stdout:
+            failures.append("bulk-delete")
+        if records[p1] != [("/channels/2/messages/bulk-delete", "Bearer abc")]:
+            failures.append("bulk-delete-paths")
+        bulk_ids = records.get("bulk_ids") or []
+        if len(bulk_ids) != 2 or bulk_ids[0] == bulk_ids[1]:
+            failures.append("bulk-delete-body")
 
         # A global 429 learned on route A must pause route B. With a bounded
         # admission wait the second request fails closed and is never sent.
