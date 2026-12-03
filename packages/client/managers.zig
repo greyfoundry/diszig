@@ -337,6 +337,11 @@ pub const Managers = struct {
                     self.guilds.put(event_guild.id.toU64(), value, .unavailable, now_ms);
                 } else {
                     self.guilds.put(event_guild.id.toU64(), value, .deleted, now_ms);
+                    const guild_id = event_guild.id.toU64();
+                    _ = self.channels.removeWhere(&guild_id, channelGuildMatches);
+                    _ = self.members.removeWhere(&guild_id, memberGuildMatches);
+                    _ = self.roles.removeWhere(&guild_id, roleGuildMatches);
+                    _ = self.messages.removeWhere(&guild_id, messageGuildMatches);
                 }
             },
             .channel_create, .channel_update => |event_channel| {
@@ -344,6 +349,8 @@ pub const Managers = struct {
             },
             .channel_delete => |event_channel| {
                 self.channels.put(event_channel.id.toU64(), try channelFrom(event_channel, self.allocator), .deleted, now_ms);
+                const channel_id = event_channel.id.toU64();
+                _ = self.messages.removeWhere(&channel_id, messageChannelMatches);
             },
             .thread_create => |thread| {
                 var value = Channel{
@@ -463,6 +470,29 @@ pub const Managers = struct {
 
 fn memberKey(guild_id: Snowflake, user_id: Snowflake) u128 {
     return (@as(u128, guild_id.toU64()) << 64) | @as(u128, user_id.toU64());
+}
+
+fn channelGuildMatches(guild_id: *const u64, value: *const Channel) bool {
+    const id = value.guild_id orelse return false;
+    return id.toU64() == guild_id.*;
+}
+
+fn memberGuildMatches(guild_id: *const u64, value: *const Member) bool {
+    return value.guild_id.toU64() == guild_id.*;
+}
+
+fn roleGuildMatches(guild_id: *const u64, value: *const Role) bool {
+    return value.guild_id.toU64() == guild_id.*;
+}
+
+fn messageGuildMatches(guild_id: *const u64, value: *const Message) bool {
+    const id = value.guild_id orelse return false;
+    return id.toU64() == guild_id.*;
+}
+
+fn messageChannelMatches(channel_id: *const u64, value: *const Message) bool {
+    const id = value.channel_id orelse return false;
+    return id.toU64() == channel_id.*;
 }
 
 fn knownChannelType(value: anytype) ?u16 {
@@ -765,4 +795,45 @@ test "cache-off mode ignores gateway events without allocating entries" {
     const id = try Snowflake.parse("1");
     try std.testing.expectEqual(Lookup.miss, managers.messageStatus(id, 0));
     try std.testing.expect(managers.message(id) == null);
+}
+
+test "guild and channel deletion cascade to dependent caches" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+
+    const guild = try Snowflake.parse("1");
+    const channel = try Snowflake.parse("10");
+    const user = try Snowflake.parse("2");
+    managers.channels.put(channel.toU64(), .{ .id = channel, .guild_id = guild }, .present, 0);
+    managers.members.put(memberKey(guild, user), .{ .guild_id = guild, .user_id = user }, .present, 0);
+    managers.roles.put(3, .{ .id = try Snowflake.parse("3"), .guild_id = guild }, .present, 0);
+    managers.messages.put(4, .{ .id = try Snowflake.parse("4"), .channel_id = channel, .guild_id = guild }, .present, 0);
+
+    const guild_deleted = try std.json.parseFromSlice(
+        protocol.events.guilds.Guild,
+        std.testing.allocator,
+        \\{"id":"1"}
+    ,
+        .{},
+    );
+    defer guild_deleted.deinit();
+    try managers.applyGatewayEvent(.{ .guild_delete = guild_deleted.value }, 1);
+    try std.testing.expectEqual(Lookup.deleted, managers.guildStatus(guild, 1));
+    try std.testing.expectEqual(Lookup.miss, managers.channelStatus(channel, 1));
+    try std.testing.expectEqual(Lookup.miss, managers.memberStatus(guild, user, 1));
+    try std.testing.expectEqual(Lookup.miss, managers.roleStatus(try Snowflake.parse("3"), 1));
+    try std.testing.expectEqual(Lookup.miss, managers.messageStatus(try Snowflake.parse("4"), 1));
+
+    managers.channels.put(channel.toU64(), .{ .id = channel, .guild_id = guild }, .present, 2);
+    managers.messages.put(5, .{ .id = try Snowflake.parse("5"), .channel_id = channel }, .present, 2);
+    const channel_deleted = try std.json.parseFromSlice(
+        protocol.events.channels.Channel,
+        std.testing.allocator,
+        \\{"id":"10","guild_id":"1","type":0}
+    ,
+        .{},
+    );
+    defer channel_deleted.deinit();
+    try managers.applyGatewayEvent(.{ .channel_delete = channel_deleted.value }, 3);
+    try std.testing.expectEqual(Lookup.miss, managers.messageStatus(try Snowflake.parse("5"), 3));
 }

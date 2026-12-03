@@ -198,6 +198,25 @@ pub fn Cache(comptime V: type) type {
             return null;
         }
 
+        /// Removes every present/partial entry matching `predicate`. Returns the
+        /// number removed.
+        pub fn removeWhere(
+            self: *Self,
+            context: anytype,
+            comptime predicate: fn (@TypeOf(context), *const V) bool,
+        ) usize {
+            var removed: usize = 0;
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (!predicate(context, &slot.value)) continue;
+                slot.value.deinit(self.allocator);
+                slot.used = false;
+                self.len -= 1;
+                removed += 1;
+            }
+            return removed;
+        }
+
         /// Removes entries whose age exceeds `ttl_ms`. A backwards clock never
         /// sweeps. Returns the number removed.
         pub fn sweep(self: *Self, now_ms: u64, ttl_ms: u64) usize {
