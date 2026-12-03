@@ -269,7 +269,7 @@ test "name and payload bounds are explicit" {
         .max_name = 4,
     });
     defer queue.deinit();
-    try std.testing.expectError(error.NameTooLong, queue.tryPush("LONG", null, "x"));
+    try std.testing.expectError(error.NameTooLong, queue.tryPush("LONGER", null, "x"));
     try std.testing.expectError(error.EventTooLarge, queue.tryPush("A", null, "123456789"));
     try std.testing.expectError(error.CapacityZero, Queue.init(std.testing.allocator, .{ .capacity = 0 }));
     try std.testing.expectError(

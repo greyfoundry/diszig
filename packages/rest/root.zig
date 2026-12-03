@@ -1,5 +1,7 @@
 //! REST-layer types. Transport and endpoint modules are added when implemented.
 
+const std = @import("std");
+
 pub const audit = @import("audit.zig");
 pub const cdn = @import("cdn.zig");
 pub const client = @import("client.zig");
@@ -17,3 +19,7 @@ pub const transport = @import("transport.zig");
 pub const Client = client.Client;
 pub const Auth = client.Auth;
 pub const Response = client.Response;
+
+test {
+    std.testing.refAllDecls(@This());
+}

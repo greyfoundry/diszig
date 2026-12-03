@@ -1,5 +1,7 @@
 //! Application command definitions and permissions.
 
+const std = @import("std");
+
 pub const commands = @import("commands.zig");
 pub const http = @import("http.zig");
 pub const lifecycle = @import("lifecycle.zig");
@@ -15,3 +17,7 @@ pub const Handler = commands.Handler;
 pub const CommandPermission = commands.CommandPermission;
 pub const PermissionsPayload = commands.PermissionsPayload;
 pub const GuildPermissions = commands.GuildPermissions;
+
+test {
+    std.testing.refAllDecls(@This());
+}

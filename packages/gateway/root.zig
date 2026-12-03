@@ -4,6 +4,8 @@
 //! parsing. Session state, heartbeats, Identify/Resume and dispatch are added
 //! by later packages; nothing here claims a working Gateway client.
 
+const std = @import("std");
+
 pub const compression = @import("compression.zig");
 pub const dispatch = @import("dispatch.zig");
 pub const events = @import("events/root.zig");
@@ -27,3 +29,7 @@ pub const Identify = recovery.Identify;
 pub const DispatchQueue = dispatch.Queue;
 pub const DispatchEvent = dispatch.Event;
 pub const SendLimiter = send.SendLimiter;
+
+test {
+    std.testing.refAllDecls(@This());
+}

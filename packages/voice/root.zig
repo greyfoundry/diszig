@@ -127,3 +127,7 @@ test "reason codes are unique and documented" {
         }
     }
 }
+
+test {
+    std.testing.refAllDecls(@This());
+}

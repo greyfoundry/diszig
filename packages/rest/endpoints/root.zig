@@ -1,5 +1,7 @@
 //! REST endpoint request builders.
 
+const std = @import("std");
+
 pub const applications = @import("applications.zig");
 pub const audit = @import("audit.zig");
 pub const automod = @import("automod.zig");
@@ -35,3 +37,7 @@ pub const threads = @import("threads.zig");
 pub const users = @import("users.zig");
 pub const voice = @import("voice.zig");
 pub const webhooks = @import("webhooks.zig");
+
+test {
+    std.testing.refAllDecls(@This());
+}

@@ -170,11 +170,11 @@ pub const Tracker = struct {
         if (self.isExpired(now_ms)) return error.TokenExpired;
         if (!isMessageCallback(self.callback.?)) return error.NotEditable;
         if (visibility) |requested| {
-            const current = self.visibility orelse .normal;
-            if (requested != current) return error.EphemeralMismatch;
             if (isUpdateCallback(self.callback.?) and requested == .ephemeral) {
                 return error.EphemeralNotAllowed;
             }
+            const current = self.visibility orelse .normal;
+            if (requested != current) return error.EphemeralMismatch;
         }
     }
 

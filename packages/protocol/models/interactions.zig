@@ -101,7 +101,7 @@ pub const SocialLayerSKUPurchaseEligibilityCallbackData = struct {
 
 test "interaction enum values" {
     try std.testing.expectEqual(@as(u8, 13), @backingInt(InteractionCallbackTypes.social_layer_sku_purchase_eligibility));
-    try std.testing.expectEqual(@as(u8, 5), @backingInt(InteractionContextType.private_channel));
+    try std.testing.expectEqual(@as(u8, 2), @backingInt(InteractionContextType.private_channel));
     try std.testing.expectEqual(@as(u8, 6), @backingInt(InteractionTypes.social_layer_sku_purchase_eligibility));
 }
 

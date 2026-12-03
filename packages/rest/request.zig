@@ -42,9 +42,11 @@ pub fn writeRawPath(writer: *std.Io.Writer, path: []const u8) EncodeError!void {
         if (c == '%') {
             if (index + 2 >= path.len or !std.ascii.isHex(path[index + 1]) or !std.ascii.isHex(path[index + 2]))
                 return error.InvalidRawPath;
+            writer.writeAll(path[index .. index + 3]) catch return error.WriteFailed;
             index += 2;
+        } else {
+            writer.writeByte(c) catch return error.WriteFailed;
         }
-        writer.writeByte(c) catch return error.WriteFailed;
     }
 }
 
@@ -111,15 +113,41 @@ test "path segments encode slash and unicode as one segment" {
     try std.testing.expectEqualStrings("/%3C%3A123456789012345678%3E/a%2Fb%20%F0%9F%98%80", path.done());
 }
 
-test "raw paths keep existing escapes and reject malformed ones" {
-    var buffer: [64]u8 = undefined;
+test "raw paths keep validated escapes byte for byte" {
+    var buffer: [128]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buffer);
-    try writeRawPath(&writer, "/a%20b/c");
-    try std.testing.expectEqualStrings("/a%20b/c", writer.buffered());
+    try writeRawPath(&writer, "/a%20b/c%2Fd/%25");
+    try std.testing.expectEqualStrings("/a%20b/c%2Fd/%25", writer.buffered());
 
-    var bad_buffer: [64]u8 = undefined;
-    var bad_writer = std.Io.Writer.fixed(&bad_buffer);
-    try std.testing.expectError(error.InvalidRawPath, writeRawPath(&bad_writer, "/a%2"));
+    var lower_buffer: [64]u8 = undefined;
+    var lower_writer = std.Io.Writer.fixed(&lower_buffer);
+    try writeRawPath(&lower_writer, "/a%2fb");
+    try std.testing.expectEqualStrings("/a%2fb", lower_writer.buffered());
+
+    var utf8_buffer: [64]u8 = undefined;
+    var utf8_writer = std.Io.Writer.fixed(&utf8_buffer);
+    try writeRawPath(&utf8_writer, "/caf%C3%A9");
+    try std.testing.expectEqualStrings("/caf%C3%A9", utf8_writer.buffered());
+
+    var adjacent_buffer: [64]u8 = undefined;
+    var adjacent_writer = std.Io.Writer.fixed(&adjacent_buffer);
+    try writeRawPath(&adjacent_writer, "/a%20%2Fb");
+    try std.testing.expectEqualStrings("/a%20%2Fb", adjacent_writer.buffered());
+}
+
+test "raw paths reject malformed escapes and delimiters" {
+    const invalid = [_][]const u8{ "a/b", "/a%2", "/a%2G", "/a%zz", "/a\rb", "/a\nb", "/a\x00b", "/a?b", "/a#b" };
+    for (invalid) |path| {
+        var buffer: [64]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&buffer);
+        try std.testing.expectError(error.InvalidRawPath, writeRawPath(&writer, path));
+    }
+}
+
+test "raw path write failure is typed" {
+    var tiny: [2]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&tiny);
+    try std.testing.expectError(error.WriteFailed, writeRawPath(&writer, "/abc"));
 }
 
 test "omitted query differs from an empty value" {

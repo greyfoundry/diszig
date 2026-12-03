@@ -55,12 +55,9 @@ test "receive requires consent and decodes an in-order packet" {
     try std.testing.expectEqual(@as(i16, 9), decoded[0]);
 }
 
-fn parsePipe(allocator: std.mem.Allocator) !void {
-    _ = allocator;
+test "jitter does not allocate" {
+    // JitterBuffer.init takes no allocator; exercise the fixed-capacity path
+    // without a failure-injection allocator.
     var jitter = try audio.JitterBuffer.init(2, 1);
     try jitter.push(1, "x", 0);
-}
-
-test "jitter allocation is not used" {
-    try std.testing.checkAllAllocationFailures(std.testing.allocator, parsePipe, .{});
 }

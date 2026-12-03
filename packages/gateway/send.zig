@@ -382,7 +382,7 @@ test "intents are validated and privileged intents need acknowledgement" {
 test "guild member request validates selectors and nonce" {
     var buffer: [512]u8 = undefined;
     try std.testing.expectError(
-        error.ConflictingSelector,
+        error.MissingSelector,
         writeGuildMembers(&buffer, .{ .guild_id = 1 }),
     );
     try std.testing.expectError(

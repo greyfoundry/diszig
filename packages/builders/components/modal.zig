@@ -521,8 +521,11 @@ fn resolveUpload(upload: FileUpload, incoming: Incoming, known: []const u64) Err
     const values = incoming.values orelse return error.MissingValue;
     const min = upload.min_values orelse 1;
     const max = upload.max_values orelse 1;
+    if (values.len == 0) {
+        if (upload.required orelse true) return error.RequiredMissing;
+        return .{ .uploads = &.{} };
+    }
     if (values.len < min or values.len > max) return error.InvalidFileCount;
-    if (values.len == 0 and (upload.required orelse true)) return error.RequiredMissing;
     for (values) |value| {
         var found = false;
         for (known) |id| {

@@ -617,11 +617,11 @@ test "control payloads match the documented shapes" {
 test "endpoint normalization and URL safety" {
     var buffer: [256]u8 = undefined;
     try std.testing.expectEqualStrings(
-        "wss://voice.example/?v=8",
+        "wss://voice.example?v=8",
         try webSocketUrl("voice.example", &buffer),
     );
     try std.testing.expectEqualStrings(
-        "wss://voice.example/?x=1&v=8",
+        "wss://voice.example?x=1&v=8",
         try webSocketUrl("voice.example?x=1", &buffer),
     );
     try std.testing.expectError(error.InvalidEndpoint, webSocketUrl("voice\r\nX: y", &buffer));

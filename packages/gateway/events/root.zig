@@ -337,6 +337,10 @@ pub fn decode(
     return .{ .ready = ready };
 }
 
+test {
+    std.testing.refAllDecls(@This());
+}
+
 test "channel events are typed through the shared dispatcher" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

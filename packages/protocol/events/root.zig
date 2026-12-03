@@ -1,5 +1,7 @@
 //! Protocol event models.
 
+const std = @import("std");
+
 pub const channels = @import("channels.zig");
 pub const commands = @import("commands.zig");
 pub const guilds = @import("guilds.zig");
@@ -22,3 +24,7 @@ pub const moderation = @import("moderation.zig");
 pub const monetization = @import("monetization.zig");
 pub const voice = @import("voice.zig");
 pub const guild_updates = @import("guild_updates.zig");
+
+test {
+    std.testing.refAllDecls(@This());
+}

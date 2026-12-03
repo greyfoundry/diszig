@@ -319,7 +319,7 @@ test "pacer enforces 20ms and catches up at most one interval" {
     try std.testing.expect(pacer.ready(1000));
     try std.testing.expect(!pacer.ready(1010));
     try std.testing.expect(pacer.ready(1020));
-    try std.testing.expectEqual(@as(u32, 0), pacer.delayMs(1020));
+    try std.testing.expectEqual(@as(u32, 20), pacer.delayMs(1020));
     // A 200ms stall only advances one interval past now, not a burst.
     try std.testing.expect(pacer.ready(1220));
     try std.testing.expect(!pacer.ready(1221));

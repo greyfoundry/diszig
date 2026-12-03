@@ -185,7 +185,7 @@ pub const Session = struct {
 
 test "handshake order produces identify, select protocol and established" {
     var session = try Session.init(1);
-    try std.testing.expectEqual(Action.send_identify, try session.onHello(.{ .heartbeat_interval = 40, .version = 8 }));
+    try std.testing.expectEqual(Action.send_identify, try session.onHello(.{ .heartbeat_interval = 40, .v = 8 }));
     const ready_action = try session.onReady(.{
         .ssrc = 5,
         .ip = "127.0.0.1",
@@ -214,20 +214,18 @@ test "out-of-order frames and bad keys fail closed" {
         .port = 1,
         .modes = &.{"aead_xchacha20_poly1305_rtpsize"},
     }));
-    _ = try session.onHello(.{ .heartbeat_interval = 1, .version = 8 });
-    _ = try session.onReady(.{
+    _ = try session.onHello(.{ .heartbeat_interval = 1, .v = 8 });
+    try std.testing.expectError(error.NoSupportedEncryptionMode, session.onReady(.{
         .ssrc = 1,
         .ip = "x",
         .port = 1,
         .modes = &.{"xsalsa20_poly1305"},
-    }) catch |err| {
-        try std.testing.expectEqual(error.NoSupportedEncryptionMode, err);
-    };
+    }));
 }
 
 test "unsupported encryption has no fallback" {
     var session = try Session.init(0);
-    _ = try session.onHello(.{ .heartbeat_interval = 1, .version = 8 });
+    _ = try session.onHello(.{ .heartbeat_interval = 1, .v = 8 });
     try std.testing.expectError(error.NoSupportedEncryptionMode, session.onReady(.{
         .ssrc = 1,
         .ip = "x",
@@ -238,7 +236,7 @@ test "unsupported encryption has no fallback" {
 
 test "session description rejects a non-32-byte key" {
     var session = try Session.init(0);
-    _ = try session.onHello(.{ .heartbeat_interval = 1, .version = 8 });
+    _ = try session.onHello(.{ .heartbeat_interval = 1, .v = 8 });
     _ = try session.onReady(.{
         .ssrc = 1,
         .ip = "x",
@@ -253,7 +251,7 @@ test "session description rejects a non-32-byte key" {
 
 test "heartbeat interval and close classification" {
     var session = try Session.init(0);
-    _ = try session.onHello(.{ .heartbeat_interval = 40, .version = 8 });
+    _ = try session.onHello(.{ .heartbeat_interval = 40, .v = 8 });
     _ = try session.onReady(.{
         .ssrc = 1,
         .ip = "x",
@@ -265,7 +263,10 @@ test "heartbeat interval and close classification" {
         .mode = .aead_xchacha20_poly1305_rtpsize,
         .secret_key = &key,
     });
-    try std.testing.expect(session.heartbeatDue(0) == null);
+    // The helper permits an immediate first heartbeat, then spaces by the
+    // negotiated interval.
+    const first = session.heartbeatDue(0).?;
+    try std.testing.expectEqual(@as(i64, 0), first.send_heartbeat.nonce);
     const due = session.heartbeatDue(40).?;
     try std.testing.expectEqual(@as(i64, 40), due.send_heartbeat.nonce);
     try std.testing.expectEqual(Action{ .closed = .stop }, session.onClose(4014));

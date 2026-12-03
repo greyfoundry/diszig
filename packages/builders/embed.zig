@@ -116,10 +116,11 @@ pub const Embed = struct {
         if (self.footer) |footer| {
             try key(writer, &first, "footer");
             try writer.writeByte('{');
-            try key(writer, &first, "text");
+            var footer_first = true;
+            try key(writer, &footer_first, "text");
             try std.json.Stringify.value(footer.text, .{}, writer);
             if (footer.icon_url) |value| {
-                try key(writer, &first, "icon_url");
+                try key(writer, &footer_first, "icon_url");
                 try std.json.Stringify.value(value, .{}, writer);
             }
             try writer.writeByte('}');
@@ -135,14 +136,15 @@ pub const Embed = struct {
         if (self.author) |author| {
             try key(writer, &first, "author");
             try writer.writeByte('{');
-            try key(writer, &first, "name");
+            var author_first = true;
+            try key(writer, &author_first, "name");
             try std.json.Stringify.value(author.name, .{}, writer);
             if (author.url) |value| {
-                try key(writer, &first, "url");
+                try key(writer, &author_first, "url");
                 try std.json.Stringify.value(value, .{}, writer);
             }
             if (author.icon_url) |value| {
-                try key(writer, &first, "icon_url");
+                try key(writer, &author_first, "icon_url");
                 try std.json.Stringify.value(value, .{}, writer);
             }
             try writer.writeByte('}');
@@ -194,12 +196,13 @@ test "embed limits and serialization" {
         .description = "Description",
         .color = 0x00ff00,
         .fields = &.{.{ .name = "n", .value = "v", .is_inline = true }},
-        .footer = .{ .text = "f" },
+        .footer = .{ .text = "f", .icon_url = "i" },
+        .author = .{ .name = "a", .url = "u", .icon_url = "c" },
     };
     try value.validate();
     try value.writeJson(&writer);
     try std.testing.expectEqualStrings(
-        "{\"title\":\"Title\",\"description\":\"Description\",\"color\":65280,\"footer\":{\"text\":\"f\"},\"fields\":[{\"name\":\"n\",\"value\":\"v\",\"inline\":true}]}",
+        "{\"title\":\"Title\",\"description\":\"Description\",\"color\":65280,\"footer\":{\"text\":\"f\",\"icon_url\":\"i\"},\"author\":{\"name\":\"a\",\"url\":\"u\",\"icon_url\":\"c\"},\"fields\":[{\"name\":\"n\",\"value\":\"v\",\"inline\":true}]}",
         writer.buffered(),
     );
 }

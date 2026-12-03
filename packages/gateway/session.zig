@@ -106,8 +106,18 @@ pub fn parseHello(
     bytes: []const u8,
     max_bytes: usize,
 ) !Hello {
-    const Wire = struct {
+    // Check the opcode before requiring Hello fields so a non-Hello payload
+    // (for example a heartbeat ACK) reports NotHello instead of MissingField.
+    const Envelope = struct {
         op: i64,
+    };
+    var envelope = try protocol.json.parseBounded(Envelope, allocator, bytes, max_bytes, .{
+        .ignore_unknown_fields = true,
+    });
+    defer envelope.deinit();
+    if (envelope.value.op != 10) return error.NotHello;
+
+    const Wire = struct {
         d: struct {
             heartbeat_interval: i64,
         },
@@ -116,7 +126,6 @@ pub fn parseHello(
         .ignore_unknown_fields = true,
     });
     defer parsed.deinit();
-    if (parsed.value.op != 10) return error.NotHello;
     if (parsed.value.d.heartbeat_interval <= 0) return error.InvalidHello;
     return .{ .heartbeat_interval_ms = @intCast(parsed.value.d.heartbeat_interval) };
 }

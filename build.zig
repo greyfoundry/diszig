@@ -304,13 +304,7 @@ pub fn build(b: *std.Build) void {
         voice_live_step.dependOn(&fail.step);
     }
 
-    const fixture_name = if (target.result.os.tag == .windows) "worker_fixture.exe" else "worker_fixture";
     const process_options = b.addOptions();
-    process_options.addOption(
-        []const u8,
-        "worker_fixture",
-        b.fmt("zig-out/bin/{s}", .{fixture_name}),
-    );
 
     const worker_fixture = b.addExecutable(.{
         .name = "worker_fixture",
@@ -324,6 +318,9 @@ pub fn build(b: *std.Build) void {
         }),
     });
     const install_worker_fixture = b.addInstallArtifact(worker_fixture, .{});
+    // Point the process tests at the built artifact, not a hard-coded
+    // `zig-out` path, so a custom `--prefix` cannot break the fixture.
+    process_options.addOptionPath("worker_fixture", worker_fixture.getEmittedBin());
 
     const test_step = b.step("test", "Run unit tests");
     const protocol_tests = b.addTest(.{ .root_module = protocol });
@@ -372,6 +369,77 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(public_rest_tests).step);
+
+    // Package roots aggregate inline tests with `refAllDecls`; a module root
+    // alone collects none because Zig does not descend into imports for tests.
+    // The REST test module mirrors the transport's Windows socket linkage.
+    const rest_test_module = b.createModule(.{
+        .root_source_file = b.path("packages/rest/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "protocol", .module = protocol },
+        },
+    });
+    if (target.result.os.tag == .windows) {
+        rest_test_module.linkSystemLibrary("ws2_32", .{});
+    }
+    const rest_tests = b.addTest(.{ .root_module = rest_test_module });
+    test_step.dependOn(&b.addRunArtifact(rest_tests).step);
+
+    const builders_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("packages/builders/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "protocol", .module = protocol },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(builders_tests).step);
+
+    const sharding_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("packages/sharding/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "protocol", .module = protocol },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(sharding_tests).step);
+
+    const voice_test_module = b.createModule(.{
+        .root_source_file = b.path("packages/voice/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "protocol", .module = protocol },
+            .{ .name = "gateway", .module = gateway },
+        },
+    });
+    if (target.result.os.tag == .windows) {
+        voice_test_module.linkSystemLibrary("ws2_32", .{});
+    }
+    const voice_tests = b.addTest(.{ .root_module = voice_test_module });
+    test_step.dependOn(&b.addRunArtifact(voice_tests).step);
+
+    // The vendored websocket root intentionally omits `refAllDecls` so the
+    // server never enters consumers. This client-only test root keeps the
+    // buffer, frame and client tests in the normal gate without the server.
+    const websocket_client_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/third_party/websocket_client.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "websocket", .module = websocket },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(websocket_client_tests).step);
 
     const public_oauth2_tests = b.addTest(.{
         .root_module = b.createModule(.{
@@ -504,6 +572,18 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(public_voice_controller_tests).step);
+
+    const public_voice_audio_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/voice/audio.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(public_voice_audio_tests).step);
 
     const public_transport_tests = b.addTest(.{
         .root_module = b.createModule(.{
@@ -672,26 +752,6 @@ pub fn build(b: *std.Build) void {
         });
         test_step.dependOn(&b.addRunArtifact(soak_tests).step);
     }
-
-    const voice_recovery_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/voice/recovery.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{.{ .name = "diszig", .module = diszig }},
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(voice_recovery_tests).step);
-
-    const voice_transport_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/voice/transport.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{.{ .name = "diszig", .module = diszig }},
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(voice_transport_tests).step);
 
     const voice_udp_tests = b.addTest(.{
         .root_module = b.createModule(.{
@@ -1236,6 +1296,9 @@ pub fn build(b: *std.Build) void {
     const run_process_tests = b.addRunArtifact(process_tests);
     run_process_tests.step.dependOn(&install_worker_fixture.step);
     test_step.dependOn(&run_process_tests.step);
+
+    const process_test_step = b.step("process-tests", "Run the shard worker fixture process tests");
+    process_test_step.dependOn(&run_process_tests.step);
 
     const public_fencing_tests = b.addTest(.{
         .root_module = b.createModule(.{

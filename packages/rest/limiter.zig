@@ -217,7 +217,7 @@ test "two routes that discover the same bucket share one budget" {
     try limiter.learn("GET /b guild=1", .{ .bucket_id = "shared" }, 0);
     try std.testing.expectEqual(@as(usize, 1), limiter.bucket_count);
 
-    try std.testing.expect(limiter.acquire("GET /a guild=1", 0) == .granted);
+    try std.testing.expect((try limiter.acquire("GET /a guild=1", 0)) == .granted);
     limiter.release();
     const admission = try limiter.acquire("GET /b guild=1", 0);
     try std.testing.expect(admission == .wait_ms);
@@ -232,7 +232,7 @@ test "global 429 pauses every governed queue" {
 
 test "queue full and cancellation are explicit" {
     var limiter = Limiter.init(1);
-    try std.testing.expect(limiter.acquire("GET /a", 0) == .granted);
+    try std.testing.expect((try limiter.acquire("GET /a", 0)) == .granted);
     try std.testing.expectError(error.QueueFull, limiter.acquire("GET /b", 0));
     limiter.cancelPending();
     try std.testing.expectError(error.Canceled, limiter.acquire("GET /a", 0));

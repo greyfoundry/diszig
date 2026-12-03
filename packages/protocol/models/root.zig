@@ -1,5 +1,7 @@
 //! Protocol model exports. Introduced batch by batch as contracts are reviewed.
 
+const std = @import("std");
+
 pub const shared = @import("shared.zig");
 pub const users = @import("users.zig");
 pub const guilds = @import("guilds.zig");
@@ -13,3 +15,7 @@ pub const monetization = @import("monetization.zig");
 pub const resources = @import("resources.zig");
 pub const social = @import("social.zig");
 pub const voice_control = @import("voice_control.zig");
+
+test {
+    std.testing.refAllDecls(@This());
+}

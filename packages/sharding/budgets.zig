@@ -137,7 +137,10 @@ test "exhausted budget waits for the reset and then restores total" {
     }, 0);
     try std.testing.expectEqual(Grant.granted, try budget.tryIdentify(0, 0));
     try std.testing.expectEqual(Grant{ .exhausted = 1_000 }, try budget.tryIdentify(1, 10));
-    try std.testing.expectEqual(Grant.granted, try budget.tryIdentify(1, 1_000));
+    // The reset restores the total, but the per-bucket five-second spacing
+    // still applies to the shard that was charged in the previous window.
+    try std.testing.expectEqual(Grant{ .wait_ms = 4_000 }, try budget.tryIdentify(1, 1_000));
+    try std.testing.expectEqual(Grant.granted, try budget.tryIdentify(1, 5_000));
     try std.testing.expectEqual(@as(u32, 0), budget.remaining);
 }
 
@@ -173,8 +176,9 @@ test "wall clock jumps do not create extra grants" {
         .max_concurrency = 1,
     }, 0);
     try std.testing.expectEqual(Grant.granted, try budget.tryIdentify(0, 0));
-    // A large monotonic jump still only permits one reset window.
-    try std.testing.expectEqual(Grant{ .wait_ms = 5_000 }, try budget.tryIdentify(1, 1));
+    // A large monotonic jump still only permits one reset window; the bucket
+    // wait is measured from the charge instant.
+    try std.testing.expectEqual(Grant{ .wait_ms = 4_999 }, try budget.tryIdentify(1, 1));
     try std.testing.expectEqual(Grant.granted, try budget.tryIdentify(1, 5_000));
 }
 

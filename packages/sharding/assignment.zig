@@ -103,9 +103,11 @@ test "documented routing formula covers guilds exactly once" {
     const set = try ShardSet.all(3);
     var counts: [3]u32 = @splat(0);
     var buffer: [20]u8 = undefined;
-    var id: u64 = 0;
-    while (id < 300) : (id += 1) {
-        const text = try std.fmt.bufPrint(&buffer, "{d}", .{id});
+    var index: u32 = 0;
+    while (index < 300) : (index += 1) {
+        // Vary the high bits that the shard formula actually consumes.
+        const raw = @as(u64, index) << 22;
+        const text = try std.fmt.bufPrint(&buffer, "{d}", .{raw});
         const snowflake = try Snowflake.parse(text);
         const shard = set.guildShard(snowflake);
         try std.testing.expect(shard < 3);

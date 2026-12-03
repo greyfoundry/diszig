@@ -1,5 +1,7 @@
 //! Sharding package entry point.
 
+const std = @import("std");
+
 pub const assignment = @import("assignment.zig");
 pub const budgets = @import("budgets.zig");
 pub const cluster = @import("cluster.zig");
@@ -17,3 +19,7 @@ pub const Native = native.Native;
 pub const Fleet = health.Fleet;
 pub const Overall = health.Overall;
 pub const State = health.State;
+
+test {
+    std.testing.refAllDecls(@This());
+}

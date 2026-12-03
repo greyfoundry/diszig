@@ -1,5 +1,7 @@
 //! Thin client facade.
 
+const std = @import("std");
+
 pub const client = @import("client.zig");
 pub const cache = @import("cache.zig");
 pub const commands = @import("commands.zig");
@@ -17,3 +19,7 @@ pub const Managers = managers.Managers;
 pub const Lookup = cache.Lookup;
 pub const CommandRegistry = commands.Registry;
 pub const CommandHandler = commands.Handler;
+
+test {
+    std.testing.refAllDecls(@This());
+}

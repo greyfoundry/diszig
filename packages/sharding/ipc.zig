@@ -259,16 +259,17 @@ pub const Mailbox = struct {
 /// concurrent producers; capacity is bounded by the caller's buffer.
 pub const SharedWriter = struct {
     buffer: []u8,
+    io: std.Io,
     len: usize = 0,
-    mutex: std.Thread.Mutex = .{},
+    mutex: std.Io.Mutex = .init,
 
-    pub fn init(buffer: []u8) SharedWriter {
-        return .{ .buffer = buffer };
+    pub fn init(buffer: []u8, io: std.Io) SharedWriter {
+        return .{ .buffer = buffer, .io = io };
     }
 
     pub fn write(self: *SharedWriter, header: Header, payload: []const u8) Error!void {
-        self.mutex.lock();
-        defer self.mutex.unlock();
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
         const encoded = try encode(self.buffer[self.len..], header, payload);
         self.len += encoded.len;
     }
@@ -368,15 +369,17 @@ test "partial header and body assemble to one frame" {
 }
 
 test "oversized and invalid frames fail closed" {
-    var buffer: [header_size]u8 = undefined;
-    buffer[0] = 2; // invalid version
-    var assembler = try Assembler.init(&buffer, header_size);
-    try std.testing.expectError(error.InvalidVersion, assembler.feed(&buffer));
-    try std.testing.expectError(error.StreamClosed, assembler.feed(&buffer));
+    var storage: [header_size]u8 = undefined;
+    var input: [header_size]u8 = undefined;
+    input[0] = 2; // invalid version
+    var assembler = try Assembler.init(&storage, header_size);
+    try std.testing.expectError(error.InvalidVersion, assembler.feed(&input));
+    try std.testing.expectError(error.StreamClosed, assembler.feed(&input));
 
     var oversized: [256]u8 = undefined;
     const encoded = try encode(&oversized, .{ .kind = .event }, "payload");
-    try std.testing.expectError(error.FrameTooLarge, decode(encoded, header_size));
+    // The payload is 7 bytes; a 4-byte payload bound must reject it.
+    try std.testing.expectError(error.FrameTooLarge, decode(encoded, 4));
 }
 
 test "mailbox is bounded and transfers ownership" {
@@ -415,7 +418,7 @@ test "concurrent writers do not interleave frames" {
     };
 
     var buffer: [4096]u8 = undefined;
-    var shared = SharedWriter.init(&buffer);
+    var shared = SharedWriter.init(&buffer, std.testing.io);
     var threads: [4]std.Thread = undefined;
     for (&threads, 0..) |*thread, index| {
         thread.* = try std.Thread.spawn(.{}, Writer.run, .{ &shared, @as(u32, @intCast(index)) });
@@ -425,9 +428,12 @@ test "concurrent writers do not interleave frames" {
     var offset: usize = 0;
     var count: usize = 0;
     while (offset < shared.len) {
-        const frame = try decode(shared.bytes()[offset..], 256);
+        const remaining = shared.bytes()[offset..];
+        const payload_len = std.mem.readInt(u32, remaining[24..28], .little);
+        const frame_len = header_size + @as(usize, payload_len);
+        const frame = try decode(remaining[0..frame_len], 256);
         try std.testing.expectEqualStrings("payload", frame.payload);
-        offset += header_size + frame.payload.len;
+        offset += frame_len;
         count += 1;
     }
     try std.testing.expectEqual(@as(usize, 80), count);

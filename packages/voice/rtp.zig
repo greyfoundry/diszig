@@ -250,7 +250,7 @@ test "aes-gcm rtpsize round-trip and tamper rejection" {
     const decrypted = try cipher.decrypt(&plain_out, encrypted);
     try std.testing.expectEqualStrings(plaintext, decrypted);
 
-    encrypted[encrypted.len - 6] ^= 1;
+    packet[encrypted.len - 6] ^= 1;
     try std.testing.expectError(error.AuthenticationFailed, cipher.decrypt(&plain_out, encrypted));
     for (plain_out[0..plaintext.len]) |byte| try std.testing.expectEqual(@as(u8, 0), byte);
 }
