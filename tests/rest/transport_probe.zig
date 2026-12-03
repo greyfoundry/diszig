@@ -57,6 +57,18 @@ pub fn main(init: std.process.Init) !void {
         });
         defer response.deinit();
         try stdout.interface.print("status={d} retry={?d}\n", .{ response.status, response.rate.retry_after_ms });
+    } else if (std.mem.eql(u8, mode, "user")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        var user = (try facade.fetchUser(try diszig.Snowflake.parse("1"), .{})) orelse return error.MissingUser;
+        defer user.deinit(init.gpa);
+        try stdout.interface.print("user={s}\n", .{user.username.?});
     } else if (std.mem.eql(u8, mode, "empty")) {
         var response = try client.send(.GET, "/empty", .{});
         defer response.deinit();

@@ -98,6 +98,13 @@ pub const PumpResult = enum {
     overloaded,
 };
 
+pub const FetchOptions = struct {
+    /// Write the authoritative result into the owned cache.
+    cache: bool = true,
+    /// Ignore a cached entry and fetch from REST.
+    force: bool = false,
+};
+
 pub const Client = struct {
     allocator: std.mem.Allocator,
     io: std.Io,
@@ -455,6 +462,41 @@ pub const Client = struct {
     /// Requests that a running `run` loop stops before its next pump.
     pub fn stop(self: *Client) void {
         self.stop_requested.store(true, .release);
+    }
+
+    /// Fetches a user over REST. A cached present user is returned unless
+    /// `force` is set; an authoritative response promotes the cache. The
+    /// returned value is owned by the caller and must be deinitialized.
+    pub fn fetchUser(self: *Client, id: Snowflake, options: FetchOptions) !?managers_mod.User {
+        if (options.cache and !options.force) {
+            if (self.resources.user(id)) |cached| return try cached.clone(self.allocator);
+        }
+
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.users.getUser(&self.rest, &path_buffer, id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.users.UserResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedUser;
+
+        var value = managers_mod.User{ .id = parsed.value.id, .bot = parsed.value.bot };
+        errdefer value.deinit(self.allocator);
+        value.username = try self.allocator.dupe(u8, parsed.value.username);
+        if (parsed.value.global_name) |name| value.global_name = try self.allocator.dupe(u8, name);
+
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.users.put(id.toU64(), value, .present, self.nowMs());
+        return snapshot;
     }
 
     fn workerMain(client: *Client) void {

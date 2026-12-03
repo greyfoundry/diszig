@@ -63,6 +63,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             )
         elif self.path == "/leak":
             self._send(200, b"leaked")
+        elif self.path == "/users/1":
+            self._send(
+                200,
+                b'{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null}',
+            )
         elif self.path == "/global-429":
             self._send(
                 429,
@@ -154,6 +159,13 @@ def main():
             failures.append("rate-wait-value")
         if records["rate"] != 1:
             failures.append("rate-count")
+
+        records[p1] = []
+        result = run("user", p1)
+        if result.returncode != 0 or "user=tester" not in result.stdout:
+            failures.append("user")
+        if records[p1] != [("/users/1", "Bearer abc")]:
+            failures.append("user-auth")
 
         # A global 429 learned on route A must pause route B. With a bounded
         # admission wait the second request fails closed and is never sent.
