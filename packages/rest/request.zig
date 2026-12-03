@@ -159,3 +159,23 @@ test "omitted query differs from an empty value" {
     try query.add("name", "a b&c");
     try std.testing.expectEqualStrings("?before=&name=a%20b%26c", query.done());
 }
+
+test "raw paths preserve encoded NUL and reject empty or truncated input" {
+    var buffer: [32]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try writeRawPath(&writer, "/a%00b");
+    try std.testing.expectEqualStrings("/a%00b", writer.buffered());
+
+    var empty_buffer: [8]u8 = undefined;
+    var empty_writer = std.Io.Writer.fixed(&empty_buffer);
+    try std.testing.expectError(error.InvalidRawPath, writeRawPath(&empty_writer, ""));
+
+    var root_buffer: [8]u8 = undefined;
+    var root_writer = std.Io.Writer.fixed(&root_buffer);
+    try writeRawPath(&root_writer, "/");
+    try std.testing.expectEqualStrings("/", root_writer.buffered());
+
+    var truncated_buffer: [8]u8 = undefined;
+    var truncated_writer = std.Io.Writer.fixed(&truncated_buffer);
+    try std.testing.expectError(error.InvalidRawPath, writeRawPath(&truncated_writer, "/a%"));
+}

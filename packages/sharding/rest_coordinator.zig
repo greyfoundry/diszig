@@ -17,6 +17,7 @@ pub const Error = error{
     BucketCapacityExhausted,
     IdentifyUnavailable,
     UploadCapacityZero,
+    UploadCapacityTooLarge,
     UploadSlotsExhausted,
     InvalidUploadTicket,
     InvalidWriteKey,
@@ -24,6 +25,9 @@ pub const Error = error{
 
 pub const default_limit: u32 = 1;
 pub const default_window_ms: u64 = 1_000;
+/// Upper bound for live upload permits. Discord's practical concurrency is far
+/// below this; the fixed array keeps permit identity allocation-free.
+pub const max_uploads_bound: usize = 64;
 
 pub const Bucket = struct {
     used: bool = false,
@@ -106,11 +110,13 @@ pub const Coordinator = struct {
     upload_capacity: usize,
     active_uploads: usize = 0,
     next_upload_id: u64 = 1,
+    upload_slots: [max_uploads_bound]u64 = @splat(0),
     writes: WriteLedger,
 
     pub fn init(backing: []Bucket, write_backing: []u64, options: Options, now_ms: u64) !Coordinator {
         if (backing.len == 0) return error.BucketCapacityZero;
         if (options.max_uploads == 0) return error.UploadCapacityZero;
+        if (options.max_uploads > max_uploads_bound) return error.UploadCapacityTooLarge;
         for (backing) |*bucket| bucket.* = .{};
         return .{
             .buckets = backing,
@@ -126,6 +132,7 @@ pub const Coordinator = struct {
     pub fn close(self: *Coordinator) void {
         self.closed = true;
         self.active_uploads = 0;
+        @memset(self.upload_slots[0..self.upload_capacity], 0);
     }
 
     pub fn isClosed(self: *const Coordinator) bool {
@@ -196,19 +203,54 @@ pub const Coordinator = struct {
     pub fn beginUpload(self: *Coordinator) Error!UploadTicket {
         if (self.closed) return error.CoordinatorLost;
         if (self.active_uploads >= self.upload_capacity) return error.UploadSlotsExhausted;
-        const ticket = UploadTicket{ .id = self.next_upload_id };
-        self.next_upload_id +%= 1;
-        if (self.next_upload_id == 0) self.next_upload_id = 1;
+        var free_index: ?usize = null;
+        for (self.upload_slots[0..self.upload_capacity], 0..) |slot, index| {
+            if (slot == 0) {
+                free_index = index;
+                break;
+            }
+        }
+        const index = free_index orelse return error.UploadSlotsExhausted;
+        const id = self.nextUniqueUploadId();
+        self.upload_slots[index] = id;
         self.active_uploads += 1;
-        return ticket;
+        return .{ .id = id };
     }
 
     /// Completion or cancellation both reclaim the slot; no payload is stored.
+    /// The ticket must match a live permit. A duplicate, stale or forged finish
+    /// cannot release another upload's capacity.
     pub fn finishUpload(self: *Coordinator, ticket: UploadTicket) Error!void {
-        if (self.active_uploads == 0) return error.InvalidUploadTicket;
-        // Tickets are opaque; only the coordinator's live count is authoritative.
-        _ = ticket;
-        self.active_uploads -= 1;
+        if (ticket.id == 0) return error.InvalidUploadTicket;
+        for (self.upload_slots[0..self.upload_capacity], 0..) |slot, index| {
+            if (slot != ticket.id) continue;
+            self.upload_slots[index] = 0;
+            self.active_uploads -= 1;
+            return;
+        }
+        return error.InvalidUploadTicket;
+    }
+
+    fn nextUniqueUploadId(self: *Coordinator) u64 {
+        var id = self.next_upload_id;
+        while (true) {
+            if (id == 0) {
+                id = 1;
+                continue;
+            }
+            var live = false;
+            for (self.upload_slots[0..self.upload_capacity]) |slot| {
+                if (slot == id) {
+                    live = true;
+                    break;
+                }
+            }
+            if (!live) break;
+            id +%= 1;
+        }
+        self.next_upload_id = id +% 1;
+        if (self.next_upload_id == 0) self.next_upload_id = 1;
+        return id;
     }
 
     pub fn activeUploads(self: *const Coordinator) usize {
@@ -309,4 +351,70 @@ test "upload slots reclaim on cancellation and never store payloads" {
     try coordinator.finishUpload(ticket);
     try std.testing.expectEqual(@as(usize, 0), coordinator.activeUploads());
     _ = try coordinator.beginUpload();
+}
+
+test "duplicate and forged upload finishes cannot release another permit" {
+    var buckets: [1]Bucket = undefined;
+    var writes: [1]u64 = undefined;
+    var coordinator = try Coordinator.init(&buckets, &writes, .{
+        .session_limit = .{ .total = 1, .remaining = 1, .reset_after_ms = 1_000, .max_concurrency = 1 },
+        .max_uploads = 2,
+    }, 0);
+
+    const first = try coordinator.beginUpload();
+    const second = try coordinator.beginUpload();
+    try std.testing.expect(first.id != second.id);
+    try std.testing.expectEqual(@as(usize, 2), coordinator.activeUploads());
+
+    try coordinator.finishUpload(first);
+    try std.testing.expectEqual(@as(usize, 1), coordinator.activeUploads());
+    try std.testing.expectError(error.InvalidUploadTicket, coordinator.finishUpload(first));
+    try std.testing.expectEqual(@as(usize, 1), coordinator.activeUploads());
+    try std.testing.expectError(error.InvalidUploadTicket, coordinator.finishUpload(.{ .id = 0 }));
+    try std.testing.expectError(error.InvalidUploadTicket, coordinator.finishUpload(.{ .id = 999_999 }));
+    try std.testing.expectEqual(@as(usize, 1), coordinator.activeUploads());
+
+    try coordinator.finishUpload(second);
+    try std.testing.expectEqual(@as(usize, 0), coordinator.activeUploads());
+}
+
+test "upload ids wrap without colliding with live permits" {
+    var buckets: [1]Bucket = undefined;
+    var writes: [1]u64 = undefined;
+    var coordinator = try Coordinator.init(&buckets, &writes, .{
+        .session_limit = .{ .total = 1, .remaining = 1, .reset_after_ms = 1_000, .max_concurrency = 1 },
+        .max_uploads = 3,
+    }, 0);
+
+    coordinator.next_upload_id = std.math.maxInt(u64);
+    const last = try coordinator.beginUpload();
+    try std.testing.expectEqual(std.math.maxInt(u64), last.id);
+    const wrapped = try coordinator.beginUpload();
+    try std.testing.expectEqual(@as(u64, 1), wrapped.id);
+
+    coordinator.next_upload_id = last.id;
+    const skipped = try coordinator.beginUpload();
+    try std.testing.expect(skipped.id != last.id);
+    try std.testing.expectEqual(@as(u64, 2), skipped.id);
+}
+
+test "upload capacity is bounded and close invalidates live tickets" {
+    var buckets: [1]Bucket = undefined;
+    var writes: [1]u64 = undefined;
+    try std.testing.expectError(
+        error.UploadCapacityTooLarge,
+        Coordinator.init(&buckets, &writes, .{
+            .session_limit = .{ .total = 1, .remaining = 1, .reset_after_ms = 1_000, .max_concurrency = 1 },
+            .max_uploads = max_uploads_bound + 1,
+        }, 0),
+    );
+
+    var coordinator = try Coordinator.init(&buckets, &writes, .{
+        .session_limit = .{ .total = 1, .remaining = 1, .reset_after_ms = 1_000, .max_concurrency = 1 },
+        .max_uploads = 2,
+    }, 0);
+    const ticket = try coordinator.beginUpload();
+    coordinator.close();
+    try std.testing.expectError(error.InvalidUploadTicket, coordinator.finishUpload(ticket));
+    try std.testing.expectError(error.CoordinatorLost, coordinator.beginUpload());
 }
