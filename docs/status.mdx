@@ -16,11 +16,10 @@ below; it does not establish receive, move or platform support.
   components, interactions, messages, monetization, resources, voice control and
   social.
 - A standalone REST transport with bot/bearer separation, same-origin redirects,
-  path/query helpers, finite retries, explicit
-  ambiguity handling, multipart, pagination, audit reasons, CDN helpers and
-  OAuth2 request builders. Learned-bucket and global-pause helpers exist
-  separately; the public HTTP client does not yet integrate their admission
-  and response feedback. Its retry path does not yet honour server retry waits.
+  path/query helpers, finite retries, explicit ambiguity handling, multipart,
+  pagination, audit reasons, CDN helpers and OAuth2 request builders. The
+  public HTTP client applies bounded learned admission, parses server retry
+  waits, and enforces whole-operation deadlines.
 - Route/path/query wrappers for every reviewed endpoint group: applications,
   audit logs, auto-moderation, bans, channels, commands, discovery, emoji,
   entitlements, guilds, identities, interactions, invites, lobbies, members,
@@ -90,11 +89,10 @@ reconnect storm is verified. The user reviewed the completed work on 2026-12-02 
 
 ## Independent review and test discovery (2026-12-03)
 
-The clean Debug and safe gates each execute 932 tests on Windows x86-64 with
-Zig 0.17.1: 931 passed and 1 skipped. The skipped case is the UDP loopback
-timeout test, because Zig 0.17.1 returns `ConcurrencyUnavailable` for
-`net_receive` concurrent batches on Windows; Windows voice receive remains
-unverified.
+The clean Debug and safe gates execute the full collected suite; the build
+summary reports the current count. One Windows UDP timeout test is skipped
+because Zig 0.17.1 returns `ConcurrencyUnavailable` for `net_receive`
+concurrent batches; Windows voice receive remains unverified.
 
 Core package roots aggregate their inline tests with
 `std.testing.refAllDecls`; public tests under `tests/` are wired individually.
@@ -109,8 +107,9 @@ message.
 The original review reproduced an ignored server retry wait, an
 allocation-failure leak in resource cloning, corrupted pre-encoded paths and
 premature promotion of partial cached messages. The pre-encoded path defect
-(R-003) is fixed and covered by the byte-preserving regression. The retry wait,
-clone failure and partial-cache defects remain open pending P01/P04.
+(R-003), retry scheduling (R-001), clone rollback (R-002), init cleanup (R-004),
+partial-cache completeness (R-005) and upload-permit identity (R-007) are now
+fixed and covered by regressions.
 
 Discovery also surfaced and fixed defects that the previous gate never
 compiled: invalid JSON for embed footers and authors, required-empty upload
