@@ -12,7 +12,7 @@ const Snowflake = protocol.Snowflake;
 pub const create_application_emoji = routes.Route{
     .method = .POST,
     .template = "/applications/{}/emojis",
-    .major = .application,
+    .major = .none,
 };
 pub const create_guild_emoji = routes.Route{
     .method = .POST,
@@ -22,7 +22,7 @@ pub const create_guild_emoji = routes.Route{
 pub const delete_application_emoji = routes.Route{
     .method = .DELETE,
     .template = "/applications/{}/emojis/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const delete_guild_emoji = routes.Route{
     .method = .DELETE,
@@ -32,12 +32,12 @@ pub const delete_guild_emoji = routes.Route{
 pub const list_application_emojis = routes.Route{
     .method = .GET,
     .template = "/applications/{}/emojis",
-    .major = .application,
+    .major = .none,
 };
 pub const get_application_emoji = routes.Route{
     .method = .GET,
     .template = "/applications/{}/emojis/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const list_guild_emojis = routes.Route{
     .method = .GET,
@@ -52,7 +52,7 @@ pub const get_guild_emoji = routes.Route{
 pub const update_application_emoji = routes.Route{
     .method = .PATCH,
     .template = "/applications/{}/emojis/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const update_guild_emoji = routes.Route{
     .method = .PATCH,

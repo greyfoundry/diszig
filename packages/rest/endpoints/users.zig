@@ -24,6 +24,7 @@ pub const get_member = routes.Route{
     .method = .GET,
     .template = "/users/@me/guilds/{}/member",
     .major = .guild,
+    .auth = .bearer,
 };
 pub const get_user = routes.Route{ .method = .GET, .template = "/users/{}", .major = .none };
 pub const update_current = routes.Route{ .method = .PATCH, .template = "/users/@me", .major = .none };

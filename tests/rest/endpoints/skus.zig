@@ -9,5 +9,5 @@ test "sku path and route" {
     const path = try skus.listSkusPath(&buffer, try diszig.Snowflake.parse("42"));
     try std.testing.expectEqualStrings("/applications/42/skus", path);
     try std.testing.expectEqual(std.http.Method.GET, skus.list_skus.method);
-    try std.testing.expectEqual(diszig.rest.routes.Major.application, skus.list_skus.major);
+    try std.testing.expectEqual(diszig.rest.routes.Major.none, skus.list_skus.major);
 }

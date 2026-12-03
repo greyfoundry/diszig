@@ -8,19 +8,19 @@ const protocol = @import("protocol");
 
 const Snowflake = protocol.Snowflake;
 
-pub const get_current = routes.Route{ .method = .GET, .template = "/applications/@me", .major = .application };
-pub const get_application = routes.Route{ .method = .GET, .template = "/applications/{}", .major = .application };
+pub const get_current = routes.Route{ .method = .GET, .template = "/applications/@me", .major = .none };
+pub const get_application = routes.Route{ .method = .GET, .template = "/applications/{}", .major = .none };
 pub const get_activity_instance = routes.Route{
     .method = .GET,
     .template = "/applications/{}/activity-instances/{}",
-    .major = .application,
+    .major = .none,
 };
-pub const update_current = routes.Route{ .method = .PATCH, .template = "/applications/@me", .major = .application };
-pub const update_application = routes.Route{ .method = .PATCH, .template = "/applications/{}", .major = .application };
+pub const update_current = routes.Route{ .method = .PATCH, .template = "/applications/@me", .major = .none };
+pub const update_application = routes.Route{ .method = .PATCH, .template = "/applications/{}", .major = .none };
 pub const create_attachment = routes.Route{
     .method = .POST,
     .template = "/applications/{}/attachment",
-    .major = .application,
+    .major = .none,
 };
 
 fn idText(buffer: []u8, id: Snowflake) ![]const u8 {

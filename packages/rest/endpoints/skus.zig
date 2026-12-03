@@ -11,7 +11,7 @@ const Snowflake = protocol.Snowflake;
 pub const list_skus = routes.Route{
     .method = .GET,
     .template = "/applications/{}/skus",
-    .major = .application,
+    .major = .none,
 };
 
 pub fn listSkusPath(buffer: []u8, application_id: Snowflake) ![]const u8 {

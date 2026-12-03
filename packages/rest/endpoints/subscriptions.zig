@@ -11,12 +11,12 @@ const Snowflake = protocol.Snowflake;
 pub const list_subscriptions = routes.Route{
     .method = .GET,
     .template = "/skus/{}/subscriptions",
-    .major = .application,
+    .major = .none,
 };
 pub const get_subscription = routes.Route{
     .method = .GET,
     .template = "/skus/{}/subscriptions/{}",
-    .major = .application,
+    .major = .none,
 };
 
 pub const Query = struct {

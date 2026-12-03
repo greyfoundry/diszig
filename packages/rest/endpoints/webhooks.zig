@@ -27,13 +27,13 @@ pub const delete_webhook_with_token = routes.Route{
 pub const get_channel_webhooks = routes.Route{
     .method = .GET,
     .template = "/channels/{}/webhooks",
-    .major = .webhook,
+    .major = .channel,
     .auth = .bot,
 };
 pub const get_guild_webhooks = routes.Route{
     .method = .GET,
     .template = "/guilds/{}/webhooks",
-    .major = .webhook,
+    .major = .guild,
     .auth = .bot,
 };
 pub const get_webhook = routes.Route{
@@ -201,7 +201,7 @@ pub fn deleteWebhookWithToken(
 pub const create_webhook = routes.Route{
     .method = .POST,
     .template = "/channels/{}/webhooks",
-    .major = .webhook,
+    .major = .channel,
     .auth = .bot,
 };
 pub const github_webhook = routes.Route{

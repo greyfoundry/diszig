@@ -9,7 +9,7 @@ pub const get_current = routes.Route{ .method = .GET, .template = "/oauth2/@me",
 pub const get_application = routes.Route{
     .method = .GET,
     .template = "/oauth2/applications/@me",
-    .major = .application,
+    .major = .none,
     .auth = .bot,
 };
 pub const get_keys = routes.Route{ .method = .GET, .template = "/oauth2/keys", .major = .none, .auth = .none };

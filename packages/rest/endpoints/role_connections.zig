@@ -11,29 +11,29 @@ const Snowflake = protocol.Snowflake;
 pub const delete_user_connection = routes.Route{
     .method = .DELETE,
     .template = "/users/@me/applications/{}/role-connection",
-    .major = .application,
+    .major = .none,
     .auth = .bearer,
 };
 pub const get_metadata = routes.Route{
     .method = .GET,
     .template = "/applications/{}/role-connections/metadata",
-    .major = .application,
+    .major = .none,
 };
 pub const get_user_connection = routes.Route{
     .method = .GET,
     .template = "/users/@me/applications/{}/role-connection",
-    .major = .application,
+    .major = .none,
     .auth = .bearer,
 };
 pub const put_metadata = routes.Route{
     .method = .PUT,
     .template = "/applications/{}/role-connections/metadata",
-    .major = .application,
+    .major = .none,
 };
 pub const put_user_connection = routes.Route{
     .method = .PUT,
     .template = "/users/@me/applications/{}/role-connection",
-    .major = .application,
+    .major = .none,
     .auth = .bearer,
 };
 

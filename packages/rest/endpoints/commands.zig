@@ -11,42 +11,42 @@ const Snowflake = protocol.Snowflake;
 pub const delete_global = routes.Route{
     .method = .DELETE,
     .template = "/applications/{}/commands/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const delete_guild = routes.Route{
     .method = .DELETE,
     .template = "/applications/{}/guilds/{}/commands/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const list_global = routes.Route{
     .method = .GET,
     .template = "/applications/{}/commands",
-    .major = .application,
+    .major = .none,
 };
 pub const get_global = routes.Route{
     .method = .GET,
     .template = "/applications/{}/commands/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const list_guild = routes.Route{
     .method = .GET,
     .template = "/applications/{}/guilds/{}/commands",
-    .major = .application,
+    .major = .none,
 };
 pub const list_guild_permissions = routes.Route{
     .method = .GET,
     .template = "/applications/{}/guilds/{}/commands/permissions",
-    .major = .application,
+    .major = .none,
 };
 pub const get_guild = routes.Route{
     .method = .GET,
     .template = "/applications/{}/guilds/{}/commands/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const get_guild_permissions = routes.Route{
     .method = .GET,
     .template = "/applications/{}/guilds/{}/commands/{}/permissions",
-    .major = .application,
+    .major = .none,
 };
 
 fn appendId(path: *request.PathBuilder, buffer: []u8, value: Snowflake) !void {
@@ -221,42 +221,42 @@ pub fn getGuildCommandPermissions(
 pub const create_global = routes.Route{
     .method = .POST,
     .template = "/applications/{}/commands",
-    .major = .application,
+    .major = .none,
 };
 pub const create_guild = routes.Route{
     .method = .POST,
     .template = "/applications/{}/guilds/{}/commands",
-    .major = .application,
+    .major = .none,
 };
 pub const update_global = routes.Route{
     .method = .PATCH,
     .template = "/applications/{}/commands/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const update_guild = routes.Route{
     .method = .PATCH,
     .template = "/applications/{}/guilds/{}/commands/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const bulk_overwrite_global = routes.Route{
     .method = .PUT,
     .template = "/applications/{}/commands",
-    .major = .application,
+    .major = .none,
 };
 pub const bulk_overwrite_guild = routes.Route{
     .method = .PUT,
     .template = "/applications/{}/guilds/{}/commands",
-    .major = .application,
+    .major = .none,
 };
 pub const put_guild_permissions = routes.Route{
     .method = .PUT,
     .template = "/applications/{}/guilds/{}/commands/permissions",
-    .major = .application,
+    .major = .none,
 };
 pub const put_guild_command_permissions = routes.Route{
     .method = .PUT,
     .template = "/applications/{}/guilds/{}/commands/{}/permissions",
-    .major = .application,
+    .major = .none,
 };
 
 pub fn createGlobal(

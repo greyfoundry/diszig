@@ -22,7 +22,7 @@ pub const get_regions = routes.Route{
     .method = .GET,
     .template = "/voice/regions",
     .major = .none,
-    .auth = .none,
+    .auth = .bot,
 };
 pub const update_own_state = routes.Route{
     .method = .PATCH,

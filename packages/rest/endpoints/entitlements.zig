@@ -11,33 +11,33 @@ const Snowflake = protocol.Snowflake;
 pub const delete_entitlement = routes.Route{
     .method = .DELETE,
     .template = "/applications/{}/entitlements/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const list_entitlements = routes.Route{
     .method = .GET,
     .template = "/applications/{}/entitlements",
-    .major = .application,
+    .major = .none,
 };
 pub const get_entitlement = routes.Route{
     .method = .GET,
     .template = "/applications/{}/entitlements/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const list_user_entitlements = routes.Route{
     .method = .GET,
     .template = "/users/@me/applications/{}/entitlements",
-    .major = .application,
+    .major = .none,
     .auth = .bearer,
 };
 pub const create_entitlement = routes.Route{
     .method = .POST,
     .template = "/applications/{}/entitlements",
-    .major = .application,
+    .major = .none,
 };
 pub const consume_entitlement = routes.Route{
     .method = .POST,
     .template = "/applications/{}/entitlements/{}/consume",
-    .major = .application,
+    .major = .none,
 };
 
 pub const Query = struct {

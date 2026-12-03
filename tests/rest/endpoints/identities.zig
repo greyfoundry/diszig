@@ -21,6 +21,6 @@ test "identity routes use documented methods and application scope" {
     try std.testing.expectEqual(std.http.Method.GET, identities.get_identity.method);
     try std.testing.expectEqual(std.http.Method.PATCH, identities.update_profile.method);
     try std.testing.expectEqual(std.http.Method.POST, identities.delete_identity.method);
-    try std.testing.expectEqual(diszig.rest.routes.Major.application, identities.get_profile.major);
+    try std.testing.expectEqual(diszig.rest.routes.Major.none, identities.get_profile.major);
     try std.testing.expectEqualStrings("/users/{}/application-identities/{}/{}/{}/delete", identities.delete_identity.template);
 }

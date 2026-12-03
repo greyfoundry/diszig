@@ -17,27 +17,27 @@ const Snowflake = protocol.Snowflake;
 pub const get_identity = routes.Route{
     .method = .GET,
     .template = "/applications/{}/application-identities/{}/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const get_profile = routes.Route{
     .method = .GET,
     .template = "/applications/{}/users/{}/identities/{}/profile",
-    .major = .application,
+    .major = .none,
 };
 pub const get_user_identity = routes.Route{
     .method = .GET,
     .template = "/users/{}/application-identities/{}",
-    .major = .application,
+    .major = .none,
 };
 pub const update_profile = routes.Route{
     .method = .PATCH,
     .template = "/applications/{}/users/{}/identities/{}/profile",
-    .major = .application,
+    .major = .none,
 };
 pub const delete_identity = routes.Route{
     .method = .POST,
     .template = "/users/{}/application-identities/{}/{}/{}/delete",
-    .major = .application,
+    .major = .none,
 };
 
 fn idText(buffer: []u8, id: Snowflake) ![]const u8 {

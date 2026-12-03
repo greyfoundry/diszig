@@ -17,5 +17,5 @@ test "voice state and region paths" {
 test "voice routes use documented methods and auth" {
     try std.testing.expectEqual(std.http.Method.PATCH, voice.update_own_state.method);
     try std.testing.expectEqual(std.http.Method.GET, voice.get_regions.method);
-    try std.testing.expectEqual(diszig.rest.routes.AuthDomain.none, voice.get_regions.auth);
+    try std.testing.expectEqual(diszig.rest.routes.AuthDomain.bot, voice.get_regions.auth);
 }

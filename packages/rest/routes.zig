@@ -21,7 +21,6 @@ pub const Major = enum {
     guild,
     channel,
     webhook,
-    application,
 };
 
 pub const Route = struct {
@@ -87,7 +86,7 @@ pub const execute_webhook = Route{
 pub const get_application_commands = Route{
     .method = .GET,
     .template = "/applications/{}/commands",
-    .major = .application,
+    .major = .none,
 };
 
 test "same route with different major ids has different identity" {
