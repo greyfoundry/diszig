@@ -31,9 +31,14 @@ pub const Error = error{
 pub const Callback = *const fn (context: *anyopaque, event: gateway.events.Event) anyerror!void;
 
 pub const Listener = struct {
-    context: *anyopaque,
-    callback: Callback,
+    id: ListenerId = 0,
+    active: bool = false,
+    once: bool = false,
+    context: *anyopaque = undefined,
+    callback: Callback = undefined,
 };
+
+pub const ListenerId = u64;
 
 pub const GatewayOptions = struct {
     /// Borrowed for the lifetime of the client.
@@ -76,6 +81,7 @@ pub const Client = struct {
     max_event_bytes: usize,
     listeners: [max_listeners]Listener = undefined,
     listener_count: usize = 0,
+    next_listener_id: ListenerId = 1,
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
         const shard = try sharding.ShardId.init(options.shard_id, options.shard_total);
@@ -92,6 +98,8 @@ pub const Client = struct {
             .max_event_bytes = options.max_event_bytes,
         };
         errdefer self.rest.deinit();
+
+        for (&self.listeners) |*listener| listener.* = .{};
 
         // Own the Gateway session until the whole initialization succeeds.
         // A later voice allocation/subscribe failure must still join its
@@ -180,13 +188,55 @@ pub const Client = struct {
     }
 
     pub fn subscribe(self: *Client, context: *anyopaque, callback: Callback) Error!void {
+        _ = try self.on(context, callback);
+    }
+
+    /// Registers a listener for every dispatch. The returned handle can be
+    /// removed with `off`; removal is safe during a callback.
+    pub fn on(self: *Client, context: *anyopaque, callback: Callback) Error!ListenerId {
+        return self.addListener(context, callback, false);
+    }
+
+    /// Registers a listener that removes itself before its first invocation.
+    pub fn once(self: *Client, context: *anyopaque, callback: Callback) Error!ListenerId {
+        return self.addListener(context, callback, true);
+    }
+
+    fn addListener(self: *Client, context: *anyopaque, callback: Callback, is_once: bool) Error!ListenerId {
         if (self.listener_count == max_listeners) return error.TooManyListeners;
-        self.listeners[self.listener_count] = .{ .context = context, .callback = callback };
-        self.listener_count += 1;
+        for (&self.listeners) |*listener| {
+            if (listener.active) continue;
+            const id = self.next_listener_id;
+            self.next_listener_id +%= 1;
+            if (self.next_listener_id == 0) self.next_listener_id = 1;
+            listener.* = .{
+                .id = id,
+                .active = true,
+                .once = is_once,
+                .context = context,
+                .callback = callback,
+            };
+            self.listener_count += 1;
+            return id;
+        }
+        return error.TooManyListeners;
+    }
+
+    /// Removes a listener by handle. Returns false for an unknown or removed id.
+    pub fn off(self: *Client, id: ListenerId) bool {
+        for (&self.listeners) |*listener| {
+            if (!listener.active or listener.id != id) continue;
+            listener.active = false;
+            self.listener_count -= 1;
+            return true;
+        }
+        return false;
     }
 
     /// Decodes one dispatch and calls listeners in registration order. An empty
     /// registry is a safe no-op. Unknown events are delivered as `.raw`.
+    /// Listeners added during a callback run on the next dispatch; listeners
+    /// removed during a callback are skipped.
     pub fn dispatch(self: *Client, allocator: std.mem.Allocator, event: gateway.dispatch.Event) !usize {
         var arena = std.heap.ArenaAllocator.init(allocator);
         defer arena.deinit();
@@ -197,12 +247,35 @@ pub const Client = struct {
             event.payload,
             self.max_event_bytes,
         );
+
+        var snapshot: [max_listeners]ListenerId = undefined;
+        var snapshot_len: usize = 0;
+        for (self.listeners) |listener| {
+            if (!listener.active) continue;
+            snapshot[snapshot_len] = listener.id;
+            snapshot_len += 1;
+        }
+
         var called: usize = 0;
-        for (self.listeners[0..self.listener_count]) |listener| {
-            try listener.callback(listener.context, decoded);
+        for (snapshot[0..snapshot_len]) |id| {
+            const listener = self.findActive(id) orelse continue;
+            if (listener.once) {
+                listener.active = false;
+                self.listener_count -= 1;
+            }
+            const context = listener.context;
+            const callback = listener.callback;
+            try callback(context, decoded);
             called += 1;
         }
         return called;
+    }
+
+    fn findActive(self: *Client, id: ListenerId) ?*Listener {
+        for (&self.listeners) |*listener| {
+            if (listener.active and listener.id == id) return listener;
+        }
+        return null;
     }
 
     /// Reads one Gateway frame. The caller owns the I/O thread; no handler blocks
@@ -314,4 +387,119 @@ test "guild ownership uses the documented shard formula" {
     const guild = try protocol.Snowflake.parse("41771983423143937");
     const expected = (41771983423143937 >> 22) % 2;
     try std.testing.expectEqual(expected == 1, client.ownsGuild(guild));
+}
+
+const RemoveDuringDispatch = struct {
+    client: *Client,
+    target: ListenerId,
+    calls: usize = 0,
+
+    fn callback(context: *anyopaque, _: gateway.events.Event) anyerror!void {
+        const self: *RemoveDuringDispatch = @ptrCast(@alignCast(context));
+        self.calls += 1;
+        _ = self.client.off(self.target);
+    }
+};
+
+const AddDuringDispatch = struct {
+    client: *Client,
+    context: *anyopaque,
+    callback: Callback,
+    added: bool = false,
+    calls: usize = 0,
+
+    fn run(context: *anyopaque, _: gateway.events.Event) anyerror!void {
+        const self: *AddDuringDispatch = @ptrCast(@alignCast(context));
+        self.calls += 1;
+        if (!self.added) {
+            self.added = true;
+            _ = try self.client.on(self.context, self.callback);
+        }
+    }
+};
+
+test "on, once and off have deterministic lifecycle" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    var a = TestListener{};
+    var b = TestListener{};
+    const id_a = try client.on(&a, testCallback);
+    const id_b = try client.once(&b, testCallback);
+
+    const event = gateway.dispatch.Event{
+        .name = "FUTURE_EVENT",
+        .sequence = 1,
+        .payload = "{\"op\":0,\"t\":\"FUTURE_EVENT\",\"s\":1,\"d\":{}}",
+    };
+    try std.testing.expectEqual(@as(usize, 2), try client.dispatch(std.testing.allocator, event));
+    try std.testing.expectEqual(@as(usize, 1), a.calls);
+    try std.testing.expectEqual(@as(usize, 1), b.calls);
+
+    try std.testing.expect(client.off(id_a));
+    try std.testing.expect(!client.off(id_a));
+    try std.testing.expect(!client.off(id_b));
+    try std.testing.expectEqual(@as(usize, 0), try client.dispatch(std.testing.allocator, event));
+}
+
+test "listeners removed during dispatch are skipped" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    var b = TestListener{};
+    var c = TestListener{};
+    var remover = RemoveDuringDispatch{ .client = &client, .target = 0 };
+    _ = try client.on(&remover, RemoveDuringDispatch.callback);
+    const id_b = try client.on(&b, testCallback);
+    remover.target = id_b;
+    _ = try client.on(&c, testCallback);
+
+    const event = gateway.dispatch.Event{
+        .name = "FUTURE_EVENT",
+        .sequence = 2,
+        .payload = "{\"op\":0,\"t\":\"FUTURE_EVENT\",\"s\":2,\"d\":{}}",
+    };
+    try std.testing.expectEqual(@as(usize, 2), try client.dispatch(std.testing.allocator, event));
+    try std.testing.expectEqual(@as(usize, 1), remover.calls);
+    try std.testing.expectEqual(@as(usize, 0), b.calls);
+    try std.testing.expectEqual(@as(usize, 1), c.calls);
+}
+
+test "listeners added during dispatch run on the next dispatch" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    var added = TestListener{};
+    var adder = AddDuringDispatch{
+        .client = &client,
+        .context = &added,
+        .callback = testCallback,
+    };
+    _ = try client.on(&adder, AddDuringDispatch.run);
+
+    const event = gateway.dispatch.Event{
+        .name = "FUTURE_EVENT",
+        .sequence = 3,
+        .payload = "{\"op\":0,\"t\":\"FUTURE_EVENT\",\"s\":3,\"d\":{}}",
+    };
+    try std.testing.expectEqual(@as(usize, 1), try client.dispatch(std.testing.allocator, event));
+    try std.testing.expectEqual(@as(usize, 1), adder.calls);
+    try std.testing.expectEqual(@as(usize, 0), added.calls);
+
+    try std.testing.expectEqual(@as(usize, 2), try client.dispatch(std.testing.allocator, event));
+    try std.testing.expectEqual(@as(usize, 2), adder.calls);
+    try std.testing.expectEqual(@as(usize, 1), added.calls);
+}
+
+test "listener capacity is bounded and reclaimed" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    var states: [max_listeners]TestListener = undefined;
+    for (&states) |*state| state.* = .{};
+    var ids: [max_listeners]ListenerId = undefined;
+    for (&states, 0..) |*state, index| ids[index] = try client.on(state, testCallback);
+    try std.testing.expectError(error.TooManyListeners, client.on(&states[0], testCallback));
+    try std.testing.expect(client.off(ids[3]));
+    _ = try client.on(&states[3], testCallback);
 }
