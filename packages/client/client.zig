@@ -30,6 +30,11 @@ pub const Error = error{
 
 pub const Callback = *const fn (context: *anyopaque, event: gateway.events.Event) anyerror!void;
 
+pub const HandlerErrorSink = struct {
+    context: *anyopaque,
+    callback: *const fn (context: *anyopaque, err: anyerror) void,
+};
+
 pub const Listener = struct {
     id: ListenerId = 0,
     active: bool = false,
@@ -63,6 +68,9 @@ pub const Options = struct {
     max_event_bytes: usize = default_max_event_bytes,
     /// Fixed capacity of the optional owned dispatch queue.
     dispatch_capacity: usize = 256,
+    /// Receives handler errors from the owned worker. Synchronous `pump`
+    /// still returns the error to its caller.
+    handler_error: ?HandlerErrorSink = null,
 };
 
 pub const PumpResult = enum {
@@ -92,6 +100,7 @@ pub const Client = struct {
     queue_condition: std.Io.Condition = .init,
     worker: ?std.Thread = null,
     worker_stop: std.atomic.Value(bool) = .init(false),
+    handler_error: ?HandlerErrorSink = null,
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
         const shard = try sharding.ShardId.init(options.shard_id, options.shard_total);
@@ -107,6 +116,7 @@ pub const Client = struct {
             .shard_set = shard_set,
             .max_event_bytes = options.max_event_bytes,
             .dispatch_queue = undefined,
+            .handler_error = options.handler_error,
         };
         errdefer self.rest.deinit();
 
@@ -376,7 +386,9 @@ pub const Client = struct {
                 .name = owned.name,
                 .sequence = owned.sequence,
                 .payload = owned.payload,
-            }) catch {};
+            }) catch |err| {
+                if (client.handler_error) |sink| sink.callback(sink.context, err);
+            };
             owned.deinit();
         }
     }
@@ -679,4 +691,34 @@ test "owned dispatch overload is explicit" {
     defer client.deinit();
     try client.enqueueEvent("A", 1, "{}");
     try std.testing.expectError(error.QueueFull, client.enqueueEvent("B", 2, "{}"));
+}
+
+const HandlerErrorRecord = struct {
+    last: ?anyerror = null,
+
+    fn record(context: *anyopaque, err: anyerror) void {
+        const self: *HandlerErrorRecord = @ptrCast(@alignCast(context));
+        self.last = err;
+    }
+};
+
+const FailingHandler = struct {
+    fn callback(_: *anyopaque, _: gateway.events.Event) anyerror!void {
+        return error.HandlerFailed;
+    }
+};
+
+test "owned dispatch reports handler errors to the sink" {
+    var record = HandlerErrorRecord{};
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{
+        .handler_error = .{ .context = &record, .callback = HandlerErrorRecord.record },
+    });
+    defer client.deinit();
+
+    var context: u8 = 0;
+    _ = try client.on(&context, FailingHandler.callback);
+    try client.startDispatch();
+    try client.enqueueEvent("FUTURE_EVENT", 1, "{\"op\":0,\"t\":\"FUTURE_EVENT\",\"s\":1,\"d\":{}}");
+    client.stopDispatch();
+    try std.testing.expectEqual(error.HandlerFailed, record.last.?);
 }
