@@ -56,6 +56,13 @@ TEMPLATE_JSON = (
     b'"roles":[],"channels":[]},"is_dirty":false}'
 )
 
+APP_JSON = (
+    b'{"id":"10","name":"app","icon":null,"description":"desc","type":4,'
+    b'"flags":0,"flags_new":0,"verify_key":"k","bot_public":true,'
+    b'"bot_require_code_grant":false,"bot":{"id":"11","username":"bot",'
+    b'"discriminator":"0","public_flags":0,"flags":0,"global_name":null}}'
+)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -238,6 +245,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, SOUND_JSON)
         elif self.path == "/guilds/templates/abc":
             self._send(200, TEMPLATE_JSON)
+        elif self.path == "/oauth2/applications/@me":
+            self._send(200, APP_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -431,6 +440,14 @@ def main():
             failures.append("reply-mentions")
         if records[p1] != [("/channels/2/messages", "Bearer abc")]:
             failures.append("reply-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("application", p1)
+        if result.returncode != 0 or "application=app" not in result.stdout:
+            failures.append("application")
+        if records[p1] != [("/oauth2/applications/@me", "Bearer abc")]:
+            failures.append("application-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []

@@ -142,6 +142,14 @@ collections; `GUILD_UPDATE` normally omits them, so a partial update does not
 clear or invent rows. Server-side enforcement, role hierarchy, 2FA and owner
 rules still apply.
 
+## Application
+
+`fetchCurrentApplication` returns an owned `client.Managers.Application`
+snapshot for `/oauth2/applications/@me`: id, name, description, flags,
+bot-public/code-grant flags and bot user id. The application `type` field is
+parsed by the protocol model's strict enum; unknown values still fail that
+model parse rather than being guessed.
+
 ## Templates
 
 `getPublicTemplate` returns an owned `client.Managers.GuildTemplate` snapshot

@@ -121,6 +121,22 @@ pub const Overwrite = struct {
     deny: u64 = 0,
 };
 
+pub const Application = struct {
+    id: Snowflake,
+    name: ?[]u8 = null,
+    description: ?[]u8 = null,
+    flags: u64 = 0,
+    bot_public: ?bool = null,
+    bot_require_code_grant: ?bool = null,
+    bot_id: ?Snowflake = null,
+
+    pub fn deinit(self: *Application, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        freeText(allocator, &self.description);
+        self.* = undefined;
+    }
+};
+
 pub const GuildTemplate = struct {
     code: ?[]u8 = null,
     name: ?[]u8 = null,

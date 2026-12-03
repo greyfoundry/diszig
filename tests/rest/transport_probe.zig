@@ -219,6 +219,20 @@ pub fn main(init: std.process.Init) !void {
             facade.timeoutMember(guild, user, "not-a-time"),
         );
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "application")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 8192,
+            },
+        });
+        defer facade.deinit();
+        var app = try facade.fetchCurrentApplication();
+        defer app.deinit(init.gpa);
+        if (!std.mem.eql(u8, app.name.?, "app")) return error.WrongApplication;
+        if (app.bot_id == null or app.bot_id.?.toU64() != 11) return error.WrongBotId;
+        try stdout.interface.print("application={s}\n", .{app.name.?});
     } else if (std.mem.eql(u8, mode, "template")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

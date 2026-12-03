@@ -1238,6 +1238,34 @@ pub const Client = struct {
         return value;
     }
 
+    /// Fetches the token owner's application object.
+    pub fn fetchCurrentApplication(self: *Client) !managers_mod.Application {
+        var path_buffer: [96]u8 = undefined;
+        var response = try rest.endpoints.oauth.getApplication(&self.rest, &path_buffer);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.applications.ApplicationResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        var value = managers_mod.Application{
+            .id = parsed.value.id,
+            .flags = parsed.value.flags,
+            .bot_public = parsed.value.bot_public,
+            .bot_require_code_grant = parsed.value.bot_require_code_grant,
+        };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, parsed.value.name);
+        value.description = try self.allocator.dupe(u8, parsed.value.description);
+        if (parsed.value.bot) |bot| value.bot_id = bot.id;
+        return value;
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,
