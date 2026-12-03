@@ -41,7 +41,7 @@ below; it does not establish receive, move or platform support.
 
 | Area | Status |
 | --- | --- |
-| Debug/ReleaseSafe tests | pass on Windows 11 x86-64 |
+| Debug/`safe` tests | pass on Windows 11 x86-64 |
 | Hosted CI | Ubuntu and Windows jobs cover tests, fixtures and package gates |
 | Cross-compilation | protocol/REST compile-only checks; not runtime support |
 | Live Discord REST/Gateway | not tested |
@@ -88,18 +88,39 @@ reconnect storm is verified. The user reviewed the completed work on 2026-12-02 
 - Account-token/self-bot paths, rate-limit bypass or undocumented endpoints.
 - Optional external SDK emulation.
 
-## Independent review (2026-12-02)
+## Independent review and test discovery (2026-12-03)
 
-The existing Debug test target passed 555 tests on Windows x86-64 with Zig
-0.17.1. Separate regression probes reproduced an ignored server retry wait,
-an allocation-failure leak in resource cloning, corrupted pre-encoded paths,
-and premature promotion of partial cached messages. These defects remain
-unfixed in the implementation. Existing test discovery also needs review:
-the passing target does not exercise every inline production test.
+The clean Debug gate executes 933 tests on Windows x86-64 with Zig 0.17.1:
+932 passed and 1 skipped. The skipped case is the UDP loopback timeout test,
+because Zig 0.17.1 returns `ConcurrencyUnavailable` for `net_receive`
+concurrent batches on Windows; Windows voice receive remains unverified.
+
+Core package roots aggregate their inline tests with
+`std.testing.refAllDecls`; public tests under `tests/` are wired individually.
+The vendored websocket unit tests are explicitly excluded: they target the
+unmodified upstream client/server and do not compile against Diszig's required
+`Host` header and current Zig version. The vendored client is exercised through
+the Gateway/voice integration tests and local transport fixtures. Optional
+native voice probes remain separate `voice-*` steps and are not part of the
+default gate; without their explicit directories they fail with a clear
+message.
+
+The original review reproduced an ignored server retry wait, an
+allocation-failure leak in resource cloning, corrupted pre-encoded paths and
+premature promotion of partial cached messages. The pre-encoded path defect
+(R-003) is fixed and covered by the byte-preserving regression. The retry wait,
+clone failure and partial-cache defects remain open pending P01/P04.
+
+Discovery also surfaced and fixed defects that the previous gate never
+compiled: invalid JSON for embed footers and authors, required-empty upload
+error ordering, update-callback ephemeral error ordering, `parseHello` opcode
+ordering, a removed `std.Thread.Mutex` reference in the IPC shared writer, and
+several stale assertions. Those fixes are covered by the now-collected
+regressions.
 
 Treat the earlier candidate account above as historical evidence, not approval
 of the current SDK. Full behavioural parity, integrated recovery and the
-affected correctness contracts remain under review.
+remaining correctness contracts remain under review.
 
 See [Coverage](/coverage), [Operations](/operations), [Performance](/performance)
 and [Security](/security) for the detailed evidence rules.
