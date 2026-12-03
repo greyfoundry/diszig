@@ -67,6 +67,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(204)
         elif self.path == "/users/@me/channels":
             self._send(200, b'{"id":"9","type":1,"recipients":[]}')
+        elif self.path == "/channels/5/threads":
+            self._send(200, b'{"id":"6","type":11,"guild_id":"1","name":"thread","parent_id":"5"}')
+        elif self.path == "/channels/2/messages/3/threads":
+            self._send(200, b'{"id":"7","type":11,"guild_id":"1","name":"anchor","parent_id":"2"}')
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -78,6 +82,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/channels/2/messages/pins/3",
             "/guilds/1/members/1/roles/3",
             "/guilds/1/bans/1",
+            "/channels/6/thread-members/@me",
         ):
             self._send(204)
         else:
@@ -90,6 +95,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, EDITED_MESSAGE_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"renamed"}')
+        elif self.path == "/channels/6":
+            self._send(200, b'{"id":"6","type":11,"guild_id":"1","name":"thread","parent_id":"5"}')
         elif self.path == "/guilds/1/channels":
             self._send(204)
         else:
@@ -104,6 +111,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/guilds/1/members/1/roles/3",
             "/guilds/1/members/1",
             "/guilds/1/bans/1",
+            "/channels/6/thread-members/@me",
         ):
             self._send(204)
         else:
@@ -340,6 +348,20 @@ def main():
             failures.append("current-user")
         if records[p1] != [("/users/@me", "Bearer abc"), ("/users/@me/channels", "Bearer abc")]:
             failures.append("current-user-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("threads", p1)
+        if result.returncode != 0 or "thread=thread anchor=anchor" not in result.stdout:
+            failures.append("threads")
+        if records[p1] != [
+            ("/channels/5/threads", "Bearer abc"),
+            ("/channels/2/messages/3/threads", "Bearer abc"),
+            ("/channels/6/thread-members/@me", "Bearer abc"),
+            ("/channels/6/thread-members/@me", "Bearer abc"),
+            ("/channels/6", "Bearer abc"),
+        ]:
+            failures.append("threads-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

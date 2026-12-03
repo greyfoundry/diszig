@@ -187,6 +187,37 @@ pub fn main(init: std.process.Init) !void {
         try facade.banMember(guild, user, 0, "spam");
         try facade.unbanMember(guild, user, "appeal");
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "threads")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const parent = try diszig.Snowflake.parse("5");
+        const message = try diszig.Snowflake.parse("3");
+
+        var started = try facade.startThread(parent, "{\"name\":\"thread\"}", .{});
+        defer started.deinit(init.gpa);
+        if (started.kind() != .public_thread) return error.WrongThreadKind;
+
+        var anchored = try facade.createThreadFromMessage(
+            try diszig.Snowflake.parse("2"),
+            message,
+            "{\"name\":\"anchor\"}",
+            .{},
+        );
+        defer anchored.deinit(init.gpa);
+
+        const thread_id = try diszig.Snowflake.parse("6");
+        try facade.joinThread(thread_id);
+        try facade.leaveThread(thread_id);
+
+        var archived = try facade.setThreadArchived(thread_id, true, true);
+        defer archived.deinit(init.gpa);
+        try stdout.interface.print("thread={s} anchor={s}\n", .{ started.name.?, anchored.name.? });
     } else if (std.mem.eql(u8, mode, "edit-channel")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

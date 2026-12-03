@@ -989,6 +989,86 @@ pub const Client = struct {
         if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
     }
 
+    /// Starts a standalone thread and caches the returned channel.
+    pub fn startThread(
+        self: *Client,
+        channel_id: Snowflake,
+        json_body: []const u8,
+        options: FetchOptions,
+    ) !managers_mod.Channel {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.threads.startThread(&self.rest, &path_buffer, channel_id, json_body);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return self.storeThread(response.body, options);
+    }
+
+    /// Creates a thread anchored to a message and caches the returned channel.
+    pub fn createThreadFromMessage(
+        self: *Client,
+        channel_id: Snowflake,
+        message_id: Snowflake,
+        json_body: []const u8,
+        options: FetchOptions,
+    ) !managers_mod.Channel {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.threads.createFromMessage(
+            &self.rest,
+            &path_buffer,
+            channel_id,
+            message_id,
+            json_body,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return self.storeThread(response.body, options);
+    }
+
+    fn storeThread(self: *Client, body: []const u8, options: FetchOptions) !managers_mod.Channel {
+        var parsed = try std.json.parseFromSlice(
+            protocol.events.channels.Channel,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        var value = try self.channelFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.channels.put(value.id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Adds the current user to a thread.
+    pub fn joinThread(self: *Client, channel_id: Snowflake) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.threads.join(&self.rest, &path_buffer, channel_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Removes the current user from a thread.
+    pub fn leaveThread(self: *Client, channel_id: Snowflake) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.threads.removeSelf(&self.rest, &path_buffer, channel_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Archives or locks a thread through the documented channel edit body.
+    pub fn setThreadArchived(
+        self: *Client,
+        channel_id: Snowflake,
+        archived: bool,
+        locked: bool,
+    ) !managers_mod.Channel {
+        var body_buffer: [64]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&body_buffer);
+        try writer.print("{{\"archived\":{},\"locked\":{}}}", .{ archived, locked });
+        return self.editChannel(channel_id, writer.buffered(), .{});
+    }
+
     /// Fetches a guild over REST and caches the authoritative result.
     pub fn fetchGuild(self: *Client, guild_id: Snowflake, options: FetchOptions) !?managers_mod.Guild {
         if (options.cache and !options.force) {

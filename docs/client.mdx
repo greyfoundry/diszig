@@ -156,6 +156,17 @@ SDK does not know stay `.unknown`; they are never coerced into text channels.
 `isTextLike()` groups the message-bearing kinds. Thread archive/lock and forum
 tag behavior remain explicit endpoint calls rather than implicit side effects.
 
+## Threads
+
+`startThread` and `createThreadFromMessage` create the documented thread forms,
+return the authoritative channel and cache it under the thread id.
+`joinThread` and `leaveThread` manage the current user's membership.
+`setThreadArchived(channel_id, archived, locked)` sends the documented
+`archived`/`locked` channel edit body and returns the updated thread. Thread
+creation is a non-idempotent write and is never retried automatically after a
+transport error; archive/lock edits are idempotent PATCH requests. Forum tag
+requirements are enforced by Discord, not inferred locally.
+
 ## Running the facade
 
 `Client.initFromConfig` accepts the beginner `Config`: one token, intents and
