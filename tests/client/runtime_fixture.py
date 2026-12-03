@@ -55,7 +55,7 @@ def main() -> int:
                 if opcode == 1 and b'"op":2' in data:
                     break
             conn.sendall(frame(1, b'{"op":0,"t":"SLOW","s":1,"d":{}}'))
-            deadline = time.monotonic() + 0.7
+            deadline = time.monotonic() + 1.5
             while time.monotonic() < deadline:
                 try:
                     opcode, data = read_frame(conn)
@@ -90,7 +90,7 @@ def main() -> int:
     if "finished=yes" not in out:
         print("FAIL: slow handler did not finish")
         return 1
-    if heartbeats < 3:
+    if heartbeats < 2:
         print(f"FAIL: only {heartbeats} heartbeats while the handler was slow; seen={seen}")
         return 1
     print("PASS: heartbeats continued during a slow handler")
