@@ -210,6 +210,9 @@ pub const Options = struct {
     roles: usize = 1024,
     /// Null means entries never become stale; they still stay bounded.
     ttl_ms: ?u64 = null,
+    /// False is the explicit cache-off recipe: Gateway events are ignored and
+    /// no resource entries are allocated.
+    cache_enabled: bool = true,
 };
 
 pub const Field = union(enum) {
@@ -233,6 +236,7 @@ pub const MessagePatch = struct {
 pub const Managers = struct {
     allocator: std.mem.Allocator,
     ttl_ms: ?u64,
+    cache_enabled: bool,
     users: Cache(User),
     guilds: Cache(Guild),
     channels: Cache(Channel),
@@ -244,6 +248,7 @@ pub const Managers = struct {
         var self: Managers = undefined;
         self.allocator = allocator;
         self.ttl_ms = options.ttl_ms;
+        self.cache_enabled = options.cache_enabled;
         self.users = try Cache(User).init(allocator, options.users);
         errdefer self.users.deinit();
         self.guilds = try Cache(Guild).init(allocator, options.guilds);
@@ -319,6 +324,7 @@ pub const Managers = struct {
     /// Applies every manager-relevant typed Gateway event. Other events are
     /// ignored; raw/unknown events never mutate state.
     pub fn applyGatewayEvent(self: *Managers, event: gateway.events.Event, now_ms: u64) !void {
+        if (!self.cache_enabled) return;
         switch (event) {
             .guild_create, .guild_update => |event_guild| {
                 const unavailable = event_guild.unavailable orelse false;
@@ -403,6 +409,7 @@ pub const Managers = struct {
 
     /// Explicit null clears a field; absent fields are preserved.
     pub fn applyMessagePatch(self: *Managers, id: Snowflake, patch: MessagePatch, now_ms: u64) !void {
+        if (!self.cache_enabled) return;
         const lookup = self.messages.status(id.toU64(), now_ms, self.ttl_ms);
         switch (lookup) {
             .miss, .stale => {
@@ -739,4 +746,23 @@ test "message patch allocation failure preserves the cached entry" {
         }
     };
     try std.testing.checkAllAllocationFailures(std.testing.allocator, Fixture.run, .{});
+}
+
+test "cache-off mode ignores gateway events without allocating entries" {
+    var managers = try Managers.init(std.testing.allocator, .{ .cache_enabled = false });
+    defer managers.deinit();
+
+    const create = try std.json.parseFromSlice(
+        protocol.events.messages.Message,
+        std.testing.allocator,
+        \\{"id":"1","channel_id":"2","content":"hello"}
+    ,
+        .{ .ignore_unknown_fields = true },
+    );
+    defer create.deinit();
+    try managers.applyGatewayEvent(.{ .message_create = create.value }, 0);
+
+    const id = try Snowflake.parse("1");
+    try std.testing.expectEqual(Lookup.miss, managers.messageStatus(id, 0));
+    try std.testing.expect(managers.message(id) == null);
 }
