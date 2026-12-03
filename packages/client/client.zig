@@ -508,6 +508,7 @@ pub const Client = struct {
         if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedUser;
 
         var value = try self.userFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -531,6 +532,7 @@ pub const Client = struct {
         defer parsed.deinit();
 
         var value = try self.userFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -558,6 +560,7 @@ pub const Client = struct {
         defer parsed.deinit();
 
         var value = try self.channelFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -608,6 +611,7 @@ pub const Client = struct {
         if (parsed.value.id.toU64() != message_id.toU64()) return error.MismatchedMessage;
 
         var value = try self.messageFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -641,6 +645,7 @@ pub const Client = struct {
         );
         defer parsed.deinit();
         var value = try self.messageFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -676,6 +681,7 @@ pub const Client = struct {
         defer parsed.deinit();
         if (parsed.value.id.toU64() != message_id.toU64()) return error.MismatchedMessage;
         var value = try self.messageFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -725,6 +731,7 @@ pub const Client = struct {
         if (parsed.value.id.toU64() != channel_id.toU64()) return error.MismatchedChannel;
 
         var value = try self.channelFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -936,6 +943,7 @@ pub const Client = struct {
         if (parsed.value.id.toU64() != role_id.toU64()) return error.MismatchedRole;
 
         var value = try managers_mod.roleFromWire(guild_id, parsed.value, self.allocator);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -996,6 +1004,7 @@ pub const Client = struct {
             if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedRole;
         }
         var value = try managers_mod.roleFromWire(guild_id, parsed.value, self.allocator);
+        errdefer value.deinit(self.allocator);
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
         self.resources.roles.put(value.id.toU64(), value, .present, self.nowMs());
@@ -1413,6 +1422,7 @@ pub const Client = struct {
         defer parsed.deinit();
         if (parsed.value.id.toU64() != message_id.toU64()) return error.MismatchedMessage;
         var value = try self.messageFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -1474,6 +1484,7 @@ pub const Client = struct {
         if (parsed.value.id.toU64() != channel_id.toU64()) return error.MismatchedChannel;
 
         var value = try self.channelFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
@@ -1539,6 +1550,7 @@ pub const Client = struct {
         );
         defer parsed.deinit();
         var value = try self.channelFromWire(parsed.value);
+        errdefer value.deinit(self.allocator);
         if (!options.cache) return value;
         var snapshot = try value.clone(self.allocator);
         errdefer snapshot.deinit(self.allocator);
