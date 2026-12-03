@@ -68,6 +68,13 @@ ENTITLEMENT_JSON = (
     b'"starts_at":null,"ends_at":null,"user_id":"1","guild_id":null}'
 )
 
+SUBSCRIPTION_JSON = (
+    b'{"id":"14","user_id":"1","sku_ids":["13"],"renewal_sku_ids":[],'
+    b'"entitlement_ids":["12"],"current_period_start":"2026-01-01T00:00:00Z",'
+    b'"current_period_end":"2026-02-01T00:00:00Z","status":0,"canceled_at":null,'
+    b'"country":null}'
+)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -256,6 +263,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, APP_JSON)
         elif self.path == "/applications/10/entitlements/12":
             self._send(200, ENTITLEMENT_JSON)
+        elif self.path == "/skus/13/subscriptions/14":
+            self._send(200, SUBSCRIPTION_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -449,6 +458,14 @@ def main():
             failures.append("reply-mentions")
         if records[p1] != [("/channels/2/messages", "Bearer abc")]:
             failures.append("reply-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("subscription", p1)
+        if result.returncode != 0 or "subscription=14" not in result.stdout:
+            failures.append("subscription")
+        if records[p1] != [("/skus/13/subscriptions/14", "Bearer abc")]:
+            failures.append("subscription-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []

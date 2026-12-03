@@ -219,6 +219,22 @@ pub fn main(init: std.process.Init) !void {
             facade.timeoutMember(guild, user, "not-a-time"),
         );
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "subscription")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const sku = try diszig.Snowflake.parse("13");
+        const subscription_id = try diszig.Snowflake.parse("14");
+        var value = (try facade.fetchSubscription(sku, subscription_id)) orelse return error.MissingSubscription;
+        defer value.deinit(init.gpa);
+        if (value.sku_ids.?.len != 1) return error.WrongSkuCount;
+        if (value.status == null) return error.MissingStatus;
+        try stdout.interface.print("subscription={d}\n", .{value.id.toU64()});
     } else if (std.mem.eql(u8, mode, "entitlement")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

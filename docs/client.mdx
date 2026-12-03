@@ -142,6 +142,13 @@ collections; `GUILD_UPDATE` normally omits them, so a partial update does not
 clear or invent rows. Server-side enforcement, role hierarchy, 2FA and owner
 rules still apply.
 
+## Subscriptions
+
+`fetchSubscription` returns an owned `client.Managers.Subscription` snapshot
+(sku ids, entitlement ids, period end, cancellation time and raw status kind)
+or null when missing. The facade does not cache or infer subscription state;
+unknown status kinds keep `status = null`.
+
 ## Entitlements
 
 `fetchEntitlement` returns an owned `client.Managers.Entitlement` (ids, kind,

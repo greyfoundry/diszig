@@ -1247,6 +1247,51 @@ pub const Client = struct {
         return value;
     }
 
+    /// Fetches one subscription for a SKU. A missing subscription returns null.
+    pub fn fetchSubscription(
+        self: *Client,
+        sku_id: Snowflake,
+        subscription_id: Snowflake,
+    ) !?managers_mod.Subscription {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.subscriptions.getSubscription(
+            &self.rest,
+            &path_buffer,
+            sku_id,
+            subscription_id,
+        );
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.monetization.SubscriptionResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != subscription_id.toU64()) return error.MismatchedSubscription;
+
+        var value = managers_mod.Subscription{
+            .id = parsed.value.id,
+            .user_id = parsed.value.user_id,
+        };
+        errdefer value.deinit(self.allocator);
+        if (parsed.value.sku_ids.len != 0) {
+            value.sku_ids = try self.allocator.dupe(Snowflake, parsed.value.sku_ids);
+        }
+        if (parsed.value.entitlement_ids.len != 0) {
+            value.entitlement_ids = try self.allocator.dupe(Snowflake, parsed.value.entitlement_ids);
+        }
+        value.current_period_end = try self.allocator.dupe(u8, parsed.value.current_period_end);
+        if (parsed.value.canceled_at) |canceled_at| {
+            value.canceled_at = try self.allocator.dupe(u8, canceled_at);
+        }
+        if (parsed.value.status.known()) |status| value.status = @backingInt(status);
+        return value;
+    }
+
     /// Fetches one entitlement for an application. A missing entitlement
     /// returns null.
     pub fn fetchEntitlement(

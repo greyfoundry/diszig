@@ -121,6 +121,24 @@ pub const Overwrite = struct {
     deny: u64 = 0,
 };
 
+pub const Subscription = struct {
+    id: Snowflake,
+    user_id: ?Snowflake = null,
+    sku_ids: ?[]Snowflake = null,
+    entitlement_ids: ?[]Snowflake = null,
+    current_period_end: ?[]u8 = null,
+    canceled_at: ?[]u8 = null,
+    status: ?u8 = null,
+
+    pub fn deinit(self: *Subscription, allocator: std.mem.Allocator) void {
+        if (self.sku_ids) |ids| allocator.free(ids);
+        if (self.entitlement_ids) |ids| allocator.free(ids);
+        freeText(allocator, &self.current_period_end);
+        freeText(allocator, &self.canceled_at);
+        self.* = undefined;
+    }
+};
+
 pub const Entitlement = struct {
     id: Snowflake,
     sku_id: ?Snowflake = null,
