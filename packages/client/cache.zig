@@ -484,3 +484,26 @@ test "collection count, some, every, map and reduce are bounded" {
     try std.testing.expectEqualSlices(usize, &.{ 3, 3 }, lengths);
     try std.testing.expectEqual(@as(usize, 6), cache.reduce(usize, 0, &ops, Ops.sum));
 }
+
+test "ttl and sweep boundaries are monotonic and inclusive" {
+    const Value = struct {
+        id: u128,
+        pub fn clone(self: @This(), allocator: std.mem.Allocator) !@This() {
+            _ = allocator;
+            return self;
+        }
+        pub fn deinit(self: *@This(), allocator: std.mem.Allocator) void {
+            _ = allocator;
+            self.* = undefined;
+        }
+    };
+    var cache = try Cache(Value).init(std.testing.allocator, 1);
+    defer cache.deinit();
+    cache.put(1, .{ .id = 1 }, .present, 100);
+    try std.testing.expectEqual(Lookup.present, cache.status(1, 100, 100));
+    try std.testing.expectEqual(Lookup.present, cache.status(1, 200, 100));
+    try std.testing.expectEqual(Lookup.stale, cache.status(1, 201, 100));
+    try std.testing.expectEqual(Lookup.present, cache.status(1, 99, 100));
+    try std.testing.expectEqual(@as(usize, 0), cache.sweep(200, 100));
+    try std.testing.expectEqual(@as(usize, 1), cache.sweep(201, 100));
+}
