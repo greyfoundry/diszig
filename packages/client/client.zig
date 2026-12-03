@@ -277,6 +277,18 @@ pub const Client = struct {
         return &self.resources;
     }
 
+    /// Effective permissions for a cached member in a cached channel. The
+    /// gateway must have populated the member, guild, role and channel rows;
+    /// a partial role list returns `error.IncompleteMember`.
+    pub fn effectivePermissions(
+        self: *Client,
+        guild_id: Snowflake,
+        channel_id: Snowflake,
+        user_id: Snowflake,
+    ) !protocol.permissions.Permissions {
+        return self.resources.effectivePermissions(guild_id, channel_id, user_id, self.nowMs());
+    }
+
     fn nowMs(self: *Client) u64 {
         const ns = std.Io.Timestamp.now(self.io, .real).nanoseconds;
         if (ns <= 0) return 0;

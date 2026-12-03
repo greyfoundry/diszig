@@ -114,6 +114,23 @@ legacy route is only used by callers that ask for it directly.
 `createDm` opens the direct-message channel and caches the channel row. The
 facade never sends a DM automatically.
 
+## Effective permissions
+
+`Client.effectivePermissions(guild_id, channel_id, user_id)` and
+`Managers.effectivePermissions` apply the documented order: `@everyone` role
+bits, the member's role bits, role overwrites, `@everyone` overwrite and the
+member overwrite. Guild owners receive `protocol.permissions.known_mask`.
+Administrator short-circuits inside `protocol.permissions.compute`.
+
+The computation is deliberately fail-closed. It never guesses: a missing
+guild, member or channel row, or a member role id that is absent from the role
+cache, returns an explicit error (`MissingGuild`, `MissingMember`,
+`MissingChannel`, `IncompleteMember`) instead of a partial set. The current
+Gateway guild model does not carry the initial roles, channels or member list,
+so applications must populate those caches from role/member/channel events or
+their own REST fetch before relying on computed permissions. Server-side
+enforcement, role hierarchy, 2FA and owner rules still apply.
+
 ## Running the facade
 
 `Client.initFromConfig` accepts the beginner `Config`: one token, intents and

@@ -112,23 +112,37 @@ pub const Guild = struct {
     }
 };
 
+pub const Overwrite = struct {
+    id: Snowflake,
+    /// 0 = role, 1 = member. Unknown values are retained but never match a
+    /// member or role lookup.
+    kind: u8 = 0,
+    allow: u64 = 0,
+    deny: u64 = 0,
+};
+
 pub const Channel = struct {
     id: Snowflake,
     guild_id: ?Snowflake = null,
     type: ?u16 = null,
     name: ?[]u8 = null,
+    overwrites: ?[]Overwrite = null,
 
     pub fn clone(self: Channel, allocator: std.mem.Allocator) !Channel {
-        return .{
+        var copy = Channel{
             .id = self.id,
             .guild_id = self.guild_id,
             .type = self.type,
             .name = try cloneText(allocator, self.name),
         };
+        errdefer copy.deinit(allocator);
+        if (self.overwrites) |overwrites| copy.overwrites = try allocator.dupe(Overwrite, overwrites);
+        return copy;
     }
 
     pub fn deinit(self: *Channel, allocator: std.mem.Allocator) void {
         freeText(allocator, &self.name);
+        if (self.overwrites) |overwrites| allocator.free(overwrites);
         self.* = undefined;
     }
 };
@@ -137,13 +151,22 @@ pub const Member = struct {
     guild_id: Snowflake,
     user_id: Snowflake,
     nick: Text = .absent,
+    roles: ?[]Snowflake = null,
 
     pub fn clone(self: Member, allocator: std.mem.Allocator) !Member {
-        return .{ .guild_id = self.guild_id, .user_id = self.user_id, .nick = try self.nick.clone(allocator) };
+        var copy = Member{
+            .guild_id = self.guild_id,
+            .user_id = self.user_id,
+            .nick = try self.nick.clone(allocator),
+        };
+        errdefer copy.deinit(allocator);
+        if (self.roles) |roles| copy.roles = try allocator.dupe(Snowflake, roles);
+        return copy;
     }
 
     pub fn deinit(self: *Member, allocator: std.mem.Allocator) void {
         self.nick.deinit(allocator);
+        if (self.roles) |roles| allocator.free(roles);
         self.* = undefined;
     }
 };
@@ -184,6 +207,7 @@ pub const Role = struct {
     name: ?[]u8 = null,
     color: ?i64 = null,
     position: ?i64 = null,
+    permissions: u64 = 0,
 
     pub fn clone(self: Role, allocator: std.mem.Allocator) !Role {
         return .{
@@ -192,6 +216,7 @@ pub const Role = struct {
             .name = try cloneText(allocator, self.name),
             .color = self.color,
             .position = self.position,
+            .permissions = self.permissions,
         };
     }
 
@@ -317,6 +342,85 @@ pub const Managers = struct {
     /// the cache takes ownership of its allocations.
     pub fn storeMember(self: *Managers, value: Member, now_ms: u64) void {
         self.members.put(memberKey(value.guild_id, value.user_id), value, .present, now_ms);
+    }
+
+    /// Computes the documented effective permissions for a cached member in a
+    /// cached channel. Every role id on the member must resolve in the role
+    /// cache; a partial role list returns `error.IncompleteMember` instead of
+    /// an inferred set. Guild owners receive the known permission mask.
+    pub fn effectivePermissions(
+        self: *Managers,
+        guild_id: Snowflake,
+        channel_id: Snowflake,
+        user_id: Snowflake,
+        now_ms: u64,
+    ) !protocol.permissions.Permissions {
+        const guild_row = self.guilds.get(guild_id.toU64()) orelse return error.MissingGuild;
+        if (self.guilds.status(guild_id.toU64(), now_ms, self.ttl_ms) != .present) return error.MissingGuild;
+        const member_row = self.members.get(memberKey(guild_id, user_id)) orelse return error.MissingMember;
+        if (self.members.status(memberKey(guild_id, user_id), now_ms, self.ttl_ms) != .present) return error.MissingMember;
+        const channel_row = self.channels.get(channel_id.toU64()) orelse return error.MissingChannel;
+        if (self.channels.status(channel_id.toU64(), now_ms, self.ttl_ms) != .present) return error.MissingChannel;
+
+        if (guild_row.owner_id) |owner| {
+            if (owner.toU64() == user_id.toU64()) {
+                return .{ .bits = protocol.permissions.known_mask };
+            }
+        }
+
+        const everyone_role = self.roles.get(guild_id.toU64()) orelse return error.IncompleteMember;
+        var base = protocol.permissions.Permissions{ .bits = everyone_role.permissions };
+
+        var role_overwrites: [256]protocol.permissions.Overwrite = undefined;
+        var role_overwrite_count: usize = 0;
+
+        if (member_row.roles) |role_ids| {
+            for (role_ids) |role_id| {
+                const role_row = self.roles.get(role_id.toU64()) orelse return error.IncompleteMember;
+                base.add(role_row.permissions);
+                if (channel_row.overwrites) |overwrites| {
+                    for (overwrites) |overwrite| {
+                        if (overwrite.kind != 0 or overwrite.id.toU64() != role_id.toU64()) continue;
+                        if (role_overwrite_count == role_overwrites.len) return error.TooManyOverwrites;
+                        role_overwrites[role_overwrite_count] = .{
+                            .allow = .{ .bits = overwrite.allow },
+                            .deny = .{ .bits = overwrite.deny },
+                        };
+                        role_overwrite_count += 1;
+                    }
+                }
+            }
+        }
+
+        var everyone_overwrite: ?protocol.permissions.Overwrite = null;
+        var member_overwrite: ?protocol.permissions.Overwrite = null;
+        if (channel_row.overwrites) |overwrites| {
+            for (overwrites) |overwrite| {
+                switch (overwrite.kind) {
+                    0 => if (overwrite.id.toU64() == guild_id.toU64()) {
+                        everyone_overwrite = .{
+                            .allow = .{ .bits = overwrite.allow },
+                            .deny = .{ .bits = overwrite.deny },
+                        };
+                    },
+                    1 => if (overwrite.id.toU64() == user_id.toU64()) {
+                        member_overwrite = .{
+                            .allow = .{ .bits = overwrite.allow },
+                            .deny = .{ .bits = overwrite.deny },
+                        };
+                    },
+                    else => {},
+                }
+            }
+        }
+
+        return protocol.permissions.compute(
+            base,
+            everyone_overwrite,
+            role_overwrites[0..role_overwrite_count],
+            member_overwrite,
+            true,
+        );
     }
 
     pub fn message(self: *Managers, id: Snowflake) ?*const Message {
@@ -445,7 +549,9 @@ pub const Managers = struct {
     fn putMember(self: *Managers, guild_id: Snowflake, event_member: protocol.events.shared.Member, now_ms: u64) !void {
         const member_user = event_member.user orelse return;
         var value = Member{ .guild_id = guild_id, .user_id = member_user.id };
+        errdefer value.deinit(self.allocator);
         value.nick = try Text.fromPresence(self.allocator, event_member.nick);
+        if (event_member.roles.len != 0) value.roles = try self.allocator.dupe(Snowflake, event_member.roles);
         self.members.put(memberKey(guild_id, member_user.id), value, .present, now_ms);
     }
 
@@ -526,7 +632,19 @@ fn channelFrom(channel: protocol.events.channels.Channel, allocator: std.mem.All
         .guild_id = channel.guild_id,
         .type = knownChannelType(channel.type),
     };
+    errdefer value.deinit(allocator);
     if (channel.name.get()) |name| value.name = try allocator.dupe(u8, name);
+    if (channel.permission_overwrites) |overwrites| {
+        value.overwrites = try allocator.alloc(Overwrite, overwrites.len);
+        for (overwrites, 0..) |overwrite, index| {
+            value.overwrites.?[index] = .{
+                .id = overwrite.id,
+                .kind = if (overwrite.type.known()) |kind| @backingInt(kind) else 255,
+                .allow = overwrite.allow.bits,
+                .deny = overwrite.deny.bits,
+            };
+        }
+    }
     return value;
 }
 
@@ -545,12 +663,19 @@ fn messageFrom(event_message: protocol.events.messages.Message, allocator: std.m
 }
 
 fn roleFrom(guild_id: Snowflake, role: protocol.events.roles.Role, allocator: std.mem.Allocator) !Role {
+    // Malformed permission text fails closed: the role is cached with no
+    // grants rather than aborting the whole gateway event.
+    var permissions: u64 = 0;
+    if (protocol.permissions.Permissions.parseDecimal(role.permissions)) |parsed| {
+        permissions = parsed.bits;
+    } else |_| {}
     return .{
         .id = role.id,
         .guild_id = guild_id,
         .name = try allocator.dupe(u8, role.name),
         .color = role.color,
         .position = role.position,
+        .permissions = permissions,
     };
 }
 
@@ -858,4 +983,68 @@ test "storeMember caches an authoritative member row" {
 
     try std.testing.expectEqual(Lookup.present, managers.memberStatus(guild, user, 0));
     try std.testing.expectEqualStrings("nick", managers.member(guild, user).?.nick.get().?);
+}
+
+test "effective permissions apply role and member overwrites" {
+    const permissions = protocol.permissions;
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+
+    const guild_id = try Snowflake.parse("1");
+    const role_id = try Snowflake.parse("3");
+    const user_id = try Snowflake.parse("2");
+    const channel_id = try Snowflake.parse("4");
+
+    managers.guilds.put(guild_id.toU64(), .{ .id = guild_id, .owner_id = null }, .present, 0);
+    managers.roles.put(guild_id.toU64(), .{
+        .id = guild_id,
+        .guild_id = guild_id,
+        .permissions = permissions.VIEW_CHANNEL,
+    }, .present, 0);
+    managers.roles.put(role_id.toU64(), .{
+        .id = role_id,
+        .guild_id = guild_id,
+        .permissions = permissions.SEND_MESSAGES,
+    }, .present, 0);
+    managers.members.put(memberKey(guild_id, user_id), .{
+        .guild_id = guild_id,
+        .user_id = user_id,
+        .roles = try std.testing.allocator.dupe(Snowflake, &.{role_id}),
+    }, .present, 0);
+    managers.channels.put(channel_id.toU64(), .{
+        .id = channel_id,
+        .guild_id = guild_id,
+        .overwrites = try std.testing.allocator.dupe(Overwrite, &.{
+            .{ .id = guild_id, .kind = 0, .deny = permissions.VIEW_CHANNEL },
+            .{ .id = role_id, .kind = 0, .allow = permissions.SEND_MESSAGES },
+            .{ .id = user_id, .kind = 1, .allow = permissions.VIEW_CHANNEL },
+            .{ .id = user_id, .kind = 9, .allow = permissions.ADMINISTRATOR },
+        }),
+    }, .present, 0);
+
+    const effective = try managers.effectivePermissions(guild_id, channel_id, user_id, 0);
+    try std.testing.expect(effective.has(permissions.VIEW_CHANNEL));
+    try std.testing.expect(effective.has(permissions.SEND_MESSAGES));
+    try std.testing.expect(!effective.has(permissions.ADMINISTRATOR));
+
+    managers.roles.put(role_id.toU64(), .{ .id = role_id, .guild_id = guild_id }, .deleted, 0);
+    try std.testing.expectError(
+        error.IncompleteMember,
+        managers.effectivePermissions(guild_id, channel_id, user_id, 0),
+    );
+}
+
+test "guild owners receive the known permission mask" {
+    const permissions = protocol.permissions;
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+
+    const guild_id = try Snowflake.parse("1");
+    const user_id = try Snowflake.parse("2");
+    managers.guilds.put(guild_id.toU64(), .{ .id = guild_id, .owner_id = user_id }, .present, 0);
+    managers.members.put(memberKey(guild_id, user_id), .{ .guild_id = guild_id, .user_id = user_id }, .present, 0);
+    managers.channels.put(9, .{ .id = try Snowflake.parse("9"), .guild_id = guild_id }, .present, 0);
+
+    const effective = try managers.effectivePermissions(guild_id, try Snowflake.parse("9"), user_id, 0);
+    try std.testing.expectEqual(permissions.known_mask, effective.bits);
 }
