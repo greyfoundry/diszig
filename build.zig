@@ -426,20 +426,11 @@ pub fn build(b: *std.Build) void {
     const voice_tests = b.addTest(.{ .root_module = voice_test_module });
     test_step.dependOn(&b.addRunArtifact(voice_tests).step);
 
-    // The vendored websocket root intentionally omits `refAllDecls` so the
-    // server never enters consumers. This client-only test root keeps the
-    // buffer, frame and client tests in the normal gate without the server.
-    const websocket_client_tests = b.addTest(.{
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/third_party/websocket_client.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "websocket", .module = websocket },
-            },
-        }),
-    });
-    test_step.dependOn(&b.addRunArtifact(websocket_client_tests).step);
+    // The vendored websocket root deliberately exposes only the client. Its
+    // test-only refAllDecls block collects the buffer, frame and client tests
+    // while normal consumers still never see the server.
+    const websocket_tests = b.addTest(.{ .root_module = websocket });
+    test_step.dependOn(&b.addRunArtifact(websocket_tests).step);
 
     const public_oauth2_tests = b.addTest(.{
         .root_module = b.createModule(.{

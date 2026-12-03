@@ -37,3 +37,9 @@ pub fn frameText(comptime msg: []const u8) [proto.calculateFrameLen(msg)]u8 {
 pub fn frameBin(comptime msg: []const u8) [proto.calculateFrameLen(msg)]u8 {
     return proto.frame(.binary, msg);
 }
+
+test {
+    // Test-only aggregation: normal builds never analyze this block, so the
+    // client-only root still keeps the server out of every consumer.
+    std.testing.refAllDecls(@This());
+}
