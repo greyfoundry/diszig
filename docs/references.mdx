@@ -33,6 +33,73 @@ At this pin both inputs define 250 operations and 542 model names, but five mode
 - Action: none required for endpoints; the additive `actor` field is modeled.
   Do not copy upstream prose without rights review.
 
+## Schema surface and ownership
+
+The 250 operations and 542 model names are inventory rows, not a support
+declaration. Ownership is per behaviour: an operation counts as implemented only
+when its endpoint, model, test and documentation exist. Totals are not a
+coverage percentage.
+
+### Preview-only schema members
+
+At the pinned inputs the standard and preview schemas share all operation and
+model names, but five schemas differ by additive members. Diszig models the
+standard schema, so neither of the following members exists in the public types
+today:
+
+- `ChannelTypes` and the inline channel-type enums of
+  `CreateGuildChannelRequest`, `GuildChannelResponse` and
+  `UpdateGuildChannelRequestPartial` add `GUILD_MEDIA` (type `16`) in the preview
+  input. It is tracked as a preview-only value: it is not accepted outbound or
+  advertised as supported until availability evidence exists and the standard
+  schema carries it.
+- `MessageAttachmentRequest` adds `is_thumbnail` (boolean or null) in the
+  preview input. It is excluded for the same reason.
+
+A member is never accepted because a preview file contains it. Unknown additive
+inbound members remain tolerant where the model allows extra data.
+
+### `discord-api-types` subpath and version rows
+
+The published `discord-api-types` 0.38.50 declarations expose 31 subpath rows.
+They are assessed as types-only inventory: a row does not select a protocol
+version and does not imply support. The v10 rows correspond to the protocol
+models in this repository; the remaining rows are recorded so the decision is
+explicit.
+
+| Rows | Decision |
+| --- | --- |
+| `./gateway`, `./gateway/v10`, `./payloads`, `./payloads/v10`, `./rest`, `./rest/v10`, `./v10` | Tracked against the v10 protocol models. |
+| `./gateway/v6`, `./gateway/v8`, `./gateway/v9`, `./payloads/v6`, `./payloads/v8`, `./payloads/v9`, `./rest/v6`, `./rest/v8`, `./rest/v9`, `./v6`, `./v8`, `./v9` | Inventory only. A legacy version is not a compatibility claim, and no downgrade or fallback to it exists. |
+| `./voice`, `./voice/v4`, `./voice/v8` | Types-only reference for voice control. Voice support is documented in the voice pages and is not inferred from these rows. |
+| `./rpc`, `./rpc/v8`, `./rpc/v9`, `./rpc/v10` | Excluded. RPC drives a local Discord client; Diszig does not implement it. |
+| `./utils`, `./utils/v8`, `./utils/v9`, `./utils/v10`, `./globals` | Shared utility and constant declarations only; not an independent protocol surface. |
+
+A newer published declaration set is a drift input to compare, never an
+automatic upgrade. No newer set is assessed here.
+
+### Prose-only surfaces
+
+These documented contracts have no standard OpenAPI operation or schema row, so
+they sit outside the counts above. Each is owned by the package and page that
+implements or plans it:
+
+- Gateway opcodes, close codes, intents, identify/resume/heartbeat and dispatch.
+- Gateway event payloads, which use their own models rather than the REST ones.
+- Voice Gateway, DAVE, UDP/RTP and Opus.
+- Interaction signature verification and the response lifecycle.
+- CDN URL construction.
+- OAuth2 authorize, token and revoke.
+- Application Identity Profile, SKU listing, the prose-only batch command
+  permission edit (disabled), and the deprecated current-user nickname edit.
+
+### Excluded surfaces
+
+RPC and user-account automation are refused, not deferred. No user token,
+self-bot or client-IPC path is implemented or planned. Diszig authenticates with
+bot tokens and OAuth2 bearer tokens issued to an application, and a surface that
+would require user-account credentials is simply not exposed.
+
 ## Reference licensing
 
 The pinned repository's [README](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/README.md) identifies its documentation as [CC BY-SA 4.0](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/LICENSE) and code samples as [MIT](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/LICENSE-CODE), except where otherwise noted. The spec repository is [MIT licensed](https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/LICENSE). These are upstream licences, separate from Diszig's Apache-2.0 licence. This page records source metadata and links; no upstream documentation or implementation is bundled with Diszig.
