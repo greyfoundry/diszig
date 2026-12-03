@@ -165,6 +165,80 @@ pub fn Cache(comptime V: type) type {
             if (slot.state != .present and slot.state != .partial) return null;
             return try slot.value.clone(allocator);
         }
+
+        /// Visits present/partial entries in slot order. The callback returns
+        /// false to stop. Mutating the cache from the callback is not supported;
+        /// use `snapshotAll` for a stable copy.
+        pub fn forEach(
+            self: *const Self,
+            context: anytype,
+            comptime callback: fn (@TypeOf(context), *const V) bool,
+        ) usize {
+            var visited: usize = 0;
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                if (!callback(context, &slot.value)) break;
+                visited += 1;
+            }
+            return visited;
+        }
+
+        /// Returns the first present/partial entry matching `predicate`.
+        pub fn find(
+            self: *const Self,
+            context: anytype,
+            comptime predicate: fn (@TypeOf(context), *const V) bool,
+        ) ?*const V {
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                if (predicate(context, &slot.value)) return &slot.value;
+            }
+            return null;
+        }
+
+        /// Removes entries whose age exceeds `ttl_ms`. A backwards clock never
+        /// sweeps. Returns the number removed.
+        pub fn sweep(self: *Self, now_ms: u64, ttl_ms: u64) usize {
+            var removed: usize = 0;
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (now_ms < slot.stored_ms) continue;
+                if (now_ms - slot.stored_ms <= ttl_ms) continue;
+                slot.value.deinit(self.allocator);
+                slot.used = false;
+                self.len -= 1;
+                removed += 1;
+            }
+            return removed;
+        }
+
+        pub fn clear(self: *Self) void {
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                slot.value.deinit(self.allocator);
+                slot.used = false;
+            }
+            self.len = 0;
+        }
+
+        /// Clones every present/partial value. The caller owns the slice and
+        /// each value (call `deinit` then free). Mutating the cache afterwards
+        /// does not invalidate the snapshot.
+        pub fn snapshotAll(self: *const Self, allocator: std.mem.Allocator) ![]V {
+            var values: std.ArrayList(V) = .empty;
+            errdefer {
+                for (values.items) |*value| value.deinit(allocator);
+                values.deinit(allocator);
+            }
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                try values.append(allocator, try slot.value.clone(allocator));
+            }
+            return values.toOwnedSlice(allocator);
+        }
     };
 }
 
@@ -223,4 +297,56 @@ test "least-recently-used eviction is bounded" {
     try std.testing.expectEqual(Lookup.present, cache.status(3, 0, null));
     try std.testing.expectEqual(@as(usize, 2), cache.count());
     try std.testing.expectError(error.CapacityZero, Cache(Value).init(std.testing.allocator, 0));
+}
+
+test "sweep, iteration and snapshotAll are bounded" {
+    const Value = struct {
+        id: u128,
+        text: []u8,
+
+        pub fn clone(self: @This(), allocator: std.mem.Allocator) !@This() {
+            return .{ .id = self.id, .text = try allocator.dupe(u8, self.text) };
+        }
+
+        pub fn deinit(self: *@This(), allocator: std.mem.Allocator) void {
+            allocator.free(self.text);
+            self.* = undefined;
+        }
+    };
+
+    var cache = try Cache(Value).init(std.testing.allocator, 3);
+    defer cache.deinit();
+    cache.put(1, .{ .id = 1, .text = try std.testing.allocator.dupe(u8, "one") }, .present, 0);
+    cache.put(2, .{ .id = 2, .text = try std.testing.allocator.dupe(u8, "two") }, .partial, 50);
+    cache.put(3, .{ .id = 3, .text = try std.testing.allocator.dupe(u8, "three") }, .deleted, 100);
+
+    const Counter = struct {
+        count: usize = 0,
+        fn visit(context: *@This(), _: *const Value) bool {
+            context.count += 1;
+            return true;
+        }
+        fn matchTwo(_: *@This(), value: *const Value) bool {
+            return std.mem.eql(u8, value.text, "two");
+        }
+    };
+    var counter = Counter{};
+    try std.testing.expectEqual(@as(usize, 2), cache.forEach(&counter, Counter.visit));
+    try std.testing.expectEqual(@as(usize, 2), counter.count);
+    const found = cache.find(&counter, Counter.matchTwo);
+    try std.testing.expect(found != null);
+    try std.testing.expectEqual(@as(u128, 2), found.?.id);
+
+    const snapshot = try cache.snapshotAll(std.testing.allocator);
+    defer {
+        for (snapshot) |*value| value.deinit(std.testing.allocator);
+        std.testing.allocator.free(snapshot);
+    }
+    try std.testing.expectEqual(@as(usize, 2), snapshot.len);
+    try std.testing.expectEqual(@as(usize, 1), cache.sweep(101, 100));
+    try std.testing.expect(cache.get(1) == null);
+    try std.testing.expect(cache.get(2) != null);
+    cache.clear();
+    try std.testing.expectEqual(@as(usize, 0), cache.count());
+    try std.testing.expectEqualStrings("two", snapshot[1].text);
 }
