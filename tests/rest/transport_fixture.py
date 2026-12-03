@@ -68,6 +68,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 200,
                 b'{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null}',
             )
+        elif self.path == "/channels/2/messages/3":
+            self._send(
+                200,
+                b'{"id":"3","channel_id":"2","type":0,"content":"hello","mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"timestamp":"2026-01-01T00:00:00Z","edited_timestamp":null,"flags":0,"components":[],"author":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"pinned":false,"mention_everyone":false,"tts":false}',
+            )
         elif self.path == "/global-429":
             self._send(
                 429,
@@ -166,6 +171,13 @@ def main():
             failures.append("user")
         if records[p1] != [("/users/1", "Bearer abc")]:
             failures.append("user-auth")
+
+        records[p1] = []
+        result = run("fetch-message", p1)
+        if result.returncode != 0 or "message=hello" not in result.stdout:
+            failures.append("message")
+        if records[p1] != [("/channels/2/messages/3", "Bearer abc")]:
+            failures.append("message-cache")
 
         # A global 429 learned on route A must pause route B. With a bounded
         # admission wait the second request fails closed and is never sent.

@@ -499,6 +499,89 @@ pub const Client = struct {
         return snapshot;
     }
 
+    fn messageFromWire(self: *Client, wire: protocol.models.messages.MessageResponse) !managers_mod.Message {
+        var value = managers_mod.Message{
+            .id = wire.id,
+            .channel_id = wire.channel_id,
+            .author_id = wire.author.id,
+            .pinned = wire.pinned,
+        };
+        errdefer value.deinit(self.allocator);
+        value.content = .{ .value = try self.allocator.dupe(u8, wire.content) };
+        value.edited_timestamp = if (wire.edited_timestamp) |timestamp|
+            .{ .value = try self.allocator.dupe(u8, timestamp) }
+        else
+            .null;
+        return value;
+    }
+
+    /// Fetches a message over REST and caches the authoritative result.
+    pub fn fetchMessage(
+        self: *Client,
+        channel_id: Snowflake,
+        message_id: Snowflake,
+        options: FetchOptions,
+    ) !?managers_mod.Message {
+        if (options.cache and !options.force) {
+            if (self.resources.message(message_id)) |cached| return try cached.clone(self.allocator);
+        }
+
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.messages.getMessage(&self.rest, &path_buffer, channel_id, message_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.messages.MessageResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != message_id.toU64()) return error.MismatchedMessage;
+
+        var value = try self.messageFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.messages.put(message_id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Sends a JSON message body and caches the returned authoritative message.
+    pub fn sendMessage(
+        self: *Client,
+        channel_id: Snowflake,
+        json_body: []const u8,
+        options: FetchOptions,
+    ) !managers_mod.Message {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.messages.createMessage(
+            &self.rest,
+            &path_buffer,
+            channel_id,
+            json_body,
+            "application/json",
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.messages.MessageResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        var value = try self.messageFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.messages.put(value.id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
     fn workerMain(client: *Client) void {
         while (true) {
             client.queue_mutex.lockUncancelable(client.io);
