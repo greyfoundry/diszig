@@ -73,6 +73,16 @@ pub const Options = struct {
     handler_error: ?HandlerErrorSink = null,
 };
 
+/// Beginner configuration: one bot token, intents and the default Gateway URL.
+pub const Config = struct {
+    token: []const u8,
+    intents: u64,
+    gateway_url: []const u8 = "wss://gateway.discord.gg/?v=10&encoding=json",
+    compression: gateway.Compression = .none,
+    allow_privileged: bool = false,
+    max_event_bytes: usize = default_max_event_bytes,
+};
+
 pub const PumpResult = enum {
     handled,
     ignored,
@@ -100,6 +110,7 @@ pub const Client = struct {
     queue_condition: std.Io.Condition = .init,
     worker: ?std.Thread = null,
     worker_stop: std.atomic.Value(bool) = .init(false),
+    stop_requested: std.atomic.Value(bool) = .init(false),
     handler_error: ?HandlerErrorSink = null,
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
@@ -172,6 +183,29 @@ pub const Client = struct {
         }
 
         return self;
+    }
+
+    /// Beginner entrypoint. The token and intents are used for both REST and
+    /// Gateway Identify; the token is borrowed for the client lifetime.
+    pub fn initFromConfig(
+        allocator: std.mem.Allocator,
+        io: std.Io,
+        config: Config,
+    ) !Client {
+        return Client.init(allocator, io, .{
+            .rest = .{ .auth = .{ .bot = config.token } },
+            .gateway = .{
+                .url = config.gateway_url,
+                .identify = .{
+                    .token = config.token,
+                    .intents = config.intents,
+                    .allow_privileged = config.allow_privileged,
+                },
+                .compression = config.compression,
+                .start_heartbeat = true,
+            },
+            .max_event_bytes = config.max_event_bytes,
+        });
     }
 
     pub fn deinit(self: *Client) void {
@@ -368,6 +402,31 @@ pub const Client = struct {
         defer self.queue_mutex.unlock(self.io);
         try self.dispatch_queue.tryPush(name, sequence, payload);
         self.queue_condition.signal(self.io);
+    }
+
+    /// Runs the simple facade: starts the owned dispatch worker and pumps until
+    /// a close, a reconnect decision, or `stop`. The client must not be moved
+    /// while this runs. Call `stop` from another thread between pumps to end it.
+    pub fn run(self: *Client, allocator: std.mem.Allocator) !void {
+        if (self.gateway == null) return error.RestOnly;
+        if (self.worker == null) try self.startDispatch();
+        self.stop_requested.store(false, .release);
+        while (!self.stop_requested.load(.acquire)) {
+            const result = self.pump(allocator) catch |err| switch (err) {
+                error.Closed => break,
+                else => return err,
+            };
+            switch (result) {
+                .closed => break,
+                .reconnect_required => return error.ReconnectRequired,
+                else => {},
+            }
+        }
+    }
+
+    /// Requests that a running `run` loop stops before its next pump.
+    pub fn stop(self: *Client) void {
+        self.stop_requested.store(true, .release);
     }
 
     fn workerMain(client: *Client) void {
@@ -727,4 +786,15 @@ test "owned dispatch reports handler errors to the sink" {
     try client.enqueueEvent("FUTURE_EVENT", 1, "{\"op\":0,\"t\":\"FUTURE_EVENT\",\"s\":1,\"d\":{}}");
     client.stopDispatch();
     try std.testing.expectEqual(error.HandlerFailed, record.last.?);
+}
+
+test "beginner config validates the token and run rejects REST-only" {
+    try std.testing.expectError(
+        error.InvalidAuth,
+        Client.initFromConfig(std.testing.allocator, std.testing.io, .{ .token = "", .intents = 0 }),
+    );
+
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+    try std.testing.expectError(error.RestOnly, client.run(std.testing.allocator));
 }
