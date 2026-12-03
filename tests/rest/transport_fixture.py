@@ -63,6 +63,11 @@ APP_JSON = (
     b'"discriminator":"0","public_flags":0,"flags":0,"global_name":null}}'
 )
 
+ENTITLEMENT_JSON = (
+    b'{"id":"12","sku_id":"13","application_id":"10","type":8,"deleted":false,'
+    b'"starts_at":null,"ends_at":null,"user_id":"1","guild_id":null}'
+)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -115,6 +120,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(204)
         elif self.path == "/guilds/1/templates":
             self._send(200, TEMPLATE_JSON)
+        elif self.path == "/applications/10/entitlements/12/consume":
+            self._send(204)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -247,6 +254,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, TEMPLATE_JSON)
         elif self.path == "/oauth2/applications/@me":
             self._send(200, APP_JSON)
+        elif self.path == "/applications/10/entitlements/12":
+            self._send(200, ENTITLEMENT_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -440,6 +449,17 @@ def main():
             failures.append("reply-mentions")
         if records[p1] != [("/channels/2/messages", "Bearer abc")]:
             failures.append("reply-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("entitlement", p1)
+        if result.returncode != 0 or "entitlement=12" not in result.stdout:
+            failures.append("entitlement")
+        if records[p1] != [
+            ("/applications/10/entitlements/12", "Bearer abc"),
+            ("/applications/10/entitlements/12/consume", "Bearer abc"),
+        ]:
+            failures.append("entitlement-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

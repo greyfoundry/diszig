@@ -1238,6 +1238,62 @@ pub const Client = struct {
         return value;
     }
 
+    /// Fetches one entitlement for an application. A missing entitlement
+    /// returns null.
+    pub fn fetchEntitlement(
+        self: *Client,
+        application_id: Snowflake,
+        entitlement_id: Snowflake,
+    ) !?managers_mod.Entitlement {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.entitlements.get(
+            &self.rest,
+            &path_buffer,
+            application_id,
+            entitlement_id,
+        );
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.monetization.EntitlementResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != entitlement_id.toU64()) return error.MismatchedEntitlement;
+
+        var value = managers_mod.Entitlement{
+            .id = parsed.value.id,
+            .sku_id = parsed.value.sku_id,
+            .application_id = parsed.value.application_id,
+            .deleted = parsed.value.deleted,
+            .user_id = parsed.value.user_id,
+            .guild_id = parsed.value.guild_id,
+        };
+        errdefer value.deinit(self.allocator);
+        if (parsed.value.type.known()) |kind| value.kind = @backingInt(kind);
+        if (parsed.value.starts_at) |starts_at| value.starts_at = try self.allocator.dupe(u8, starts_at);
+        if (parsed.value.ends_at) |ends_at| value.ends_at = try self.allocator.dupe(u8, ends_at);
+        return value;
+    }
+
+    /// Consumes an entitlement. The write is non-idempotent and is never
+    /// retried automatically after a transport error.
+    pub fn consumeEntitlement(self: *Client, application_id: Snowflake, entitlement_id: Snowflake) !void {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.entitlements.consume(
+            &self.rest,
+            &path_buffer,
+            application_id,
+            entitlement_id,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
     /// Fetches the token owner's application object.
     pub fn fetchCurrentApplication(self: *Client) !managers_mod.Application {
         var path_buffer: [96]u8 = undefined;

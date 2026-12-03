@@ -142,6 +142,14 @@ collections; `GUILD_UPDATE` normally omits them, so a partial update does not
 clear or invent rows. Server-side enforcement, role hierarchy, 2FA and owner
 rules still apply.
 
+## Entitlements
+
+`fetchEntitlement` returns an owned `client.Managers.Entitlement` (ids, kind,
+deleted flag, start/end timestamps, user and guild ids) or null when the
+entitlement does not exist. `consumeEntitlement` posts the documented consume
+route and is never retried automatically after a transport error. Unknown
+entitlement kinds keep `kind = null` instead of failing the whole parse.
+
 ## Application
 
 `fetchCurrentApplication` returns an owned `client.Managers.Application`
