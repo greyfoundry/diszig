@@ -52,3 +52,14 @@ test "empty response owns an empty allocation" {
     defer response.deinit();
     try std.testing.expectEqual(@as(usize, 0), response.body.len);
 }
+
+test "cancellation is an explicit error through the public client" {
+    var client = try diszig.rest.Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+    client.cancelPending();
+    try std.testing.expectError(error.Canceled, client.send(.GET, "/users/@me", .{}));
+    try std.testing.expectError(
+        error.Canceled,
+        client.sendRetry(.GET, "/users/@me", .{}, .safe, .{}),
+    );
+}

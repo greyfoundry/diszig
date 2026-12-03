@@ -167,6 +167,16 @@ pub const Client = struct {
         return self.base_url[0..self.base_url_len];
     }
 
+    /// Marks the limiter canceled, so the next admission returns
+    /// `error.Canceled` instead of waiting. There is no background worker to
+    /// wake and no thread/lock model inside the client: this is a one-way
+    /// shutdown signal for a caller that owns the client, not an interrupt for
+    /// a request already in flight. `sendRetry` also stops before its next
+    /// attempt or wait once cancellation is visible.
+    pub fn cancelPending(self: *Client) void {
+        self.limiter.cancelPending();
+    }
+
     fn maxBody(self: *const Client, options: RequestOptions) usize {
         return options.max_response_bytes orelse self.max_response_bytes;
     }
@@ -418,9 +428,7 @@ pub const Client = struct {
             },
             else => |e| return e,
         };
-        if (status == 429) {
-            if (parseRetryBody(self.allocator, body)) |wait| rate.retry_after_ms = wait;
-        }
+        if (status == 429) applyRetryBody(self.allocator, &rate, body);
         return .{ .response = .{
             .response = .{
                 .status = status,
@@ -466,19 +474,148 @@ fn isNumeric(text: []const u8) bool {
     return true;
 }
 
-fn parseRetryBody(allocator: std.mem.Allocator, body: []const u8) ?u64 {
+/// Bounded copy of the 429 body fields the scheduler consumes.
+const RetryBody = struct {
+    retry_after_ms: ?u64 = null,
+    global: bool = false,
+};
+
+fn parseRetryBody(allocator: std.mem.Allocator, body: []const u8) RetryBody {
     const Wire = struct {
         retry_after: ?f64 = null,
+        global: ?bool = null,
     };
     var parsed = std.json.parseFromSlice(Wire, allocator, body, .{
         .ignore_unknown_fields = true,
-    }) catch return null;
+    }) catch return .{};
     defer parsed.deinit();
-    const seconds = parsed.value.retry_after orelse return null;
-    if (!std.math.isFinite(seconds) or seconds <= 0) return null;
+
+    var out = RetryBody{ .global = parsed.value.global orelse false };
+    const seconds = parsed.value.retry_after orelse return out;
+    if (!std.math.isFinite(seconds) or seconds <= 0) return out;
     const millis = seconds * 1000.0;
-    if (!std.math.isFinite(millis) or millis > @as(f64, @floatFromInt(std.math.maxInt(u64)))) return null;
-    return @intFromFloat(@ceil(millis));
+    if (!std.math.isFinite(millis)) return out;
+    // Reject at 2^64 rather than above it: every representable f64 below this
+    // bound converts safely, and `@intFromFloat` traps on anything larger.
+    if (millis >= @as(f64, @floatFromInt(std.math.maxInt(u64)))) return out;
+    out.retry_after_ms = @intFromFloat(@ceil(millis));
+    return out;
+}
+
+/// Applies a 429 response body to the header-derived rate information. A
+/// parsed fractional `retry_after` (seconds) is authoritative; a `global`
+/// boolean is honoured when present. Absent or malformed bodies leave the
+/// header values alone, and non-429 bodies never change the rate state.
+fn applyRetryBody(allocator: std.mem.Allocator, rate: *RateInfo, body: []const u8) void {
+    if (rate.status != 429) return;
+    const parsed = parseRetryBody(allocator, body);
+    if (parsed.global) rate.global = true;
+    if (parsed.retry_after_ms) |wait| rate.retry_after_ms = wait;
+}
+
+const head_429 =
+    "HTTP/1.1 429 Too Many Requests\r\n" ++
+    "Retry-After: 9\r\n" ++
+    "X-RateLimit-Reset-After: 4\r\n" ++
+    "X-RateLimit-Bucket: rate-bucket\r\n\r\n";
+
+test "rate headers: fractional, malformed, absent and overflow values" {
+    const fractional = try std.http.Client.Response.Head.parse(
+        "HTTP/1.1 200 OK\r\n" ++
+            "X-RateLimit-Bucket: abc\r\n" ++
+            "X-RateLimit-Limit: 5\r\n" ++
+            "X-RateLimit-Remaining: 0\r\n" ++
+            "X-RateLimit-Reset-After: 0.75\r\n" ++
+            "Retry-After: 1.5\r\n\r\n",
+    );
+    const rate = parseRateHeaders(fractional, 200);
+    try std.testing.expectEqual(@as(?u64, 1500), rate.retry_after_ms);
+    try std.testing.expectEqual(@as(?u64, 750), rate.reset_after_ms);
+    try std.testing.expectEqual(@as(?u32, 5), rate.limit);
+    try std.testing.expectEqual(@as(?u32, 0), rate.remaining);
+    try std.testing.expectEqualStrings("abc", rate.bucket[0..rate.bucket_len]);
+    try std.testing.expect(!rate.global);
+    try std.testing.expectEqual(@as(u16, 200), rate.status);
+
+    // Malformed seconds and overflowing integers must be absent, not zero or
+    // wrapped: a wrong wait is worse than falling back to bounded backoff.
+    const malformed = try std.http.Client.Response.Head.parse(
+        "HTTP/1.1 200 OK\r\n" ++
+            "Retry-After: soon\r\n" ++
+            "X-RateLimit-Reset-After: 1.2x\r\n" ++
+            "X-RateLimit-Limit: 4294967296\r\n" ++
+            "X-RateLimit-Remaining: -1\r\n\r\n",
+    );
+    const malformed_rate = parseRateHeaders(malformed, 200);
+    try std.testing.expectEqual(@as(?u64, null), malformed_rate.retry_after_ms);
+    try std.testing.expectEqual(@as(?u64, null), malformed_rate.reset_after_ms);
+    try std.testing.expectEqual(@as(?u32, null), malformed_rate.limit);
+    try std.testing.expectEqual(@as(?u32, null), malformed_rate.remaining);
+
+    // A 429 without any usable retry value keeps null so the retry policy uses
+    // its own bounded backoff, while a reset-after-only 429 becomes the wait.
+    const absent = try std.http.Client.Response.Head.parse("HTTP/1.1 429 Too Many Requests\r\n\r\n");
+    const absent_rate = parseRateHeaders(absent, 429);
+    try std.testing.expectEqual(@as(?u64, null), absent_rate.retry_after_ms);
+    try std.testing.expectEqual(@as(usize, 0), absent_rate.bucket_len);
+    try std.testing.expect(!absent_rate.global);
+
+    const reset_only = try std.http.Client.Response.Head.parse(
+        "HTTP/1.1 429 Too Many Requests\r\nX-RateLimit-Reset-After: 2.5\r\n\r\n",
+    );
+    try std.testing.expectEqual(@as(?u64, 2500), parseRateHeaders(reset_only, 429).retry_after_ms);
+
+    const overflow = try std.http.Client.Response.Head.parse(
+        "HTTP/1.1 429 Too Many Requests\r\n" ++
+            "Retry-After: 18446744073709552\r\n" ++
+            "X-RateLimit-Reset-After: 99999999999999999999999\r\n\r\n",
+    );
+    const overflow_rate = parseRateHeaders(overflow, 429);
+    try std.testing.expectEqual(@as(?u64, null), overflow_rate.retry_after_ms);
+    try std.testing.expectEqual(@as(?u64, null), overflow_rate.reset_after_ms);
+}
+
+test "429 body retry_after overrides the header and carries global" {
+    const head = try std.http.Client.Response.Head.parse(head_429);
+    var rate = parseRateHeaders(head, 429);
+    try std.testing.expectEqual(@as(?u64, 9000), rate.retry_after_ms);
+    try std.testing.expect(!rate.global);
+
+    applyRetryBody(std.testing.allocator, &rate, "{\"message\":\"slow down\",\"retry_after\":0.25,\"global\":true}");
+    try std.testing.expectEqual(@as(?u64, 250), rate.retry_after_ms);
+    try std.testing.expect(rate.global);
+}
+
+test "429 malformed, empty or non-429 body keeps header-derived waits" {
+    const head = try std.http.Client.Response.Head.parse(head_429);
+    var rate = parseRateHeaders(head, 429);
+
+    applyRetryBody(std.testing.allocator, &rate, "");
+    try std.testing.expectEqual(@as(?u64, 9000), rate.retry_after_ms);
+    applyRetryBody(std.testing.allocator, &rate, "{}");
+    try std.testing.expectEqual(@as(?u64, 9000), rate.retry_after_ms);
+    try std.testing.expect(!rate.global);
+    applyRetryBody(std.testing.allocator, &rate, "not json");
+    try std.testing.expectEqual(@as(?u64, 9000), rate.retry_after_ms);
+    applyRetryBody(std.testing.allocator, &rate, "{\"retry_after\":\"soon\"}");
+    try std.testing.expectEqual(@as(?u64, 9000), rate.retry_after_ms);
+    applyRetryBody(std.testing.allocator, &rate, "{\"retry_after\":0}");
+    try std.testing.expectEqual(@as(?u64, 9000), rate.retry_after_ms);
+    applyRetryBody(std.testing.allocator, &rate, "{\"retry_after\":1e300}");
+    try std.testing.expectEqual(@as(?u64, 9000), rate.retry_after_ms);
+
+    var success = RateInfo{ .status = 200 };
+    applyRetryBody(std.testing.allocator, &success, "{\"retry_after\":60,\"global\":true}");
+    try std.testing.expectEqual(@as(?u64, null), success.retry_after_ms);
+    try std.testing.expect(!success.global);
+}
+
+test "cancelPending makes the next admission fail explicitly" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+    client.cancelPending();
+    try std.testing.expectError(error.Canceled, client.admit("GET /users/@me", 0));
+    try std.testing.expectError(error.Canceled, client.send(.GET, "/users/@me", .{}));
 }
 
 test "auth header is distinct for bot and bearer" {
