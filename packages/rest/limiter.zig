@@ -179,17 +179,19 @@ pub const Limiter = struct {
 };
 
 /// Parses a fractional seconds header into conservative milliseconds. Invalid
-/// input returns null rather than guessing.
+/// input returns null rather than guessing; a value that would overflow a
+/// millisecond count is rejected rather than wrapped or trapped.
 pub fn parseSecondsToMs(text: []const u8) ?u64 {
     if (text.len == 0) return null;
     var index: usize = 0;
     var whole: u64 = 0;
     while (index < text.len and std.ascii.isDigit(text[index])) : (index += 1) {
-        whole = whole * 10 + (text[index] - '0');
+        whole = std.math.mul(u64, whole, 10) catch return null;
+        whole = std.math.add(u64, whole, text[index] - '0') catch return null;
     }
     if (index == 0) return null;
 
-    var millis = whole * 1000;
+    var millis = std.math.mul(u64, whole, 1000) catch return null;
     if (index < text.len and text[index] == '.') {
         index += 1;
         var digits: usize = 0;
@@ -204,8 +206,8 @@ pub fn parseSecondsToMs(text: []const u8) ?u64 {
             }
         }
         while (digits < 3) : (digits += 1) fraction *= 10;
-        millis += fraction;
-        if (remainder) millis += 1;
+        millis = std.math.add(u64, millis, fraction) catch return null;
+        if (remainder) millis = std.math.add(u64, millis, 1) catch return null;
     }
     if (index != text.len) return null;
     return millis;
@@ -243,4 +245,13 @@ test "fractional seconds round up conservatively" {
     try std.testing.expectEqual(@as(?u64, 1), parseSecondsToMs("0.0001"));
     try std.testing.expectEqual(@as(?u64, 64_570), parseSecondsToMs("64.570"));
     try std.testing.expectEqual(@as(?u64, null), parseSecondsToMs("1.2x"));
+}
+
+test "overflowing and sign-prefixed seconds are rejected" {
+    try std.testing.expectEqual(@as(?u64, 18_446_744_073_709_551_000), parseSecondsToMs("18446744073709551"));
+    try std.testing.expectEqual(@as(?u64, null), parseSecondsToMs("18446744073709552"));
+    try std.testing.expectEqual(@as(?u64, null), parseSecondsToMs("99999999999999999999999"));
+    try std.testing.expectEqual(@as(?u64, null), parseSecondsToMs("18446744073709551.9999"));
+    try std.testing.expectEqual(@as(?u64, null), parseSecondsToMs("-1"));
+    try std.testing.expectEqual(@as(?u64, null), parseSecondsToMs("+1.5"));
 }
