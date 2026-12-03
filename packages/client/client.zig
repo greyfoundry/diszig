@@ -82,6 +82,7 @@ pub const Client = struct {
     listeners: [max_listeners]Listener = undefined,
     listener_count: usize = 0,
     next_listener_id: ListenerId = 1,
+    ready: bool = false,
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
         const shard = try sharding.ShardId.init(options.shard_id, options.shard_total);
@@ -167,6 +168,16 @@ pub const Client = struct {
         return self.gateway == null;
     }
 
+    /// True when a Gateway session is owned. Connection is not readiness.
+    pub fn isConnected(self: *const Client) bool {
+        return self.gateway != null;
+    }
+
+    /// True after READY/RESUMED and false after a close or reconnect decision.
+    pub fn isReady(self: *const Client) bool {
+        return self.ready;
+    }
+
     /// Null unless `Options.voice` was set. The facade does not open a voice
     /// transport; callers execute the controller's join/leave actions.
     pub fn voice(self: *Client) ?*voice_mod.Voice {
@@ -247,6 +258,9 @@ pub const Client = struct {
             event.payload,
             self.max_event_bytes,
         );
+        if (std.mem.eql(u8, event.name, "READY") or std.mem.eql(u8, event.name, "RESUMED")) {
+            self.ready = true;
+        }
 
         var snapshot: [max_listeners]ListenerId = undefined;
         var snapshot_len: usize = 0;
@@ -285,6 +299,7 @@ pub const Client = struct {
         const detailed = try session.nextDetailed();
         switch (detailed.message.kind) {
             .close => {
+                self.ready = false;
                 if (session.lastDecision()) |decision| try self.notifyGatewayReconnect(decision);
                 return .closed;
             },
@@ -301,6 +316,7 @@ pub const Client = struct {
                         return .handled;
                     },
                     .reconnect, .invalid_session => {
+                        self.ready = false;
                         if (session.lastDecision()) |decision| try self.notifyGatewayReconnect(decision);
                         return .reconnect_required;
                     },
@@ -502,4 +518,28 @@ test "listener capacity is bounded and reclaimed" {
     try std.testing.expectError(error.TooManyListeners, client.on(&states[0], testCallback));
     try std.testing.expect(client.off(ids[3]));
     _ = try client.on(&states[3], testCallback);
+}
+
+test "ready follows READY and RESUMED dispatches" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    try std.testing.expect(!client.isConnected());
+    try std.testing.expect(!client.isReady());
+
+    const ready_event = gateway.dispatch.Event{
+        .name = "READY",
+        .sequence = 1,
+        .payload = "{\"op\":0,\"t\":\"READY\",\"s\":1,\"d\":{\"session_id\":\"s\",\"resume_gateway_url\":\"wss://r\"}}",
+    };
+    _ = try client.dispatch(std.testing.allocator, ready_event);
+    try std.testing.expect(client.isReady());
+
+    const resumed_event = gateway.dispatch.Event{
+        .name = "RESUMED",
+        .sequence = 2,
+        .payload = "{\"op\":0,\"t\":\"RESUMED\",\"s\":2,\"d\":{}}",
+    };
+    _ = try client.dispatch(std.testing.allocator, resumed_event);
+    try std.testing.expect(client.isReady());
 }
