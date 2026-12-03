@@ -223,6 +223,80 @@ pub fn Cache(comptime V: type) type {
             self.len = 0;
         }
 
+        pub fn countWhere(
+            self: *const Self,
+            context: anytype,
+            comptime predicate: fn (@TypeOf(context), *const V) bool,
+        ) usize {
+            var matched: usize = 0;
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                if (predicate(context, &slot.value)) matched += 1;
+            }
+            return matched;
+        }
+
+        pub fn some(
+            self: *const Self,
+            context: anytype,
+            comptime predicate: fn (@TypeOf(context), *const V) bool,
+        ) bool {
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                if (predicate(context, &slot.value)) return true;
+            }
+            return false;
+        }
+
+        pub fn every(
+            self: *const Self,
+            context: anytype,
+            comptime predicate: fn (@TypeOf(context), *const V) bool,
+        ) bool {
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                if (!predicate(context, &slot.value)) return false;
+            }
+            return true;
+        }
+
+        /// Maps every present/partial value into a new caller-owned slice.
+        pub fn map(
+            self: *const Self,
+            comptime T: type,
+            allocator: std.mem.Allocator,
+            context: anytype,
+            comptime transform: fn (@TypeOf(context), *const V) T,
+        ) ![]T {
+            var values: std.ArrayList(T) = .empty;
+            errdefer values.deinit(allocator);
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                try values.append(allocator, transform(context, &slot.value));
+            }
+            return values.toOwnedSlice(allocator);
+        }
+
+        pub fn reduce(
+            self: *const Self,
+            comptime Acc: type,
+            initial: Acc,
+            context: anytype,
+            comptime combine: fn (@TypeOf(context), Acc, *const V) Acc,
+        ) Acc {
+            var accumulator = initial;
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                accumulator = combine(context, accumulator, &slot.value);
+            }
+            return accumulator;
+        }
+
         /// Clones every present/partial value. The caller owns the slice and
         /// each value (call `deinit` then free). Mutating the cache afterwards
         /// does not invalidate the snapshot.
@@ -349,4 +423,45 @@ test "sweep, iteration and snapshotAll are bounded" {
     cache.clear();
     try std.testing.expectEqual(@as(usize, 0), cache.count());
     try std.testing.expectEqualStrings("two", snapshot[1].text);
+}
+
+test "collection count, some, every, map and reduce are bounded" {
+    const Value = struct {
+        text: []u8,
+        pub fn clone(self: @This(), allocator: std.mem.Allocator) !@This() {
+            return .{ .text = try allocator.dupe(u8, self.text) };
+        }
+        pub fn deinit(self: *@This(), allocator: std.mem.Allocator) void {
+            allocator.free(self.text);
+            self.* = undefined;
+        }
+    };
+    var cache = try Cache(Value).init(std.testing.allocator, 3);
+    defer cache.deinit();
+    cache.put(1, .{ .text = try std.testing.allocator.dupe(u8, "one") }, .present, 0);
+    cache.put(2, .{ .text = try std.testing.allocator.dupe(u8, "two") }, .partial, 0);
+    cache.put(3, .{ .text = try std.testing.allocator.dupe(u8, "gone") }, .deleted, 0);
+
+    const Ops = struct {
+        fn isTwo(_: *@This(), value: *const Value) bool {
+            return std.mem.eql(u8, value.text, "two");
+        }
+        fn nonEmpty(_: *@This(), value: *const Value) bool {
+            return value.text.len > 0;
+        }
+        fn length(_: *@This(), value: *const Value) usize {
+            return value.text.len;
+        }
+        fn sum(_: *@This(), accumulator: usize, value: *const Value) usize {
+            return accumulator + value.text.len;
+        }
+    };
+    var ops = Ops{};
+    try std.testing.expectEqual(@as(usize, 1), cache.countWhere(&ops, Ops.isTwo));
+    try std.testing.expect(cache.some(&ops, Ops.isTwo));
+    try std.testing.expect(cache.every(&ops, Ops.nonEmpty));
+    const lengths = try cache.map(usize, std.testing.allocator, &ops, Ops.length);
+    defer std.testing.allocator.free(lengths);
+    try std.testing.expectEqualSlices(usize, &.{ 3, 3 }, lengths);
+    try std.testing.expectEqual(@as(usize, 6), cache.reduce(usize, 0, &ops, Ops.sum));
 }
