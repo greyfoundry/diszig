@@ -1511,6 +1511,23 @@ pub fn build(b: *std.Build) void {
     const heartbeat_fixture = b.addSystemCommand(&.{ "python", "tests/gateway/heartbeat_fixture.py" });
     heartbeat_fixture_step.dependOn(&heartbeat_fixture.step);
 
+    const client_init_probe = b.addExecutable(.{
+        .name = "client_init_probe",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/client/init_probe.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    const install_client_init_probe = b.addInstallArtifact(client_init_probe, .{});
+    const client_init_fixture_step = b.step("client-init-fixture", "Run the loopback Client.init cleanup fixture");
+    const client_init_fixture = b.addSystemCommand(&.{ "python", "tests/client/init_fixture.py" });
+    client_init_fixture.step.dependOn(&install_client_init_probe.step);
+    client_init_fixture_step.dependOn(&client_init_fixture.step);
+
     const check_step = b.step("check", "Run tests and repository/package gates");
     check_step.dependOn(test_step);
     check_step.dependOn(&package_check.step);
@@ -1524,6 +1541,7 @@ pub fn build(b: *std.Build) void {
     check_step.dependOn(&transport_check.step);
     check_step.dependOn(&gateway_fixture.step);
     check_step.dependOn(&heartbeat_fixture.step);
+    check_step.dependOn(&client_init_fixture.step);
 
     const examples_step = b.step("examples", "Compile public examples");
     const oauth2_example = b.addExecutable(.{

@@ -93,6 +93,15 @@ pub const Client = struct {
         };
         errdefer self.rest.deinit();
 
+        // Own the Gateway session until the whole initialization succeeds.
+        // A later voice allocation/subscribe failure must still join its
+        // heartbeat thread and close the socket.
+        var owned_gateway: ?*gateway.Session = null;
+        errdefer if (owned_gateway) |session| {
+            session.deinit();
+            allocator.destroy(session);
+        };
+
         if (options.gateway) |gateway_options| {
             const url = try gateway.Url.parse(gateway_options.url);
             const session = try allocator.create(gateway.Session);
@@ -109,10 +118,7 @@ pub const Client = struct {
                 allocator.destroy(session);
                 return err;
             };
-            errdefer {
-                session.deinit();
-                allocator.destroy(session);
-            }
+            owned_gateway = session;
 
             var identify = gateway_options.identify;
             identify.shard = .{ shard.id, shard.total };
