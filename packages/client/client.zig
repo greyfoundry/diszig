@@ -869,6 +869,46 @@ pub const Client = struct {
         return snapshot;
     }
 
+    /// Edits guild settings and refreshes the cached guild row.
+    pub fn editGuild(
+        self: *Client,
+        guild_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.Guild {
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.guilds.updateGuild(&self.rest, &path_buffer, guild_id, json_body, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != guild_id.toU64()) return error.MismatchedGuild;
+
+        var value = managers_mod.Guild{ .id = parsed.value.id, .owner_id = parsed.value.owner_id };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, parsed.value.name);
+
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.guilds.put(guild_id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Leaves a guild and drops its dependent cached rows.
+    pub fn leaveGuild(self: *Client, guild_id: Snowflake) !void {
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.users.leaveGuild(&self.rest, &path_buffer, guild_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        self.resources.forgetGuild(guild_id);
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,

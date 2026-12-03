@@ -131,6 +131,14 @@ collections; `GUILD_UPDATE` normally omits them, so a partial update does not
 clear or invent rows. Server-side enforcement, role hierarchy, 2FA and owner
 rules still apply.
 
+## Guild settings
+
+`editGuild` sends the documented guild-settings PATCH with an optional
+audit-log reason and refreshes the cached guild name/owner. `leaveGuild` calls
+the leave route and marks the guild deleted, then drops its channels, members,
+roles and messages from the caches so a later lookup cannot serve stale rows.
+Neither method retries a write automatically after a transport error.
+
 ## Member moderation
 
 `addMemberRole` and `removeMemberRole` call the documented role routes and then

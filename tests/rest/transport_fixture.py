@@ -102,6 +102,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 200,
                 b'{"avatar":null,"banner":null,"communication_disabled_until":"2026-01-01T00:05:00Z","flags":0,"joined_at":"2026-01-01T00:00:00Z","nick":"timedout","pending":false,"premium_since":null,"roles":[],"user":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"mute":false,"deaf":false}',
             )
+        elif self.path == "/guilds/1":
+            self._send(
+                200,
+                b'{"id":"1","name":"renamedguild","icon":null,"description":null,"home_header":null,"splash":null,"discovery_splash":null,"features":[],"banner":null,"owner_id":"9","application_id":null,"region":null,"afk_channel_id":null,"afk_timeout":300,"system_channel_id":null,"system_channel_flags":0,"widget_enabled":false,"widget_channel_id":null,"verification_level":0,"roles":[],"default_message_notifications":0,"mfa_level":0,"explicit_content_filter":0,"max_presences":null,"max_members":null,"max_stage_video_channel_users":null,"max_video_channel_users":null,"vanity_url_code":null,"premium_tier":0,"premium_subscription_count":0,"preferred_locale":"en-US","rules_channel_id":null,"safety_alerts_channel_id":null,"public_updates_channel_id":null,"premium_progress_bar_enabled":false,"nsfw":false,"nsfw_level":0,"emojis":[],"stickers":[],"incidents_data":null}',
+            )
         elif self.path == "/guilds/1/channels":
             self._send(204)
         else:
@@ -117,6 +122,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/guilds/1/members/1",
             "/guilds/1/bans/1",
             "/channels/6/thread-members/@me",
+            "/users/@me/guilds/1",
         ):
             self._send(204)
         else:
@@ -353,6 +359,14 @@ def main():
             failures.append("current-user")
         if records[p1] != [("/users/@me", "Bearer abc"), ("/users/@me/channels", "Bearer abc")]:
             failures.append("current-user-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("guild-manage", p1)
+        if result.returncode != 0 or "guild=managed" not in result.stdout:
+            failures.append("guild-manage")
+        if records[p1] != [("/guilds/1", "Bearer abc"), ("/users/@me/guilds/1", "Bearer abc")]:
+            failures.append("guild-manage-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

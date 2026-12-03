@@ -195,6 +195,40 @@ pub fn main(init: std.process.Init) !void {
             facade.timeoutMember(guild, user, "not-a-time"),
         );
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "guild-manage")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const user = try diszig.Snowflake.parse("2");
+        const channel = try diszig.Snowflake.parse("4");
+
+        const payload =
+            "{\"op\":0,\"t\":\"GUILD_CREATE\",\"s\":1,\"d\":{\"id\":\"1\",\"owner_id\":\"9\"," ++
+            "\"roles\":[{\"id\":\"1\",\"name\":\"@everyone\",\"color\":0,\"colors\":{\"primary_color\":0},\"hoist\":false,\"position\":0,\"permissions\":\"1024\",\"managed\":false,\"mentionable\":false,\"flags\":0}]," ++
+            "\"channels\":[{\"id\":\"4\",\"type\":0,\"guild_id\":\"1\",\"name\":\"general\"}]," ++
+            "\"members\":[{\"user\":{\"id\":\"2\",\"username\":\"member\"},\"roles\":[],\"joined_at\":\"2026-01-01T00:00:00Z\"}]}}";
+        _ = try facade.dispatch(init.gpa, .{
+            .name = "GUILD_CREATE",
+            .sequence = 1,
+            .payload = payload,
+        });
+        if (facade.managers().memberStatus(guild, user, 0) != diszig.client.cache.Lookup.present) return error.MemberNotSeeded;
+
+        var edited = try facade.editGuild(guild, "{\"name\":\"renamedguild\"}", "audit");
+        defer edited.deinit(init.gpa);
+        if (!std.mem.eql(u8, facade.managers().guild(guild).?.name.?, "renamedguild")) return error.GuildNotCached;
+
+        try facade.leaveGuild(guild);
+        if (facade.managers().guildStatus(guild, 0) != diszig.client.cache.Lookup.deleted) return error.GuildNotDeleted;
+        if (facade.managers().memberStatus(guild, user, 0) != diszig.client.cache.Lookup.miss) return error.MemberNotDropped;
+        if (facade.managers().channelStatus(channel, 0) != diszig.client.cache.Lookup.miss) return error.ChannelNotDropped;
+        try stdout.interface.print("guild=managed\n", .{});
     } else if (std.mem.eql(u8, mode, "threads")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

@@ -378,6 +378,20 @@ pub const Managers = struct {
         return self.members.get(memberKey(guild_id, user_id));
     }
 
+    /// Marks a guild deleted and drops its dependent rows. Used by guild
+    /// deletion events and by an explicit leave-guild call.
+    pub fn forgetGuild(self: *Managers, guild_id: Snowflake) void {
+        _ = self.guilds.mark(guild_id.toU64(), .deleted);
+        self.forgetGuildRows(guild_id.toU64());
+    }
+
+    fn forgetGuildRows(self: *Managers, guild_id: u64) void {
+        _ = self.channels.removeWhere(&guild_id, channelGuildMatches);
+        _ = self.members.removeWhere(&guild_id, memberGuildMatches);
+        _ = self.roles.removeWhere(&guild_id, roleGuildMatches);
+        _ = self.messages.removeWhere(&guild_id, messageGuildMatches);
+    }
+
     /// Stores an authoritative member row. Callers own the value on the way in;
     /// the cache takes ownership of its allocations.
     pub fn storeMember(self: *Managers, value: Member, now_ms: u64) void {
@@ -567,11 +581,7 @@ pub const Managers = struct {
                     self.guilds.put(event_guild.id.toU64(), value, .unavailable, now_ms);
                 } else {
                     self.guilds.put(event_guild.id.toU64(), value, .deleted, now_ms);
-                    const guild_id = event_guild.id.toU64();
-                    _ = self.channels.removeWhere(&guild_id, channelGuildMatches);
-                    _ = self.members.removeWhere(&guild_id, memberGuildMatches);
-                    _ = self.roles.removeWhere(&guild_id, roleGuildMatches);
-                    _ = self.messages.removeWhere(&guild_id, messageGuildMatches);
+                    self.forgetGuildRows(event_guild.id.toU64());
                 }
             },
             .channel_create, .channel_update => |event_channel| {
