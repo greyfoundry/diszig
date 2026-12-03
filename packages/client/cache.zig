@@ -316,6 +316,53 @@ pub fn Cache(comptime V: type) type {
             return accumulator;
         }
 
+        pub const Partition = struct {
+            matching: []V,
+            rest: []V,
+        };
+
+        /// Clones present/partial values into two caller-owned slices.
+        pub fn partition(
+            self: *const Self,
+            allocator: std.mem.Allocator,
+            context: anytype,
+            comptime predicate: fn (@TypeOf(context), *const V) bool,
+        ) !Partition {
+            var matching: std.ArrayList(V) = .empty;
+            errdefer {
+                for (matching.items) |*value| value.deinit(allocator);
+                matching.deinit(allocator);
+            }
+            var rest: std.ArrayList(V) = .empty;
+            errdefer {
+                for (rest.items) |*value| value.deinit(allocator);
+                rest.deinit(allocator);
+            }
+            for (self.slots) |*slot| {
+                if (!slot.used) continue;
+                if (slot.state != .present and slot.state != .partial) continue;
+                var copy = try slot.value.clone(allocator);
+                if (predicate(context, &slot.value)) {
+                    matching.append(allocator, copy) catch |err| {
+                        copy.deinit(allocator);
+                        return err;
+                    };
+                } else {
+                    rest.append(allocator, copy) catch |err| {
+                        copy.deinit(allocator);
+                        return err;
+                    };
+                }
+            }
+            const matching_slice = try matching.toOwnedSlice(allocator);
+            errdefer {
+                for (matching_slice) |*value| value.deinit(allocator);
+                allocator.free(matching_slice);
+            }
+            const rest_slice = try rest.toOwnedSlice(allocator);
+            return .{ .matching = matching_slice, .rest = rest_slice };
+        }
+
         /// Clones every present/partial value. The caller owns the slice and
         /// each value (call `deinit` then free). Mutating the cache afterwards
         /// does not invalidate the snapshot.
@@ -506,4 +553,40 @@ test "ttl and sweep boundaries are monotonic and inclusive" {
     try std.testing.expectEqual(Lookup.present, cache.status(1, 99, 100));
     try std.testing.expectEqual(@as(usize, 0), cache.sweep(200, 100));
     try std.testing.expectEqual(@as(usize, 1), cache.sweep(201, 100));
+}
+
+test "partition clones matching and non-matching values" {
+    const Value = struct {
+        text: []u8,
+        pub fn clone(self: @This(), allocator: std.mem.Allocator) !@This() {
+            return .{ .text = try allocator.dupe(u8, self.text) };
+        }
+        pub fn deinit(self: *@This(), allocator: std.mem.Allocator) void {
+            allocator.free(self.text);
+            self.* = undefined;
+        }
+    };
+    var cache = try Cache(Value).init(std.testing.allocator, 3);
+    defer cache.deinit();
+    cache.put(1, .{ .text = try std.testing.allocator.dupe(u8, "one") }, .present, 0);
+    cache.put(2, .{ .text = try std.testing.allocator.dupe(u8, "two") }, .partial, 0);
+    cache.put(3, .{ .text = try std.testing.allocator.dupe(u8, "gone") }, .deleted, 0);
+
+    const Ops = struct {
+        fn isTwo(_: *@This(), value: *const Value) bool {
+            return std.mem.eql(u8, value.text, "two");
+        }
+    };
+    var ops = Ops{};
+    const parts = try cache.partition(std.testing.allocator, &ops, Ops.isTwo);
+    defer {
+        for (parts.matching) |*value| value.deinit(std.testing.allocator);
+        std.testing.allocator.free(parts.matching);
+        for (parts.rest) |*value| value.deinit(std.testing.allocator);
+        std.testing.allocator.free(parts.rest);
+    }
+    try std.testing.expectEqual(@as(usize, 1), parts.matching.len);
+    try std.testing.expectEqualStrings("two", parts.matching[0].text);
+    try std.testing.expectEqual(@as(usize, 1), parts.rest.len);
+    try std.testing.expectEqualStrings("one", parts.rest[0].text);
 }
