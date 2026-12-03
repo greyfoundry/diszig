@@ -34,6 +34,11 @@ ROLE_JSON = (
 )
 EDITED_ROLE_JSON = ROLE_JSON.replace(b'"name":"role"', b'"name":"edited"')
 
+EMOJI_JSON = (
+    b'{"id":"8","name":"wave","roles":[],"require_colons":true,"managed":false,'
+    b'"animated":false,"available":true}'
+)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -80,6 +85,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, b'{"id":"7","type":11,"guild_id":"1","name":"anchor","parent_id":"2"}')
         elif self.path == "/guilds/1/roles":
             self._send(200, ROLE_JSON)
+        elif self.path == "/guilds/1/emojis":
+            self._send(200, EMOJI_JSON)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -135,6 +142,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/channels/6/thread-members/@me",
             "/users/@me/guilds/1",
             "/guilds/1/roles/3",
+            "/guilds/1/emojis/8",
         ):
             self._send(204)
         else:
@@ -200,6 +208,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 200,
                 b'{"user":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"reason":"spam"}',
             )
+        elif self.path == "/guilds/1/emojis/8":
+            self._send(200, EMOJI_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -393,6 +403,18 @@ def main():
             failures.append("reply-mentions")
         if records[p1] != [("/channels/2/messages", "Bearer abc")]:
             failures.append("reply-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("emoji", p1)
+        if result.returncode != 0 or "emoji=wave" not in result.stdout:
+            failures.append("emoji")
+        if records[p1] != [
+            ("/guilds/1/emojis/8", "Bearer abc"),
+            ("/guilds/1/emojis", "Bearer abc"),
+            ("/guilds/1/emojis/8", "Bearer abc"),
+        ]:
+            failures.append("emoji-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

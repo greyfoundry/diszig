@@ -121,6 +121,36 @@ pub const Overwrite = struct {
     deny: u64 = 0,
 };
 
+pub const Emoji = struct {
+    id: Snowflake,
+    name: ?[]u8 = null,
+    roles: ?[]Snowflake = null,
+    animated: bool = false,
+    managed: bool = false,
+    require_colons: bool = false,
+    available: bool = false,
+
+    pub fn clone(self: Emoji, allocator: std.mem.Allocator) !Emoji {
+        var copy = Emoji{
+            .id = self.id,
+            .animated = self.animated,
+            .managed = self.managed,
+            .require_colons = self.require_colons,
+            .available = self.available,
+        };
+        errdefer copy.deinit(allocator);
+        copy.name = try cloneText(allocator, self.name);
+        if (self.roles) |roles| copy.roles = try allocator.dupe(Snowflake, roles);
+        return copy;
+    }
+
+    pub fn deinit(self: *Emoji, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        if (self.roles) |roles| allocator.free(roles);
+        self.* = undefined;
+    }
+};
+
 pub const Ban = struct {
     user_id: Snowflake,
     username: ?[]u8 = null,

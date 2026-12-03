@@ -1037,6 +1037,62 @@ pub const Client = struct {
         return value;
     }
 
+    /// Fetches a guild emoji as an owned snapshot. A missing emoji returns null.
+    pub fn fetchGuildEmoji(
+        self: *Client,
+        guild_id: Snowflake,
+        emoji_id: Snowflake,
+    ) !?managers_mod.Emoji {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.emoji.getGuildEmoji(&self.rest, &path_buffer, guild_id, emoji_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.emojiFromBody(response.body, emoji_id);
+    }
+
+    /// Creates a guild emoji and returns the authoritative owned snapshot.
+    pub fn createGuildEmoji(self: *Client, guild_id: Snowflake, json_body: []const u8, reason: ?[]const u8) !managers_mod.Emoji {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.emoji.createGuildEmoji(&self.rest, &path_buffer, guild_id, json_body, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.emojiFromBody(response.body, null);
+    }
+
+    /// Deletes a guild emoji. Emoji rows are not cached, so there is no local
+    /// state to mutate.
+    pub fn deleteGuildEmoji(self: *Client, guild_id: Snowflake, emoji_id: Snowflake, reason: ?[]const u8) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.emoji.deleteGuildEmoji(&self.rest, &path_buffer, guild_id, emoji_id, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    fn emojiFromBody(self: *Client, body: []const u8, expected: ?Snowflake) !managers_mod.Emoji {
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.resources.EmojiResponse,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (expected) |id| {
+            if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedEmoji;
+        }
+        var value = managers_mod.Emoji{
+            .id = parsed.value.id,
+            .animated = parsed.value.animated,
+            .managed = parsed.value.managed,
+            .require_colons = parsed.value.require_colons,
+            .available = parsed.value.available,
+        };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, parsed.value.name);
+        if (parsed.value.roles.len != 0) value.roles = try self.allocator.dupe(Snowflake, parsed.value.roles);
+        return value;
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,

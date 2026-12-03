@@ -219,6 +219,27 @@ pub fn main(init: std.process.Init) !void {
             facade.timeoutMember(guild, user, "not-a-time"),
         );
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "emoji")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const emoji_id = try diszig.Snowflake.parse("8");
+        var fetched = (try facade.fetchGuildEmoji(guild, emoji_id)) orelse return error.MissingEmoji;
+        defer fetched.deinit(init.gpa);
+        var created = try facade.createGuildEmoji(
+            guild,
+            "{\"name\":\"wave\",\"image\":\"data:image/png;base64,AA==\"}",
+            "create",
+        );
+        defer created.deinit(init.gpa);
+        try facade.deleteGuildEmoji(guild, emoji_id, "cleanup");
+        try stdout.interface.print("emoji={s}\n", .{fetched.name.?});
     } else if (std.mem.eql(u8, mode, "ban-lookup")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
