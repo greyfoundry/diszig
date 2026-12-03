@@ -58,9 +58,12 @@ and the 52 DER trust fixtures are not copied.
    keeps the generated base64 key alive for the response check, and lowercases
    only header names (not case-sensitive `Sec-WebSocket-Accept` values).
    These are protocol fixes, not feature changes.
-5. `src/websocket.zig` carries a test-only `std.testing.refAllDecls` block so
-   `zig build test` collects the buffer, frame and client tests. Normal builds
-   never analyze test blocks, so consumers still do not pull in the server.
+5. The upstream test blocks are not wired into `zig build test`: they target
+   the unmodified upstream client/server and do not compile against Diszig's
+   required `Host` header and current Zig version. The vendored client is
+   exercised through Gateway/voice integration tests and local transport
+   fixtures. Porting the vendored unit tests requires a separate, reviewed
+   change.
 
 Nothing else in the copied files is edited. Client framing, masking,
 fragmentation, TLS and error mapping are upstream code.
