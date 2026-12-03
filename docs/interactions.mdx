@@ -82,6 +82,20 @@ modal payload content is validated by the builders; the lifecycle never sends a
 response or changes developer intent on its own.
 
 
+## Option accessors
+
+`interactions.Arguments` is a zero-allocation view over an interaction `data`
+object. `subcommandGroup()` and `subcommand()` walk the documented
+`type = 2`/`type = 1` chain, `options()` returns the active scope, and
+`string`/`integer`/`boolean`/`number` read typed option values. `focused()`
+returns the focused autocomplete option, and `resolved(kind, id)` reads
+`data.resolved.users|members|roles|channels|attachments` without copying.
+
+`commandName`, `customId` and `componentValues` cover the common command,
+component and modal fields. Returned slices borrow the parsed JSON; keep the
+parse alive while you use them. Nothing is coerced: a string option read as an
+integer returns null instead of parsing.
+
 ## Signed HTTP delivery
 
 `interactions.http` implements Discord's signed-webhook verification without
