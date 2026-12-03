@@ -125,11 +125,11 @@ Administrator short-circuits inside `protocol.permissions.compute`.
 The computation is deliberately fail-closed. It never guesses: a missing
 guild, member or channel row, or a member role id that is absent from the role
 cache, returns an explicit error (`MissingGuild`, `MissingMember`,
-`MissingChannel`, `IncompleteMember`) instead of a partial set. The current
-Gateway guild model does not carry the initial roles, channels or member list,
-so applications must populate those caches from role/member/channel events or
-their own REST fetch before relying on computed permissions. Server-side
-enforcement, role hierarchy, 2FA and owner rules still apply.
+`MissingChannel`, `IncompleteMember`) instead of a partial set. A full
+`GUILD_CREATE` payload seeds the guild, role, channel and member caches from its
+collections; `GUILD_UPDATE` normally omits them, so a partial update does not
+clear or invent rows. Server-side enforcement, role hierarchy, 2FA and owner
+rules still apply.
 
 ## Member moderation
 

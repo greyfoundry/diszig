@@ -543,6 +543,23 @@ pub const Managers = struct {
                 const unavailable = event_guild.unavailable orelse false;
                 const value = try guildFrom(event_guild, self.allocator);
                 self.guilds.put(event_guild.id.toU64(), value, if (unavailable) .unavailable else .present, now_ms);
+                if (!unavailable) {
+                    if (event_guild.roles) |rows| {
+                        for (rows) |row| {
+                            const cached_role = try roleFrom(event_guild.id, row, self.allocator);
+                            self.roles.put(row.id.toU64(), cached_role, .present, now_ms);
+                        }
+                    }
+                    if (event_guild.channels) |rows| {
+                        for (rows) |row| {
+                            const cached_channel = try channelFrom(row, self.allocator);
+                            self.channels.put(row.id.toU64(), cached_channel, .present, now_ms);
+                        }
+                    }
+                    if (event_guild.members) |rows| {
+                        for (rows) |row| try self.putMember(event_guild.id, row, now_ms);
+                    }
+                }
             },
             .guild_delete => |event_guild| {
                 const value = try guildFrom(event_guild, self.allocator);
@@ -1198,4 +1215,33 @@ test "channel kinds map known numbers and reject unknown ones" {
     try std.testing.expect(!voice.isTextLike());
     try std.testing.expectEqual(ChannelKind.unknown, future.kind());
     try std.testing.expectEqual(ChannelKind.unknown, missing.kind());
+}
+
+test "guild create seeds roles, channels and members for permission checks" {
+    const permissions = protocol.permissions;
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+
+    const payload =
+        \\{"id":"1","owner_id":"9","roles":[
+        \\{"id":"1","name":"@everyone","color":0,"colors":{"primary_color":0},"hoist":false,"position":0,"permissions":"1024","managed":false,"mentionable":false,"flags":0},
+        \\{"id":"3","name":"sender","color":0,"colors":{"primary_color":0},"hoist":false,"position":1,"permissions":"2048","managed":false,"mentionable":false,"flags":0}
+        \\],"channels":[{"id":"4","type":0,"guild_id":"1","name":"general","permission_overwrites":[{"id":"3","type":0,"allow":"2048","deny":"1024"}]}],
+        \\"members":[{"user":{"id":"2","username":"member"},"roles":["3"],"joined_at":"2026-01-01T00:00:00Z"}]}
+    ;
+    var parsed = try std.json.parseFromSlice(protocol.events.guilds.Guild, std.testing.allocator, payload, .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+
+    const guild_id = try Snowflake.parse("1");
+    const user_id = try Snowflake.parse("2");
+    const channel_id = try Snowflake.parse("4");
+    try managers.applyGatewayEvent(.{ .guild_create = parsed.value }, 0);
+
+    try std.testing.expectEqual(Lookup.present, managers.guildStatus(guild_id, 0));
+    try std.testing.expectEqual(Lookup.present, managers.memberStatus(guild_id, user_id, 0));
+    try std.testing.expectEqual(Lookup.present, managers.channelStatus(channel_id, 0));
+
+    const effective = try managers.effectivePermissions(guild_id, channel_id, user_id, 0);
+    try std.testing.expect(effective.has(permissions.SEND_MESSAGES));
+    try std.testing.expect(!effective.has(permissions.VIEW_CHANNEL));
 }

@@ -12,6 +12,10 @@ const Snowflake = @import("../snowflake.zig").Snowflake;
 pub const User = @import("shared.zig").User;
 pub const PermissionBits = @import("shared.zig").PermissionBits;
 
+const roles = @import("roles.zig");
+const channels = @import("channels.zig");
+const shared = @import("shared.zig");
+
 pub const Guild = struct {
     id: Snowflake,
     name: json.Presence([]const u8) = .absent,
@@ -45,6 +49,11 @@ pub const Guild = struct {
     safety_alerts_channel_id: json.Presence(Snowflake) = .absent,
     max_members: ?i64 = null,
     max_presences: ?i64 = null,
+    /// Full `GUILD_CREATE` payloads include these collections; guild updates
+    /// normally omit them. Absent stays distinct from an empty list.
+    roles: ?[]const roles.Role = null,
+    channels: ?[]const channels.Channel = null,
+    members: ?[]const shared.Member = null,
 };
 
 /// `changes` values are action-specific; batch 1 preserves them as raw JSON for
