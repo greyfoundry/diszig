@@ -11,10 +11,15 @@ pub fn main(init: std.process.Init) !void {
     var base_buffer: [64]u8 = undefined;
     const base = try std.fmt.bufPrint(&base_buffer, "http://127.0.0.1:{d}", .{port});
 
+    // The global-429 modes deliberately bound admission so a server-advertised
+    // minute cannot turn this probe into a one-minute sleep.
+    const admission_wait_ms: u64 = if (std.mem.eql(u8, mode, "global-deadline")) 50 else 2000;
+
     var client = try diszig.rest.Client.init(init.gpa, init.io, .{
         .base_url = base,
         .auth = .{ .bearer = "abc" },
         .max_response_bytes = 4096,
+        .max_admission_wait_ms = admission_wait_ms,
     });
     defer client.deinit();
 
@@ -56,6 +61,39 @@ pub fn main(init: std.process.Init) !void {
         var response = try client.send(.GET, "/empty", .{});
         defer response.deinit();
         try stdout.interface.print("status={d} len={d}\n", .{ response.status, response.body.len });
+    } else if (std.mem.eql(u8, mode, "global-deadline")) {
+        // Route A reports a 60s global 429. The bounded retry policy must fail
+        // closed with the 429 instead of sleeping, and route B must never be
+        // sent while the global window is open.
+        var first = try client.sendRetry(.GET, "/global-429", .{}, .safe, .{
+            .max_attempts = 1,
+            .base_delay_ms = 1,
+            .total_deadline_ms = 1000,
+        });
+        defer first.deinit();
+        try stdout.interface.print("first={d}\n", .{first.status});
+        _ = client.send(.GET, "/ok", .{}) catch |err| {
+            try stdout.interface.print("error={s}\n", .{@errorName(err)});
+            try stdout.interface.flush();
+            return;
+        };
+        return error.ExpectedDeadlineExceeded;
+    } else if (std.mem.eql(u8, mode, "global-wait")) {
+        // Route A reports a short global 429 with a fractional body wait and a
+        // coarser header wait. Route B must wait for the body-derived window
+        // and then succeed, not race ahead.
+        var first = try client.send(.GET, "/global-short", .{});
+        defer first.deinit();
+        const started_ns = std.Io.Timestamp.now(init.io, .awake).nanoseconds;
+        var second = try client.send(.GET, "/ok", .{});
+        defer second.deinit();
+        const elapsed_ns = std.Io.Timestamp.now(init.io, .awake).nanoseconds - started_ns;
+        try stdout.interface.print("first={d} status={d} body={s} waited_ms={d}\n", .{
+            first.status,
+            second.status,
+            second.body,
+            @divTrunc(elapsed_ns, std.time.ns_per_ms),
+        });
     } else {
         return error.UnknownMode;
     }

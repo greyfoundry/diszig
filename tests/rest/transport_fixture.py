@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Local REST transport checks: auth, same-origin redirects, cross-origin refusal, 204."""
+"""Local REST transport checks: auth, redirects, 204, retry, rate waits and a global 429."""
 
 import http.server
 import pathlib
+import re
 import subprocess
 import sys
 import threading
@@ -62,6 +63,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
             )
         elif self.path == "/leak":
             self._send(200, b"leaked")
+        elif self.path == "/global-429":
+            self._send(
+                429,
+                b'{"message":"You are being rate limited.","retry_after":60,"global":true}',
+                headers={
+                    "Retry-After": "60",
+                    "X-RateLimit-Global": "true",
+                    "X-RateLimit-Scope": "global",
+                },
+            )
+        elif self.path == "/global-short":
+            # Fractional body wait (0.4s) is finer than the whole-second
+            # Retry-After header, so the observed pause also proves precedence.
+            self._send(
+                429,
+                b'{"message":"You are being rate limited.","retry_after":0.4,"global":true}',
+                headers={
+                    "Retry-After": "1",
+                    "X-RateLimit-Global": "true",
+                    "X-RateLimit-Scope": "global",
+                },
+            )
         else:
             self._send(404, b"missing")
 
@@ -131,6 +154,29 @@ def main():
             failures.append("rate-wait-value")
         if records["rate"] != 1:
             failures.append("rate-count")
+
+        # A global 429 learned on route A must pause route B. With a bounded
+        # admission wait the second request fails closed and is never sent.
+        records[p1] = []
+        result = run("global-deadline", p1)
+        if result.returncode != 0 or "first=429" not in result.stdout:
+            failures.append("global-429")
+        if "error=DeadlineExceeded" not in result.stdout:
+            failures.append("global-deadline")
+        if [item[0] for item in records[p1]] != ["/global-429"]:
+            failures.append("global-deadline-early")
+
+        # A short global window must delay, then admit, route B; the fractional
+        # body wait (0.4s) must win over the 1s header wait.
+        records[p1] = []
+        result = run("global-wait", p1)
+        if result.returncode != 0 or "status=200 body=ok" not in result.stdout:
+            failures.append("global-wait")
+        if [item[0] for item in records[p1]] != ["/global-short", "/ok"]:
+            failures.append("global-wait-order")
+        match = re.search(r"waited_ms=(\d+)", result.stdout)
+        if not match or not 300 <= int(match.group(1)) <= 950:
+            failures.append("global-wait-duration")
     finally:
         for server, thread in ((server1, t1), (server2, t2)):
             server.shutdown()
