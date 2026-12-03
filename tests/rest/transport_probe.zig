@@ -85,6 +85,65 @@ pub fn main(init: std.process.Init) !void {
         var second = (try facade.fetchMessage(channel, message, .{})) orelse return error.MissingMessage;
         defer second.deinit(init.gpa);
         try stdout.interface.print("message={s}\n", .{first.content.get().?});
+    } else if (std.mem.eql(u8, mode, "fetch-channel")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        var value = (try facade.fetchChannel(channel, .{})) orelse return error.MissingChannel;
+        defer value.deinit(init.gpa);
+        try stdout.interface.print("channel={s}\n", .{value.name.?});
+    } else if (std.mem.eql(u8, mode, "fetch-guild")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 8192,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        var value = (try facade.fetchGuild(guild, .{})) orelse return error.MissingGuild;
+        defer value.deinit(init.gpa);
+        try stdout.interface.print("guild={s}\n", .{value.name.?});
+    } else if (std.mem.eql(u8, mode, "send-message")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        var sent = try facade.sendMessage(channel, "{\"content\":\"hello\"}", .{});
+        defer sent.deinit(init.gpa);
+        var edited = try facade.editMessage(channel, sent.id, "{\"content\":\"edited\"}", .{});
+        defer edited.deinit(init.gpa);
+        try facade.deleteMessage(channel, edited.id);
+        if (facade.managers().messageStatus(edited.id, 0) != diszig.client.cache.Lookup.deleted) return error.DeleteNotTombstoned;
+        try stdout.interface.print("sent={s} edited={s}\n", .{ sent.content.get().?, edited.content.get().? });
+    } else if (std.mem.eql(u8, mode, "fetch-message-force")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        const message = try diszig.Snowflake.parse("3");
+        var first = (try facade.fetchMessage(channel, message, .{ .force = true })) orelse return error.MissingMessage;
+        defer first.deinit(init.gpa);
+        var second = (try facade.fetchMessage(channel, message, .{ .force = true, .cache = false })) orelse return error.MissingMessage;
+        defer second.deinit(init.gpa);
+        try stdout.interface.print("force={s}\n", .{second.content.get().?});
     } else if (std.mem.eql(u8, mode, "empty")) {
         var response = try client.send(.GET, "/empty", .{});
         defer response.deinit();

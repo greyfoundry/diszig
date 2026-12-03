@@ -582,6 +582,131 @@ pub const Client = struct {
         return snapshot;
     }
 
+    /// Edits a message and caches the updated authoritative response.
+    pub fn editMessage(
+        self: *Client,
+        channel_id: Snowflake,
+        message_id: Snowflake,
+        json_body: []const u8,
+        options: FetchOptions,
+    ) !managers_mod.Message {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.messages.updateMessage(
+            &self.rest,
+            &path_buffer,
+            channel_id,
+            message_id,
+            json_body,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.messages.MessageResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != message_id.toU64()) return error.MismatchedMessage;
+        var value = try self.messageFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.messages.put(message_id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Deletes a message and tombstones a cached entry. A miss remains a miss.
+    pub fn deleteMessage(self: *Client, channel_id: Snowflake, message_id: Snowflake) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.messages.deleteMessage(&self.rest, &path_buffer, channel_id, message_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        _ = self.resources.messages.mark(message_id.toU64(), .deleted);
+    }
+
+    fn channelFromWire(self: *Client, wire: protocol.events.channels.Channel) !managers_mod.Channel {
+        var value = managers_mod.Channel{
+            .id = wire.id,
+            .guild_id = wire.guild_id,
+            .type = if (wire.type.known()) |channel_type| @backingInt(channel_type) else null,
+        };
+        errdefer value.deinit(self.allocator);
+        if (wire.name.get()) |name| value.name = try self.allocator.dupe(u8, name);
+        return value;
+    }
+
+    /// Fetches a channel over REST and caches the authoritative result.
+    pub fn fetchChannel(self: *Client, channel_id: Snowflake, options: FetchOptions) !?managers_mod.Channel {
+        if (options.cache and !options.force) {
+            if (self.resources.channel(channel_id)) |cached| return try cached.clone(self.allocator);
+        }
+
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.channels.getChannel(&self.rest, &path_buffer, channel_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.events.channels.Channel,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != channel_id.toU64()) return error.MismatchedChannel;
+
+        var value = try self.channelFromWire(parsed.value);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.channels.put(channel_id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Deletes a channel and tombstones a cached entry.
+    pub fn deleteChannel(self: *Client, channel_id: Snowflake) !void {
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.channels.deleteChannel(&self.rest, &path_buffer, channel_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        _ = self.resources.channels.mark(channel_id.toU64(), .deleted);
+    }
+
+    /// Fetches a guild over REST and caches the authoritative result.
+    pub fn fetchGuild(self: *Client, guild_id: Snowflake, options: FetchOptions) !?managers_mod.Guild {
+        if (options.cache and !options.force) {
+            if (self.resources.guild(guild_id)) |cached| return try cached.clone(self.allocator);
+        }
+
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.guilds.getGuild(&self.rest, &path_buffer, guild_id, .{});
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != guild_id.toU64()) return error.MismatchedGuild;
+
+        var value = managers_mod.Guild{ .id = parsed.value.id, .owner_id = parsed.value.owner_id };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, parsed.value.name);
+
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.guilds.put(guild_id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
     fn workerMain(client: *Client) void {
         while (true) {
             client.queue_mutex.lockUncancelable(client.io);

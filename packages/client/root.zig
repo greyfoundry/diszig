@@ -18,6 +18,8 @@ pub const VoiceOptions = voice.Options;
 pub const Managers = managers.Managers;
 pub const Lookup = cache.Lookup;
 pub const User = managers.User;
+pub const Channel = managers.Channel;
+pub const Message = managers.Message;
 pub const CommandRegistry = commands.Registry;
 pub const CommandHandler = commands.Handler;
 

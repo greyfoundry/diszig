@@ -14,6 +14,19 @@ ZIG = "zig"
 
 records = {}
 
+MESSAGE_JSON = (
+    b'{"id":"3","channel_id":"2","type":0,"content":"hello","mentions":[],'
+    b'"mention_roles":[],"attachments":[],"embeds":[],'
+    b'"timestamp":"2026-01-01T00:00:00Z","edited_timestamp":null,"flags":0,'
+    b'"components":[],"author":{"id":"1","username":"tester","discriminator":"0",'
+    b'"public_flags":0,"flags":0,"global_name":null},"pinned":false,'
+    b'"mention_everyone":false,"tts":false}'
+)
+
+EDITED_MESSAGE_JSON = MESSAGE_JSON.replace(
+    b'"content":"hello"', b'"content":"edited"'
+).replace(b'"edited_timestamp":null', b'"edited_timestamp":"2026-01-01T00:01:00Z"')
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -31,6 +44,37 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
+
+    def _begin(self):
+        port = self.server.server_address[1]
+        records.setdefault(port, []).append((self.path, self.headers.get("Authorization")))
+
+    def _read_body(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        return self.rfile.read(length) if length else b""
+
+    def do_POST(self):
+        self._begin()
+        self._read_body()
+        if self.path == "/channels/2/messages":
+            self._send(200, MESSAGE_JSON)
+        else:
+            self._send(404, b'{"message":"Not Found","code":0}')
+
+    def do_PATCH(self):
+        self._begin()
+        self._read_body()
+        if self.path == "/channels/2/messages/3":
+            self._send(200, EDITED_MESSAGE_JSON)
+        else:
+            self._send(404, b'{"message":"Not Found","code":0}')
+
+    def do_DELETE(self):
+        self._begin()
+        if self.path == "/channels/2/messages/3":
+            self._send(204)
+        else:
+            self._send(404, b'{"message":"Not Found","code":0}')
 
     def do_GET(self):
         port = self.server.server_address[1]
@@ -69,10 +113,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 b'{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null}',
             )
         elif self.path == "/channels/2/messages/3":
+            self._send(200, MESSAGE_JSON)
+        elif self.path == "/guilds/1":
             self._send(
                 200,
-                b'{"id":"3","channel_id":"2","type":0,"content":"hello","mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"timestamp":"2026-01-01T00:00:00Z","edited_timestamp":null,"flags":0,"components":[],"author":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"pinned":false,"mention_everyone":false,"tts":false}',
+                b'{"id":"1","name":"testguild","icon":null,"description":null,"home_header":null,"splash":null,"discovery_splash":null,"features":[],"banner":null,"owner_id":"1","application_id":null,"region":null,"afk_channel_id":null,"afk_timeout":300,"system_channel_id":null,"system_channel_flags":0,"widget_enabled":false,"widget_channel_id":null,"verification_level":0,"roles":[],"default_message_notifications":0,"mfa_level":0,"explicit_content_filter":0,"max_presences":null,"max_members":null,"max_stage_video_channel_users":null,"max_video_channel_users":null,"vanity_url_code":null,"premium_tier":0,"premium_subscription_count":0,"preferred_locale":"en-US","rules_channel_id":null,"safety_alerts_channel_id":null,"public_updates_channel_id":null,"premium_progress_bar_enabled":false,"nsfw":false,"nsfw_level":0,"emojis":[],"stickers":[],"incidents_data":null}',
             )
+        elif self.path == "/channels/2":
+            self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
             self._send(
                 429,
@@ -178,6 +226,41 @@ def main():
             failures.append("message")
         if records[p1] != [("/channels/2/messages/3", "Bearer abc")]:
             failures.append("message-cache")
+
+        records[p1] = []
+        result = run("fetch-channel", p1)
+        if result.returncode != 0 or "channel=general" not in result.stdout:
+            failures.append("channel")
+        if records[p1] != [("/channels/2", "Bearer abc")]:
+            failures.append("channel-cache")
+
+        records[p1] = []
+        result = run("fetch-guild", p1)
+        if result.returncode != 0 or "guild=testguild" not in result.stdout:
+            failures.append("guild")
+        if records[p1] != [("/guilds/1", "Bearer abc")]:
+            failures.append("guild-cache")
+
+        records[p1] = []
+        result = run("send-message", p1)
+        if result.returncode != 0 or "sent=hello edited=edited" not in result.stdout:
+            failures.append("message-write")
+        if records[p1] != [
+            ("/channels/2/messages", "Bearer abc"),
+            ("/channels/2/messages/3", "Bearer abc"),
+            ("/channels/2/messages/3", "Bearer abc"),
+        ]:
+            failures.append("message-write-paths")
+
+        records[p1] = []
+        result = run("fetch-message-force", p1)
+        if result.returncode != 0 or "force=hello" not in result.stdout:
+            failures.append("message-force")
+        if records[p1] != [
+            ("/channels/2/messages/3", "Bearer abc"),
+            ("/channels/2/messages/3", "Bearer abc"),
+        ]:
+            failures.append("message-force-bypass")
 
         # A global 429 learned on route A must pause route B. With a bounded
         # admission wait the second request fails closed and is never sent.
