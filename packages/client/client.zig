@@ -17,6 +17,10 @@ const rest = @import("rest");
 const gateway = @import("gateway");
 const sharding = @import("sharding");
 const voice_mod = @import("voice.zig");
+const managers_mod = @import("managers.zig");
+const cache_mod = @import("cache.zig");
+
+const Snowflake = protocol.Snowflake;
 
 pub const max_listeners = 16;
 pub const default_max_event_bytes: usize = 1024 * 1024;
@@ -71,6 +75,9 @@ pub const Options = struct {
     /// Receives handler errors from the owned worker. Synchronous `pump`
     /// still returns the error to its caller.
     handler_error: ?HandlerErrorSink = null,
+    /// Resource cache capacities and TTL. `cache_enabled = false` is the
+    /// explicit cache-off recipe.
+    managers: managers_mod.Options = .{},
 };
 
 /// Beginner configuration: one bot token, intents and the default Gateway URL.
@@ -105,6 +112,7 @@ pub const Client = struct {
     next_listener_id: ListenerId = 1,
     listener_mutex: std.Io.Mutex = .init,
     ready: std.atomic.Value(bool) = .init(false),
+    resources: managers_mod.Managers,
     dispatch_queue: gateway.dispatch.Queue,
     queue_mutex: std.Io.Mutex = .init,
     queue_condition: std.Io.Condition = .init,
@@ -127,6 +135,7 @@ pub const Client = struct {
             .shard_set = shard_set,
             .max_event_bytes = options.max_event_bytes,
             .dispatch_queue = undefined,
+            .resources = undefined,
             .handler_error = options.handler_error,
         };
         errdefer self.rest.deinit();
@@ -136,6 +145,9 @@ pub const Client = struct {
             .max_event_bytes = options.max_event_bytes,
         });
         errdefer self.dispatch_queue.deinit();
+
+        self.resources = try managers_mod.Managers.init(allocator, options.managers);
+        errdefer self.resources.deinit();
 
         for (&self.listeners) |*listener| listener.* = .{};
 
@@ -210,6 +222,7 @@ pub const Client = struct {
 
     pub fn deinit(self: *Client) void {
         self.stopDispatch();
+        self.resources.deinit();
         self.dispatch_queue.deinit();
         if (self.voice_client) |client_voice| {
             client_voice.deinit();
@@ -250,6 +263,17 @@ pub const Client = struct {
     /// transport; callers execute the controller's join/leave actions.
     pub fn voice(self: *Client) ?*voice_mod.Voice {
         return self.voice_client;
+    }
+
+    /// Owned bounded resource cache fed by typed Gateway events.
+    pub fn managers(self: *Client) *managers_mod.Managers {
+        return &self.resources;
+    }
+
+    fn nowMs(self: *Client) u64 {
+        const ns = std.Io.Timestamp.now(self.io, .awake).nanoseconds;
+        if (ns <= 0) return 0;
+        return @intCast(@divTrunc(ns, std.time.ns_per_ms));
     }
 
     /// Forward the main-Gateway recovery decision to the optional voice
@@ -335,6 +359,10 @@ pub const Client = struct {
         if (std.mem.eql(u8, event.name, "READY") or std.mem.eql(u8, event.name, "RESUMED")) {
             self.ready.store(true, .release);
         }
+
+        self.resources.applyGatewayEvent(decoded, self.nowMs()) catch |err| {
+            if (self.handler_error) |sink| sink.callback(sink.context, err);
+        };
 
         var snapshot: [max_listeners]ListenerId = undefined;
         var snapshot_len: usize = 0;
@@ -797,4 +825,20 @@ test "beginner config validates the token and run rejects REST-only" {
     var client = try Client.init(std.testing.allocator, std.testing.io, .{});
     defer client.deinit();
     try std.testing.expectError(error.RestOnly, client.run(std.testing.allocator));
+}
+
+test "client dispatch feeds the owned resource cache" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    const event = gateway.dispatch.Event{
+        .name = "MESSAGE_CREATE",
+        .sequence = 1,
+        .payload = "{\"op\":0,\"t\":\"MESSAGE_CREATE\",\"s\":1,\"d\":{\"id\":\"1\",\"channel_id\":\"2\",\"content\":\"hi\"}}",
+    };
+    _ = try client.dispatch(std.testing.allocator, event);
+
+    const id = try Snowflake.parse("1");
+    try std.testing.expectEqual(cache_mod.Lookup.present, client.managers().messageStatus(id, 0));
+    try std.testing.expectEqualStrings("hi", client.managers().message(id).?.content.get().?);
 }
