@@ -140,7 +140,9 @@ member is a no-op for the cache; the REST result stays authoritative.
 ban routes with the optional audit-log reason. Ban lists are not cached, so the
 facade never fabricates a ban entry. `banMember` sends the documented
 `delete_message_seconds` body field and never retries the write automatically
-after a transport error.
+after a transport error. `timeoutMember` applies or clears
+`communication_disabled_until`, rejects non-ISO8601 input before sending, and
+refreshes the cached member from the response.
 
 ## Channels
 

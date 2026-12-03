@@ -816,6 +816,59 @@ pub const Client = struct {
         _ = self.resources.members.remove(managers_mod.memberKeyFor(guild_id, user_id));
     }
 
+    /// Applies a communication timeout, or clears it with null. `until` must be
+    /// an ISO8601 timestamp; other characters are rejected before the request.
+    pub fn timeoutMember(
+        self: *Client,
+        guild_id: Snowflake,
+        user_id: Snowflake,
+        until: ?[]const u8,
+    ) !managers_mod.Member {
+        var body_buffer: [128]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&body_buffer);
+        if (until) |value| {
+            for (value) |char| {
+                if (!std.ascii.isDigit(char) and char != 'T' and char != 't' and
+                    char != ':' and char != '.' and char != '-' and char != '+' and char != 'Z' and char != 'z')
+                {
+                    return error.InvalidTimestamp;
+                }
+            }
+            try writer.print("{{\"communication_disabled_until\":\"{s}\"}}", .{value});
+        } else {
+            try writer.writeAll("{\"communication_disabled_until\":null}");
+        }
+
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.members.updateMember(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            user_id,
+            writer.buffered(),
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildMemberResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.user.id.toU64() != user_id.toU64()) return error.MismatchedMember;
+
+        var value = managers_mod.Member{ .guild_id = guild_id, .user_id = user_id };
+        errdefer value.deinit(self.allocator);
+        if (parsed.value.nick) |nick| value.nick = .{ .value = try self.allocator.dupe(u8, nick) };
+        if (parsed.value.roles.len != 0) value.roles = try self.allocator.dupe(Snowflake, parsed.value.roles);
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.storeMember(value, self.nowMs());
+        return snapshot;
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,

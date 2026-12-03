@@ -186,6 +186,14 @@ pub fn main(init: std.process.Init) !void {
 
         try facade.banMember(guild, user, 0, "spam");
         try facade.unbanMember(guild, user, "appeal");
+
+        var timed = try facade.timeoutMember(guild, user, "2026-01-01T00:05:00Z");
+        defer timed.deinit(init.gpa);
+        if (!std.mem.eql(u8, timed.nick.get().?, "timedout")) return error.TimeoutNotCached;
+        try std.testing.expectError(
+            error.InvalidTimestamp,
+            facade.timeoutMember(guild, user, "not-a-time"),
+        );
         try stdout.interface.print("moderation=ok\n", .{});
     } else if (std.mem.eql(u8, mode, "threads")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{

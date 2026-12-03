@@ -97,6 +97,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"renamed"}')
         elif self.path == "/channels/6":
             self._send(200, b'{"id":"6","type":11,"guild_id":"1","name":"thread","parent_id":"5"}')
+        elif self.path == "/guilds/1/members/1":
+            self._send(
+                200,
+                b'{"avatar":null,"banner":null,"communication_disabled_until":"2026-01-01T00:05:00Z","flags":0,"joined_at":"2026-01-01T00:00:00Z","nick":"timedout","pending":false,"premium_since":null,"roles":[],"user":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"mute":false,"deaf":false}',
+            )
         elif self.path == "/guilds/1/channels":
             self._send(204)
         else:
@@ -390,6 +395,7 @@ def main():
             ("/guilds/1/members/1", "Bearer abc"),
             ("/guilds/1/bans/1", "Bearer abc"),
             ("/guilds/1/bans/1", "Bearer abc"),
+            ("/guilds/1/members/1", "Bearer abc"),
         ]:
             failures.append("moderation-paths")
 
