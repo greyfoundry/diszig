@@ -121,6 +121,41 @@ pub const Overwrite = struct {
     deny: u64 = 0,
 };
 
+pub const GuildTemplate = struct {
+    code: ?[]u8 = null,
+    name: ?[]u8 = null,
+    description: ?[]u8 = null,
+    usage_count: i32 = 0,
+    creator_id: ?Snowflake = null,
+    created_at: ?[]u8 = null,
+    updated_at: ?[]u8 = null,
+    source_guild_id: ?Snowflake = null,
+
+    pub fn clone(self: GuildTemplate, allocator: std.mem.Allocator) !GuildTemplate {
+        var copy = GuildTemplate{
+            .usage_count = self.usage_count,
+            .creator_id = self.creator_id,
+            .source_guild_id = self.source_guild_id,
+        };
+        errdefer copy.deinit(allocator);
+        copy.code = try cloneText(allocator, self.code);
+        copy.name = try cloneText(allocator, self.name);
+        copy.description = try cloneText(allocator, self.description);
+        copy.created_at = try cloneText(allocator, self.created_at);
+        copy.updated_at = try cloneText(allocator, self.updated_at);
+        return copy;
+    }
+
+    pub fn deinit(self: *GuildTemplate, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.code);
+        freeText(allocator, &self.name);
+        freeText(allocator, &self.description);
+        freeText(allocator, &self.created_at);
+        freeText(allocator, &self.updated_at);
+        self.* = undefined;
+    }
+};
+
 pub const SoundboardSound = struct {
     sound_id: Snowflake,
     name: ?[]u8 = null,

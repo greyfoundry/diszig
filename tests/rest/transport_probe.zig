@@ -219,6 +219,23 @@ pub fn main(init: std.process.Init) !void {
             facade.timeoutMember(guild, user, "not-a-time"),
         );
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "template")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 8192,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        var public_template = (try facade.getPublicTemplate("abc")) orelse return error.MissingTemplate;
+        defer public_template.deinit(init.gpa);
+        if (!std.mem.eql(u8, public_template.name.?, "tpl")) return error.WrongTemplateName;
+        var created = try facade.createGuildTemplate(guild, "{\"name\":\"tpl\"}");
+        defer created.deinit(init.gpa);
+        try facade.deleteGuildTemplate(guild, "abc");
+        try stdout.interface.print("template={s}\n", .{public_template.code.?});
     } else if (std.mem.eql(u8, mode, "soundboard")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

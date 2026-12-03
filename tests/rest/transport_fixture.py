@@ -44,6 +44,18 @@ SOUND_JSON = (
     b'"available":true,"guild_id":"1"}'
 )
 
+TEMPLATE_JSON = (
+    b'{"code":"abc","name":"tpl","description":null,"usage_count":5,'
+    b'"creator_id":"1","creator":{"id":"1","username":"tester","discriminator":"0",'
+    b'"public_flags":0,"flags":0,"global_name":null},"created_at":"2026-01-01T00:00:00Z",'
+    b'"updated_at":"2026-01-01T00:00:00Z","source_guild_id":"1",'
+    b'"serialized_source_guild":{"name":"src","description":null,"region":null,'
+    b'"verification_level":0,"default_message_notifications":0,'
+    b'"explicit_content_filter":0,"preferred_locale":"en-US","afk_channel_id":null,'
+    b'"afk_timeout":300,"system_channel_id":null,"system_channel_flags":0,'
+    b'"roles":[],"channels":[]},"is_dirty":false}'
+)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -94,6 +106,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, EMOJI_JSON)
         elif self.path == "/channels/2/send-soundboard-sound":
             self._send(204)
+        elif self.path == "/guilds/1/templates":
+            self._send(200, TEMPLATE_JSON)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -150,6 +164,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/users/@me/guilds/1",
             "/guilds/1/roles/3",
             "/guilds/1/emojis/8",
+            "/guilds/1/templates/abc",
         ):
             self._send(204)
         else:
@@ -221,6 +236,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, b'{"items":[' + SOUND_JSON + b"]}")
         elif self.path == "/guilds/1/soundboard-sounds/8":
             self._send(200, SOUND_JSON)
+        elif self.path == "/guilds/templates/abc":
+            self._send(200, TEMPLATE_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -414,6 +431,18 @@ def main():
             failures.append("reply-mentions")
         if records[p1] != [("/channels/2/messages", "Bearer abc")]:
             failures.append("reply-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("template", p1)
+        if result.returncode != 0 or "template=abc" not in result.stdout:
+            failures.append("template")
+        if records[p1] != [
+            ("/guilds/templates/abc", "Bearer abc"),
+            ("/guilds/1/templates", "Bearer abc"),
+            ("/guilds/1/templates/abc", "Bearer abc"),
+        ]:
+            failures.append("template-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

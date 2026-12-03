@@ -1183,6 +1183,61 @@ pub const Client = struct {
         return value;
     }
 
+    /// Fetches a public guild template as an owned snapshot.
+    pub fn getPublicTemplate(self: *Client, code: []const u8) !?managers_mod.GuildTemplate {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.templates.getPublic(&self.rest, &path_buffer, code);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.templateFromBody(response.body);
+    }
+
+    /// Creates a guild template from the caller's JSON body.
+    pub fn createGuildTemplate(
+        self: *Client,
+        guild_id: Snowflake,
+        json_body: []const u8,
+    ) !managers_mod.GuildTemplate {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.templates.create(&self.rest, &path_buffer, guild_id, json_body);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.templateFromBody(response.body);
+    }
+
+    /// Deletes a guild template by code.
+    pub fn deleteGuildTemplate(self: *Client, guild_id: Snowflake, code: []const u8) !void {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.templates.delete(&self.rest, &path_buffer, guild_id, code);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    fn templateFromBody(self: *Client, body: []const u8) !managers_mod.GuildTemplate {
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildTemplateResponse,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        var value = managers_mod.GuildTemplate{
+            .usage_count = parsed.value.usage_count,
+            .creator_id = parsed.value.creator_id,
+            .source_guild_id = parsed.value.source_guild_id,
+        };
+        errdefer value.deinit(self.allocator);
+        value.code = try self.allocator.dupe(u8, parsed.value.code);
+        value.name = try self.allocator.dupe(u8, parsed.value.name);
+        value.created_at = try self.allocator.dupe(u8, parsed.value.created_at);
+        value.updated_at = try self.allocator.dupe(u8, parsed.value.updated_at);
+        if (parsed.value.description) |description| {
+            value.description = try self.allocator.dupe(u8, description);
+        }
+        return value;
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,
