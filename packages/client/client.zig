@@ -909,6 +909,109 @@ pub const Client = struct {
         self.resources.forgetGuild(guild_id);
     }
 
+    /// Fetches a role over REST and caches the authoritative result.
+    pub fn fetchRole(
+        self: *Client,
+        guild_id: Snowflake,
+        role_id: Snowflake,
+        options: FetchOptions,
+    ) !?managers_mod.Role {
+        if (options.cache and !options.force) {
+            if (self.resources.role(role_id)) |cached| return try cached.clone(self.allocator);
+        }
+
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.roles.getRole(&self.rest, &path_buffer, guild_id, role_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.events.roles.Role,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != role_id.toU64()) return error.MismatchedRole;
+
+        var value = try managers_mod.roleFromWire(guild_id, parsed.value, self.allocator);
+        if (!options.cache) return value;
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.roles.put(role_id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Creates a role and caches the returned row.
+    pub fn createRole(
+        self: *Client,
+        guild_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.Role {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.roles.createRole(&self.rest, &path_buffer, guild_id, json_body, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return self.storeRole(guild_id, response.body, null);
+    }
+
+    /// Edits a role and caches the returned row.
+    pub fn editRole(
+        self: *Client,
+        guild_id: Snowflake,
+        role_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.Role {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.roles.modifyRole(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            role_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return self.storeRole(guild_id, response.body, role_id);
+    }
+
+    fn storeRole(
+        self: *Client,
+        guild_id: Snowflake,
+        body: []const u8,
+        expected: ?Snowflake,
+    ) !managers_mod.Role {
+        var parsed = try std.json.parseFromSlice(
+            protocol.events.roles.Role,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (expected) |id| {
+            if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedRole;
+        }
+        var value = try managers_mod.roleFromWire(guild_id, parsed.value, self.allocator);
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.roles.put(value.id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Deletes a role and tombstones a cached row. Members that still list the
+    /// role make permission checks fail closed until an event refreshes them.
+    pub fn deleteRole(self: *Client, guild_id: Snowflake, role_id: Snowflake, reason: ?[]const u8) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.roles.deleteRole(&self.rest, &path_buffer, guild_id, role_id, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        _ = self.resources.roles.mark(role_id.toU64(), .deleted);
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,

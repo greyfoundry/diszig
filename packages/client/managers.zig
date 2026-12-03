@@ -797,6 +797,11 @@ fn messageFrom(event_message: protocol.events.messages.Message, allocator: std.m
     return value;
 }
 
+/// Public wrapper used by the REST facade to cache an authoritative role row.
+pub fn roleFromWire(guild_id: Snowflake, wire: protocol.events.roles.Role, allocator: std.mem.Allocator) !Role {
+    return roleFrom(guild_id, wire, allocator);
+}
+
 fn roleFrom(guild_id: Snowflake, role: protocol.events.roles.Role, allocator: std.mem.Allocator) !Role {
     // Malformed permission text fails closed: the role is cached with no
     // grants rather than aborting the whole gateway event.

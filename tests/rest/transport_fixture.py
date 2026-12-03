@@ -28,6 +28,12 @@ EDITED_MESSAGE_JSON = MESSAGE_JSON.replace(
     b'"content":"hello"', b'"content":"edited"'
 ).replace(b'"edited_timestamp":null', b'"edited_timestamp":"2026-01-01T00:01:00Z"')
 
+ROLE_JSON = (
+    b'{"id":"3","name":"role","color":0,"colors":{"primary_color":0},"hoist":false,'
+    b'"position":1,"permissions":"2048","managed":false,"mentionable":false,"flags":0}'
+)
+EDITED_ROLE_JSON = ROLE_JSON.replace(b'"name":"role"', b'"name":"edited"')
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -71,6 +77,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, b'{"id":"6","type":11,"guild_id":"1","name":"thread","parent_id":"5"}')
         elif self.path == "/channels/2/messages/3/threads":
             self._send(200, b'{"id":"7","type":11,"guild_id":"1","name":"anchor","parent_id":"2"}')
+        elif self.path == "/guilds/1/roles":
+            self._send(200, ROLE_JSON)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -107,6 +115,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 200,
                 b'{"id":"1","name":"renamedguild","icon":null,"description":null,"home_header":null,"splash":null,"discovery_splash":null,"features":[],"banner":null,"owner_id":"9","application_id":null,"region":null,"afk_channel_id":null,"afk_timeout":300,"system_channel_id":null,"system_channel_flags":0,"widget_enabled":false,"widget_channel_id":null,"verification_level":0,"roles":[],"default_message_notifications":0,"mfa_level":0,"explicit_content_filter":0,"max_presences":null,"max_members":null,"max_stage_video_channel_users":null,"max_video_channel_users":null,"vanity_url_code":null,"premium_tier":0,"premium_subscription_count":0,"preferred_locale":"en-US","rules_channel_id":null,"safety_alerts_channel_id":null,"public_updates_channel_id":null,"premium_progress_bar_enabled":false,"nsfw":false,"nsfw_level":0,"emojis":[],"stickers":[],"incidents_data":null}',
             )
+        elif self.path == "/guilds/1/roles/3":
+            self._send(200, EDITED_ROLE_JSON)
         elif self.path == "/guilds/1/channels":
             self._send(204)
         else:
@@ -123,6 +133,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/guilds/1/bans/1",
             "/channels/6/thread-members/@me",
             "/users/@me/guilds/1",
+            "/guilds/1/roles/3",
         ):
             self._send(204)
         else:
@@ -181,6 +192,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 200,
                 b'{"avatar":null,"banner":null,"communication_disabled_until":null,"flags":0,"joined_at":"2026-01-01T00:00:00Z","nick":"nickname","pending":false,"premium_since":null,"roles":[],"user":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"mute":false,"deaf":false}',
             )
+        elif self.path == "/guilds/1/roles/3":
+            self._send(200, ROLE_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -359,6 +372,19 @@ def main():
             failures.append("current-user")
         if records[p1] != [("/users/@me", "Bearer abc"), ("/users/@me/channels", "Bearer abc")]:
             failures.append("current-user-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("roles", p1)
+        if result.returncode != 0 or "roles=ok" not in result.stdout:
+            failures.append("roles")
+        if records[p1] != [
+            ("/guilds/1/roles/3", "Bearer abc"),
+            ("/guilds/1/roles", "Bearer abc"),
+            ("/guilds/1/roles/3", "Bearer abc"),
+            ("/guilds/1/roles/3", "Bearer abc"),
+        ]:
+            failures.append("roles-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

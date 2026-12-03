@@ -139,6 +139,15 @@ the leave route and marks the guild deleted, then drops its channels, members,
 roles and messages from the caches so a later lookup cannot serve stale rows.
 Neither method retries a write automatically after a transport error.
 
+## Roles
+
+`fetchRole`, `createRole`, `editRole` and `deleteRole` mirror the role manager
+operations. Responses are parsed into `client.Managers.Role`, including the
+decimal permission bits, and cached. A delete tombstones the cached role. If a
+cached member still lists the deleted role id, permission checks fail closed
+with `error.IncompleteMember` until a member event refreshes the row; the SDK
+does not silently drop the id from the member.
+
 ## Member moderation
 
 `addMemberRole` and `removeMemberRole` call the documented role routes and then

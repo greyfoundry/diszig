@@ -195,6 +195,29 @@ pub fn main(init: std.process.Init) !void {
             facade.timeoutMember(guild, user, "not-a-time"),
         );
         try stdout.interface.print("moderation=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "roles")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const role = try diszig.Snowflake.parse("3");
+
+        var fetched = (try facade.fetchRole(guild, role, .{})) orelse return error.MissingRole;
+        defer fetched.deinit(init.gpa);
+        var created = try facade.createRole(guild, "{\"name\":\"role\"}", "create");
+        defer created.deinit(init.gpa);
+        var edited = try facade.editRole(guild, role, "{\"name\":\"edited\"}", "edit");
+        defer edited.deinit(init.gpa);
+        if (!std.mem.eql(u8, edited.name.?, "edited")) return error.RoleNotEdited;
+
+        try facade.deleteRole(guild, role, "delete");
+        if (facade.managers().roleStatus(role, 0) != diszig.client.cache.Lookup.deleted) return error.RoleNotDeleted;
+        try stdout.interface.print("roles=ok\n", .{});
     } else if (std.mem.eql(u8, mode, "guild-manage")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
