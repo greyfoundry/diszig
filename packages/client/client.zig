@@ -206,6 +206,12 @@ pub const Client = struct {
         return self.ready.load(.acquire);
     }
 
+    /// Number of heartbeats actually sent by the owned Gateway session.
+    pub fn heartbeatCount(self: *Client) !u64 {
+        const session = self.gateway orelse return 0;
+        return session.heartbeatCount();
+    }
+
     /// Null unless `Options.voice` was set. The facade does not open a voice
     /// transport; callers execute the controller's join/leave actions.
     pub fn voice(self: *Client) ?*voice_mod.Voice {

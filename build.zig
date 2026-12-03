@@ -1528,6 +1528,23 @@ pub fn build(b: *std.Build) void {
     client_init_fixture.step.dependOn(&install_client_init_probe.step);
     client_init_fixture_step.dependOn(&client_init_fixture.step);
 
+    const client_runtime_probe = b.addExecutable(.{
+        .name = "client_runtime_probe",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/client/runtime_probe.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    const install_client_runtime_probe = b.addInstallArtifact(client_runtime_probe, .{});
+    const client_runtime_fixture_step = b.step("client-runtime-fixture", "Run the loopback dispatch saturation fixture");
+    const client_runtime_fixture = b.addSystemCommand(&.{ "python", "tests/client/runtime_fixture.py" });
+    client_runtime_fixture.step.dependOn(&install_client_runtime_probe.step);
+    client_runtime_fixture_step.dependOn(&client_runtime_fixture.step);
+
     const check_step = b.step("check", "Run tests and repository/package gates");
     check_step.dependOn(test_step);
     check_step.dependOn(&package_check.step);
@@ -1542,6 +1559,7 @@ pub fn build(b: *std.Build) void {
     check_step.dependOn(&gateway_fixture.step);
     check_step.dependOn(&heartbeat_fixture.step);
     check_step.dependOn(&client_init_fixture.step);
+    check_step.dependOn(&client_runtime_fixture.step);
 
     const examples_step = b.step("examples", "Compile public examples");
     const oauth2_example = b.addExecutable(.{
