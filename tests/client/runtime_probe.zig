@@ -14,7 +14,7 @@ const SlowHandler = struct {
 
     fn callback(context: *anyopaque, _: diszig.gateway.events.Event) anyerror!void {
         const self: *SlowHandler = @ptrCast(@alignCast(context));
-        try std.Io.sleep(self.io, .fromMilliseconds(150), .awake);
+        try std.Io.sleep(self.io, .fromMilliseconds(600), .awake);
         self.finished.store(true, .release);
     }
 };

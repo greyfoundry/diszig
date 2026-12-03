@@ -48,7 +48,7 @@ def main() -> int:
         conn.settimeout(1)
         try:
             handshake(conn)
-            conn.sendall(frame(1, json.dumps({"op": 10, "d": {"heartbeat_interval": 40}}).encode()))
+            conn.sendall(frame(1, json.dumps({"op": 10, "d": {"heartbeat_interval": 200}}).encode()))
             while True:
                 opcode, data = read_frame(conn)
                 seen.append((opcode, data[:80]))
