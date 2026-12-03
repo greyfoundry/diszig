@@ -174,6 +174,26 @@ pub fn decodeEntry(
     return gateway.events.decode(allocator, entry.name, entry.sequence, entry.payload, max_bytes);
 }
 
+/// Decodes a retained message event, or null when the entry is a different
+/// event. The result borrows `allocator` like `decodeEntry`.
+pub fn decodeMessage(
+    allocator: std.mem.Allocator,
+    entry: Entry,
+    max_bytes: usize,
+) !?gateway.events.messages.Event {
+    return gateway.events.messages.decode(allocator, entry.name, entry.payload, max_bytes);
+}
+
+/// Decodes a retained reaction event, or null when the entry is a different
+/// event.
+pub fn decodeReaction(
+    allocator: std.mem.Allocator,
+    entry: Entry,
+    max_bytes: usize,
+) !?gateway.events.reactions.Event {
+    return gateway.events.reactions.decode(allocator, entry.name, entry.payload, max_bytes);
+}
+
 fn onlyMessages(_: *const anyopaque, name: []const u8, _: []const u8) bool {
     return std.mem.startsWith(u8, name, "MESSAGE_");
 }
@@ -257,4 +277,36 @@ test "collector entries decode through the gateway event surface" {
     defer arena.deinit();
     const event = try decodeEntry(arena.allocator(), collector.entries()[0], 4096);
     try testing.expect(event == .resumed);
+}
+
+test "collector message and reaction adapters decode retained entries" {
+    var collector = try Collector.init(testing.allocator, .{ .max_items = 2 }, 0);
+    defer collector.deinit();
+    collector.setFilter(acceptAll, null);
+
+    try testing.expectEqual(
+        PushResult.collected,
+        try collector.push(
+            "MESSAGE_CREATE",
+            9,
+            "{\"op\":0,\"t\":\"MESSAGE_CREATE\",\"s\":9,\"d\":{\"id\":\"5\",\"channel_id\":\"2\",\"content\":\"hi\"}}",
+            0,
+        ),
+    );
+    try testing.expectEqual(
+        PushResult.collected,
+        try collector.push(
+            "MESSAGE_REACTION_ADD",
+            10,
+            "{\"op\":0,\"t\":\"MESSAGE_REACTION_ADD\",\"s\":10,\"d\":{\"user_id\":\"1\",\"channel_id\":\"2\",\"message_id\":\"5\",\"guild_id\":\"3\",\"emoji\":{\"id\":null,\"name\":\"x\"},\"burst\":false,\"type\":0}}",
+            0,
+        ),
+    );
+
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const message = (try decodeMessage(arena.allocator(), collector.entries()[0], 4096)) orelse return error.MissingMessageEvent;
+    try testing.expectEqualStrings("hi", message.create.content.get().?);
+    const reaction = (try decodeReaction(arena.allocator(), collector.entries()[1], 4096)) orelse return error.MissingReactionEvent;
+    try testing.expectEqualStrings("x", reaction.add.emoji.name.?);
 }

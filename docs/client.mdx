@@ -263,8 +263,10 @@ run a thread, send messages or acknowledge interactions; the owner pumps events
 and consumes the retained payloads.
 
 `collector.decodeEntry` decodes a retained entry through the same typed gateway
-decoder the dispatcher uses. The returned event borrows an arena you pass in,
-so decode after the collector closes and reset the arena afterwards.
+decoder the dispatcher uses. `decodeMessage` and `decodeReaction` return null
+for other event names, so a message collector can skip unrelated entries
+without re-checking names. The returned event borrows an arena you pass in, so
+decode after the collector closes and reset the arena afterwards.
 
 ## Running the facade
 
