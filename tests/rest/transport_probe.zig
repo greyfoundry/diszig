@@ -158,6 +158,30 @@ pub fn main(init: std.process.Init) !void {
         var dm = try facade.createDm(me.id, .{});
         defer dm.deinit(init.gpa);
         try stdout.interface.print("me={s} dm={d}\n", .{ me.username.?, dm.id.toU64() });
+    } else if (std.mem.eql(u8, mode, "reply")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const builder = diszig.builders.Message{
+            .content = .{ .value = "replying" },
+            .reply = .{ .message_id = try diszig.Snowflake.parse("3") },
+            .allowed_mentions = .{ .parse = .{ .users = true } },
+        };
+        try builder.validate();
+        const body = try builder.toOwnedSlice(init.gpa);
+        defer init.gpa.free(body);
+        var message = try facade.sendMessage(
+            try diszig.Snowflake.parse("2"),
+            body,
+            .{},
+        );
+        defer message.deinit(init.gpa);
+        try stdout.interface.print("reply={s}\n", .{message.content.get().?});
     } else if (std.mem.eql(u8, mode, "moderation")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

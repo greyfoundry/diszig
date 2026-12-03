@@ -114,6 +114,17 @@ legacy route is only used by callers that ask for it directly.
 `createDm` opens the direct-message channel and caches the channel row. The
 facade never sends a DM automatically.
 
+## Builder composition
+
+`builders.Message` stays independent of the client package. Validate it with
+`validate()`, serialize it with `toOwnedSlice`, and pass the body to
+`sendMessage`/`editMessage`. That keeps the facade free of a builders
+dependency while still rejecting over-long content, too many embeds or
+attachments and duplicate attachment filenames before a request. Replies,
+allowed-mention rules, attachment references and `.absent`/`.null`/value
+content semantics come from the builder; the raw string path remains available
+for bodies the builder does not model.
+
 ## Effective permissions
 
 `Client.effectivePermissions(guild_id, channel_id, user_id)` and

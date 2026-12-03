@@ -64,6 +64,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._begin()
         body = self._read_body()
         if self.path == "/channels/2/messages":
+            records["sent_body"] = json.loads(body)
             self._send(200, MESSAGE_JSON)
         elif self.path == "/channels/2/messages/3/crosspost":
             self._send(200, MESSAGE_JSON)
@@ -372,6 +373,21 @@ def main():
             failures.append("current-user")
         if records[p1] != [("/users/@me", "Bearer abc"), ("/users/@me/channels", "Bearer abc")]:
             failures.append("current-user-paths")
+
+        records.pop("sent_body", None)
+        records[p1] = []
+        result = run("reply", p1)
+        if result.returncode != 0 or "reply=hello" not in result.stdout:
+            failures.append("reply")
+        sent = records.get("sent_body") or {}
+        if sent.get("content") != "replying":
+            failures.append("reply-content")
+        if (sent.get("message_reference") or {}).get("message_id") != "3":
+            failures.append("reply-reference")
+        if (sent.get("allowed_mentions") or {}).get("parse") != ["users"]:
+            failures.append("reply-mentions")
+        if records[p1] != [("/channels/2/messages", "Bearer abc")]:
+            failures.append("reply-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []
