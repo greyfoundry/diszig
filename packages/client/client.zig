@@ -61,6 +61,8 @@ pub const Options = struct {
     shard_id: u16 = 0,
     shard_total: u16 = 1,
     max_event_bytes: usize = default_max_event_bytes,
+    /// Fixed capacity of the optional owned dispatch queue.
+    dispatch_capacity: usize = 256,
 };
 
 pub const PumpResult = enum {
@@ -68,6 +70,7 @@ pub const PumpResult = enum {
     ignored,
     closed,
     reconnect_required,
+    overloaded,
 };
 
 pub const Client = struct {
@@ -82,7 +85,13 @@ pub const Client = struct {
     listeners: [max_listeners]Listener = undefined,
     listener_count: usize = 0,
     next_listener_id: ListenerId = 1,
-    ready: bool = false,
+    listener_mutex: std.Io.Mutex = .init,
+    ready: std.atomic.Value(bool) = .init(false),
+    dispatch_queue: gateway.dispatch.Queue,
+    queue_mutex: std.Io.Mutex = .init,
+    queue_condition: std.Io.Condition = .init,
+    worker: ?std.Thread = null,
+    worker_stop: std.atomic.Value(bool) = .init(false),
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
         const shard = try sharding.ShardId.init(options.shard_id, options.shard_total);
@@ -97,8 +106,15 @@ pub const Client = struct {
             .shard = shard,
             .shard_set = shard_set,
             .max_event_bytes = options.max_event_bytes,
+            .dispatch_queue = undefined,
         };
         errdefer self.rest.deinit();
+
+        self.dispatch_queue = try gateway.dispatch.Queue.init(allocator, .{
+            .capacity = options.dispatch_capacity,
+            .max_event_bytes = options.max_event_bytes,
+        });
+        errdefer self.dispatch_queue.deinit();
 
         for (&self.listeners) |*listener| listener.* = .{};
 
@@ -149,6 +165,8 @@ pub const Client = struct {
     }
 
     pub fn deinit(self: *Client) void {
+        self.stopDispatch();
+        self.dispatch_queue.deinit();
         if (self.voice_client) |client_voice| {
             client_voice.deinit();
             self.allocator.destroy(client_voice);
@@ -175,7 +193,7 @@ pub const Client = struct {
 
     /// True after READY/RESUMED and false after a close or reconnect decision.
     pub fn isReady(self: *const Client) bool {
-        return self.ready;
+        return self.ready.load(.acquire);
     }
 
     /// Null unless `Options.voice` was set. The facade does not open a voice
@@ -205,11 +223,15 @@ pub const Client = struct {
     /// Registers a listener for every dispatch. The returned handle can be
     /// removed with `off`; removal is safe during a callback.
     pub fn on(self: *Client, context: *anyopaque, callback: Callback) Error!ListenerId {
+        self.listener_mutex.lockUncancelable(self.io);
+        defer self.listener_mutex.unlock(self.io);
         return self.addListener(context, callback, false);
     }
 
     /// Registers a listener that removes itself before its first invocation.
     pub fn once(self: *Client, context: *anyopaque, callback: Callback) Error!ListenerId {
+        self.listener_mutex.lockUncancelable(self.io);
+        defer self.listener_mutex.unlock(self.io);
         return self.addListener(context, callback, true);
     }
 
@@ -235,6 +257,8 @@ pub const Client = struct {
 
     /// Removes a listener by handle. Returns false for an unknown or removed id.
     pub fn off(self: *Client, id: ListenerId) bool {
+        self.listener_mutex.lockUncancelable(self.io);
+        defer self.listener_mutex.unlock(self.io);
         for (&self.listeners) |*listener| {
             if (!listener.active or listener.id != id) continue;
             listener.active = false;
@@ -259,37 +283,102 @@ pub const Client = struct {
             self.max_event_bytes,
         );
         if (std.mem.eql(u8, event.name, "READY") or std.mem.eql(u8, event.name, "RESUMED")) {
-            self.ready = true;
+            self.ready.store(true, .release);
         }
 
         var snapshot: [max_listeners]ListenerId = undefined;
         var snapshot_len: usize = 0;
+        self.listener_mutex.lockUncancelable(self.io);
         for (self.listeners) |listener| {
             if (!listener.active) continue;
             snapshot[snapshot_len] = listener.id;
             snapshot_len += 1;
         }
+        self.listener_mutex.unlock(self.io);
 
         var called: usize = 0;
         for (snapshot[0..snapshot_len]) |id| {
-            const listener = self.findActive(id) orelse continue;
-            if (listener.once) {
-                listener.active = false;
+            self.listener_mutex.lockUncancelable(self.io);
+            const listener = self.findActiveLocked(id);
+            if (listener == null) {
+                self.listener_mutex.unlock(self.io);
+                continue;
+            }
+            if (listener.?.once) {
+                listener.?.active = false;
                 self.listener_count -= 1;
             }
-            const context = listener.context;
-            const callback = listener.callback;
+            const context = listener.?.context;
+            const callback = listener.?.callback;
+            self.listener_mutex.unlock(self.io);
             try callback(context, decoded);
             called += 1;
         }
         return called;
     }
 
-    fn findActive(self: *Client, id: ListenerId) ?*Listener {
+    fn findActiveLocked(self: *Client, id: ListenerId) ?*Listener {
         for (&self.listeners) |*listener| {
             if (listener.active and listener.id == id) return listener;
         }
         return null;
+    }
+
+    /// Starts the optional owned dispatch worker. The client must not be moved
+    /// after this call; `deinit` stops and joins the worker. Without this call,
+    /// `pump` dispatches synchronously.
+    pub fn startDispatch(self: *Client) !void {
+        if (self.worker != null) return error.AlreadyRunning;
+        self.worker_stop.store(false, .release);
+        self.worker = try std.Thread.spawn(.{}, workerMain, .{self});
+    }
+
+    /// Stops accepting queued work, drains the current queue, and joins the
+    /// worker. A handler already running is allowed to finish.
+    pub fn stopDispatch(self: *Client) void {
+        const worker = self.worker orelse return;
+        self.queue_mutex.lockUncancelable(self.io);
+        self.worker_stop.store(true, .release);
+        self.queue_condition.broadcast(self.io);
+        self.queue_mutex.unlock(self.io);
+        worker.join();
+        self.worker = null;
+    }
+
+    /// Queues a raw dispatch for the owned worker. Returns `error.QueueFull`
+    /// when the fixed queue is full; the drop counter is incremented.
+    pub fn enqueueEvent(self: *Client, name: []const u8, sequence: ?i64, payload: []const u8) !void {
+        self.queue_mutex.lockUncancelable(self.io);
+        defer self.queue_mutex.unlock(self.io);
+        try self.dispatch_queue.tryPush(name, sequence, payload);
+        self.queue_condition.signal(self.io);
+    }
+
+    fn workerMain(client: *Client) void {
+        while (true) {
+            client.queue_mutex.lockUncancelable(client.io);
+            while (client.dispatch_queue.pending() == 0 and !client.worker_stop.load(.acquire)) {
+                client.queue_condition.wait(client.io, &client.queue_mutex) catch {};
+            }
+            if (client.worker_stop.load(.acquire) and client.dispatch_queue.pending() == 0) {
+                client.queue_mutex.unlock(client.io);
+                return;
+            }
+            const event = client.dispatch_queue.pop().?;
+            var owned = event.copy(client.allocator) catch {
+                client.dispatch_queue.release();
+                client.queue_mutex.unlock(client.io);
+                continue;
+            };
+            client.dispatch_queue.release();
+            client.queue_mutex.unlock(client.io);
+            _ = client.dispatch(client.allocator, .{
+                .name = owned.name,
+                .sequence = owned.sequence,
+                .payload = owned.payload,
+            }) catch {};
+            owned.deinit();
+        }
     }
 
     /// Reads one Gateway frame. The caller owns the I/O thread; no handler blocks
@@ -299,7 +388,7 @@ pub const Client = struct {
         const detailed = try session.nextDetailed();
         switch (detailed.message.kind) {
             .close => {
-                self.ready = false;
+                self.ready.store(false, .release);
                 if (session.lastDecision()) |decision| try self.notifyGatewayReconnect(decision);
                 return .closed;
             },
@@ -308,15 +397,22 @@ pub const Client = struct {
                 const parsed = detailed.parsed orelse return .ignored;
                 switch (parsed.kind) {
                     .dispatch => {
-                        _ = try self.dispatch(allocator, .{
-                            .name = parsed.name(),
-                            .sequence = parsed.sequence,
-                            .payload = detailed.message.data,
-                        });
+                        if (self.worker != null) {
+                            self.enqueueEvent(parsed.name(), parsed.sequence, detailed.message.data) catch |err| switch (err) {
+                                error.QueueFull => return .overloaded,
+                                else => return err,
+                            };
+                        } else {
+                            _ = try self.dispatch(allocator, .{
+                                .name = parsed.name(),
+                                .sequence = parsed.sequence,
+                                .payload = detailed.message.data,
+                            });
+                        }
                         return .handled;
                     },
                     .reconnect, .invalid_session => {
-                        self.ready = false;
+                        self.ready.store(false, .release);
                         if (session.lastDecision()) |decision| try self.notifyGatewayReconnect(decision);
                         return .reconnect_required;
                     },
@@ -542,4 +638,45 @@ test "ready follows READY and RESUMED dispatches" {
     };
     _ = try client.dispatch(std.testing.allocator, resumed_event);
     try std.testing.expect(client.isReady());
+}
+
+const BlockingListener = struct {
+    started: std.atomic.Value(bool) = .init(false),
+    release: std.atomic.Value(bool) = .init(false),
+    calls: usize = 0,
+
+    fn callback(context: *anyopaque, _: gateway.events.Event) anyerror!void {
+        const self: *BlockingListener = @ptrCast(@alignCast(context));
+        self.calls += 1;
+        self.started.store(true, .release);
+        while (!self.release.load(.acquire)) std.atomic.spinLoopHint();
+    }
+};
+
+test "owned dispatch runs handlers off the enqueue path and joins on stop" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+
+    var blocking = BlockingListener{};
+    defer blocking.release.store(true, .release);
+    _ = try client.on(&blocking, BlockingListener.callback);
+    try client.startDispatch();
+    try client.enqueueEvent("FUTURE_EVENT", 1, "{\"op\":0,\"t\":\"FUTURE_EVENT\",\"s\":1,\"d\":{}}");
+
+    var attempts: usize = 0;
+    while (!blocking.started.load(.acquire) and attempts < 2000) : (attempts += 1) {
+        std.Io.sleep(std.testing.io, .fromMilliseconds(1), .awake) catch {};
+    }
+    try std.testing.expect(blocking.started.load(.acquire));
+
+    blocking.release.store(true, .release);
+    client.stopDispatch();
+    try std.testing.expectEqual(@as(usize, 1), blocking.calls);
+}
+
+test "owned dispatch overload is explicit" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{ .dispatch_capacity = 1 });
+    defer client.deinit();
+    try client.enqueueEvent("A", 1, "{}");
+    try std.testing.expectError(error.QueueFull, client.enqueueEvent("B", 2, "{}"));
 }
