@@ -20,11 +20,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
-    def _send(self, status, body=b"", location=None):
+    def _send(self, status, body=b"", location=None, headers=None):
         self.send_response(status)
         self.send_header("Content-Length", str(len(body)))
         if location:
             self.send_header("Location", location)
+        if headers:
+            for name, value in headers.items():
+                self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -46,6 +49,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send(500, b"try again")
             else:
                 self._send(200, b"ok")
+        elif self.path == "/rate":
+            records["rate"] = records.get("rate", 0) + 1
+            self._send(
+                429,
+                b'{"retry_after":60,"global":false}',
+                headers={
+                    "Retry-After": "60",
+                    "X-RateLimit-Reset-After": "60",
+                    "X-RateLimit-Bucket": "rate-bucket",
+                },
+            )
         elif self.path == "/leak":
             self._send(200, b"leaked")
         else:
@@ -108,6 +122,15 @@ def main():
             failures.append("retry")
         if records["retry"] != 2:
             failures.append("retry-count")
+
+        records["rate"] = 0
+        result = run("rate", p1)
+        if result.returncode != 0 or "status=429" not in result.stdout:
+            failures.append("rate-wait")
+        if "retry=60000" not in result.stdout:
+            failures.append("rate-wait-value")
+        if records["rate"] != 1:
+            failures.append("rate-count")
     finally:
         for server, thread in ((server1, t1), (server2, t2)):
             server.shutdown()

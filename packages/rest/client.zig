@@ -8,6 +8,7 @@ const std = @import("std");
 const transport = @import("transport.zig");
 const rest_errors = @import("errors.zig");
 const retry = @import("retry.zig");
+const limiter = @import("limiter.zig");
 const protocol = @import("protocol");
 
 pub const Auth = transport.Auth;
@@ -22,6 +23,10 @@ pub const Options = struct {
     ca_bundle: ?std.crypto.Certificate.Bundle = null,
     max_response_bytes: usize = 8 * 1024 * 1024,
     max_redirects: u8 = 3,
+    /// Bounded number of requests waiting on admission.
+    max_pending_requests: usize = 64,
+    /// Upper bound for waiting on learned buckets in `send` (non-retry) calls.
+    max_admission_wait_ms: u64 = 30_000,
     /// Discord rejects bot requests without a recognisable User-Agent (40333).
     /// The slice is borrowed for the client lifetime.
     user_agent: []const u8 = "DiscordBot (https://github.com/greyfoundry/diszig, 0.0.0)",
@@ -37,10 +42,35 @@ pub const Response = struct {
     status: u16,
     body: []u8,
     allocator: std.mem.Allocator,
+    rate: RateInfo = .{},
 
     pub fn deinit(self: *Response) void {
         self.allocator.free(self.body);
         self.* = undefined;
+    }
+};
+
+/// Bounded copy of the rate-limit response fields the scheduler consumes.
+pub const RateInfo = struct {
+    bucket: [limiter.max_bucket_id]u8 = undefined,
+    bucket_len: usize = 0,
+    limit: ?u32 = null,
+    remaining: ?u32 = null,
+    reset_after_ms: ?u64 = null,
+    retry_after_ms: ?u64 = null,
+    global: bool = false,
+    status: u16 = 200,
+
+    pub fn info(self: *const RateInfo) limiter.ResponseInfo {
+        return .{
+            .bucket_id = if (self.bucket_len > 0) self.bucket[0..self.bucket_len] else null,
+            .limit = self.limit,
+            .remaining = self.remaining,
+            .reset_after_ms = self.reset_after_ms,
+            .retry_after_ms = self.retry_after_ms,
+            .global = self.global,
+            .status = self.status,
+        };
     }
 };
 
@@ -54,6 +84,12 @@ pub const Error = error{
     TooManyRedirects,
     TransportReadFailed,
     UnsupportedContentEncoding,
+    InvalidPendingCapacity,
+    RateLimitQueueFull,
+    RateLimitStateFull,
+    RateLimited,
+    DeadlineExceeded,
+    RouteKeyTooLong,
 };
 
 pub const Client = struct {
@@ -68,6 +104,8 @@ pub const Client = struct {
     max_response_bytes: usize,
     max_redirects: u8,
     user_agent: []const u8,
+    limiter: limiter.Limiter,
+    max_admission_wait_ms: u64,
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
         var self = Client{
@@ -82,7 +120,11 @@ pub const Client = struct {
             .max_response_bytes = options.max_response_bytes,
             .max_redirects = options.max_redirects,
             .user_agent = options.user_agent,
+            .limiter = limiter.Limiter.init(options.max_pending_requests),
+            .max_admission_wait_ms = options.max_admission_wait_ms,
         };
+
+        if (options.max_pending_requests == 0) return error.InvalidPendingCapacity;
 
         if (options.user_agent.len == 0 or options.user_agent.len > 256) return error.InvalidUserAgent;
         for (options.user_agent) |c| {
@@ -135,7 +177,8 @@ pub const Client = struct {
 
     /// Runs a request under the bounded retry policy. Non-idempotent requests
     /// are never replayed after a transport error; the caller gets
-    /// `error.AmbiguousWrite` instead.
+    /// `error.AmbiguousWrite` instead. Admission and response feedback share
+    /// one route key for the whole operation.
     pub fn sendRetry(
         self: *Client,
         method: std.http.Method,
@@ -145,8 +188,16 @@ pub const Client = struct {
         policy: retry.Policy,
     ) !Response {
         var state = retry.Retry.init(policy, self.nowMs());
+        var key_buffer: [256]u8 = undefined;
+        const key = try self.routeKey(method, path, &key_buffer);
         while (true) {
-            var response = self.send(method, path, options) catch |err| {
+            const remaining = state.remainingMs(self.nowMs()) orelse return error.DeadlineExceeded;
+            var internal = self.sendAdmitted(method, path, options, key, remaining) catch |err| {
+                if (err == error.DeadlineExceeded or err == error.RateLimitQueueFull or
+                    err == error.RateLimitStateFull or err == error.Canceled)
+                {
+                    return err;
+                }
                 const outcome = state.afterTransportError(
                     idempotency,
                     options.body != null,
@@ -164,26 +215,26 @@ pub const Client = struct {
             };
 
             const outcome = state.afterResponse(
-                response.status,
+                internal.response.status,
                 idempotency,
-                null,
+                internal.rate.retry_after_ms,
                 self.nowMs(),
             );
             switch (outcome) {
-                .success => return response,
+                .success => return internal.response,
                 .retry_after_ms => |delay| {
-                    response.deinit();
+                    internal.response.deinit();
                     try std.Io.sleep(self.io, .fromMilliseconds(@intCast(delay)), .awake);
                 },
                 .ambiguous => {
-                    response.deinit();
+                    internal.response.deinit();
                     return error.AmbiguousWrite;
                 },
                 .canceled => {
-                    response.deinit();
+                    internal.response.deinit();
                     return error.Canceled;
                 },
-                .fail => return response,
+                .fail => return internal.response,
             }
         }
     }
@@ -194,6 +245,73 @@ pub const Client = struct {
         path: []const u8,
         options: RequestOptions,
     ) !Response {
+        var key_buffer: [256]u8 = undefined;
+        const key = try self.routeKey(method, path, &key_buffer);
+        const internal = try self.sendAdmitted(method, path, options, key, self.max_admission_wait_ms);
+        return internal.response;
+    }
+
+    /// Acquires admission, performs the request, releases admission and learns
+    /// the response's bucket. One admission covers redirects in the operation.
+    fn sendAdmitted(
+        self: *Client,
+        method: std.http.Method,
+        path: []const u8,
+        options: RequestOptions,
+        key: []const u8,
+        max_wait_ms: u64,
+    ) !Internal {
+        try self.admit(key, max_wait_ms);
+        defer self.limiter.release();
+        var internal = try self.perform(method, path, options);
+        self.limiter.learn(key, internal.rate.info(), self.nowMs()) catch {};
+        internal.response.rate = internal.rate;
+        return internal;
+    }
+
+    fn admit(self: *Client, key: []const u8, max_wait_ms: u64) !void {
+        while (true) {
+            const admission = self.limiter.acquire(key, self.nowMs()) catch |err| switch (err) {
+                error.QueueFull => return error.RateLimitQueueFull,
+                error.RouteTableFull, error.BucketTableFull, error.KeyTooLong => return error.RateLimitStateFull,
+                error.Canceled => return error.Canceled,
+            };
+            switch (admission) {
+                .granted => return,
+                .wait_ms => |delay| {
+                    if (delay > max_wait_ms) return error.DeadlineExceeded;
+                    try std.Io.sleep(self.io, .fromMilliseconds(@intCast(delay)), .awake);
+                },
+            }
+        }
+    }
+
+    fn routeKey(self: *Client, method: std.http.Method, path: []const u8, buffer: []u8) ![]const u8 {
+        _ = self;
+        var writer = std.Io.Writer.fixed(buffer);
+        writer.print("{s} ", .{@tagName(method)}) catch return error.RouteKeyTooLong;
+        const target = path[0 .. std.mem.indexOfScalar(u8, path, '?') orelse path.len];
+        var segments = std.mem.splitScalar(u8, target, '/');
+        var first = true;
+        while (segments.next()) |segment| {
+            if (segment.len == 0) continue;
+            if (!first) writer.writeByte('/') catch return error.RouteKeyTooLong;
+            first = false;
+            if (isNumeric(segment)) {
+                writer.writeAll("{}") catch return error.RouteKeyTooLong;
+            } else {
+                writer.writeAll(segment) catch return error.RouteKeyTooLong;
+            }
+        }
+        return writer.buffered();
+    }
+
+    fn perform(
+        self: *Client,
+        method: std.http.Method,
+        path: []const u8,
+        options: RequestOptions,
+    ) !Internal {
         var uri_buffer: [1024]u8 = undefined;
         var uri = try transport.buildUri(self.base_url[0..self.base_url_len], path, &uri_buffer);
 
@@ -215,8 +333,13 @@ pub const Client = struct {
         }
     }
 
-    const Attempt = union(enum) {
+    const Internal = struct {
         response: Response,
+        rate: RateInfo,
+    };
+
+    const Attempt = union(enum) {
+        response: Internal,
         redirect: []const u8,
     };
 
@@ -263,11 +386,15 @@ pub const Client = struct {
         }
 
         const status: u16 = @intCast(@backingInt(response.head.status));
+        var rate = parseRateHeaders(response.head, status);
         if (!(rest_errors.Status{ .code = status }).bodyExpected()) {
             return .{ .response = .{
-                .status = status,
-                .body = try self.allocator.alloc(u8, 0),
-                .allocator = self.allocator,
+                .response = .{
+                    .status = status,
+                    .body = try self.allocator.alloc(u8, 0),
+                    .allocator = self.allocator,
+                },
+                .rate = rate,
             } };
         }
 
@@ -291,13 +418,68 @@ pub const Client = struct {
             },
             else => |e| return e,
         };
+        if (status == 429) {
+            if (parseRetryBody(self.allocator, body)) |wait| rate.retry_after_ms = wait;
+        }
         return .{ .response = .{
-            .status = status,
-            .body = body,
-            .allocator = self.allocator,
+            .response = .{
+                .status = status,
+                .body = body,
+                .allocator = self.allocator,
+            },
+            .rate = rate,
         } };
     }
 };
+
+fn parseRateHeaders(head: std.http.Client.Response.Head, status: u16) RateInfo {
+    var rate = RateInfo{ .status = status };
+    var iterator = head.iterateHeaders();
+    while (iterator.next()) |header| {
+        if (std.ascii.eqlIgnoreCase(header.name, "x-ratelimit-bucket")) {
+            const len = @min(header.value.len, rate.bucket.len);
+            @memcpy(rate.bucket[0..len], header.value[0..len]);
+            rate.bucket_len = len;
+        } else if (std.ascii.eqlIgnoreCase(header.name, "x-ratelimit-limit")) {
+            rate.limit = std.fmt.parseInt(u32, header.value, 10) catch null;
+        } else if (std.ascii.eqlIgnoreCase(header.name, "x-ratelimit-remaining")) {
+            rate.remaining = std.fmt.parseInt(u32, header.value, 10) catch null;
+        } else if (std.ascii.eqlIgnoreCase(header.name, "x-ratelimit-reset-after")) {
+            rate.reset_after_ms = limiter.parseSecondsToMs(header.value);
+        } else if (std.ascii.eqlIgnoreCase(header.name, "retry-after")) {
+            rate.retry_after_ms = limiter.parseSecondsToMs(header.value);
+        } else if (std.ascii.eqlIgnoreCase(header.name, "x-ratelimit-global")) {
+            rate.global = std.ascii.eqlIgnoreCase(header.value, "true");
+        } else if (std.ascii.eqlIgnoreCase(header.name, "x-ratelimit-scope")) {
+            if (std.ascii.eqlIgnoreCase(header.value, "global")) rate.global = true;
+        }
+    }
+    if (status == 429 and rate.retry_after_ms == null) rate.retry_after_ms = rate.reset_after_ms;
+    return rate;
+}
+
+fn isNumeric(text: []const u8) bool {
+    if (text.len == 0) return false;
+    for (text) |c| {
+        if (!std.ascii.isDigit(c)) return false;
+    }
+    return true;
+}
+
+fn parseRetryBody(allocator: std.mem.Allocator, body: []const u8) ?u64 {
+    const Wire = struct {
+        retry_after: ?f64 = null,
+    };
+    var parsed = std.json.parseFromSlice(Wire, allocator, body, .{
+        .ignore_unknown_fields = true,
+    }) catch return null;
+    defer parsed.deinit();
+    const seconds = parsed.value.retry_after orelse return null;
+    if (!std.math.isFinite(seconds) or seconds <= 0) return null;
+    const millis = seconds * 1000.0;
+    if (!std.math.isFinite(millis) or millis > @as(f64, @floatFromInt(std.math.maxInt(u64)))) return null;
+    return @intFromFloat(@ceil(millis));
+}
 
 test "auth header is distinct for bot and bearer" {
     var client = try Client.init(std.testing.allocator, std.testing.io, .{

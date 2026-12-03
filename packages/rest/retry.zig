@@ -44,7 +44,8 @@ pub const Retry = struct {
         self.canceled = true;
     }
 
-    fn remainingMs(self: *const Retry, now_ms: i64) ?u64 {
+    /// Remaining whole-operation budget in milliseconds. Null means expired.
+    pub fn remainingMs(self: *const Retry, now_ms: i64) ?u64 {
         const elapsed = now_ms - self.started_ms;
         if (elapsed < 0) return 0;
         const used: u64 = @intCast(elapsed);

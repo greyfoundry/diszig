@@ -44,6 +44,14 @@ pub fn main(init: std.process.Init) !void {
         });
         defer response.deinit();
         try stdout.interface.print("status={d} body={s}\n", .{ response.status, response.body });
+    } else if (std.mem.eql(u8, mode, "rate")) {
+        var response = try client.sendRetry(.GET, "/rate", .{}, .safe, .{
+            .max_attempts = 1,
+            .base_delay_ms = 1,
+            .total_deadline_ms = 1000,
+        });
+        defer response.deinit();
+        try stdout.interface.print("status={d} retry={?d}\n", .{ response.status, response.rate.retry_after_ms });
     } else if (std.mem.eql(u8, mode, "empty")) {
         var response = try client.send(.GET, "/empty", .{});
         defer response.deinit();
