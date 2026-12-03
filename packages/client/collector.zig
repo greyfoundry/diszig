@@ -11,6 +11,7 @@
 //! the total count by `max_items`; overflow is explicit rather than silent.
 
 const std = @import("std");
+const gateway = @import("gateway");
 
 pub const Error = error{
     InvalidOptions,
@@ -162,6 +163,17 @@ fn acceptAll(_: *const anyopaque, _: []const u8, _: []const u8) bool {
     return true;
 }
 
+/// Decodes a retained entry through the same typed gateway decoder the
+/// dispatcher uses. The returned event borrows `allocator` (use an arena) and
+/// stays valid until that allocator is reset.
+pub fn decodeEntry(
+    allocator: std.mem.Allocator,
+    entry: Entry,
+    max_bytes: usize,
+) !gateway.events.Event {
+    return gateway.events.decode(allocator, entry.name, entry.sequence, entry.payload, max_bytes);
+}
+
 fn onlyMessages(_: *const anyopaque, name: []const u8, _: []const u8) bool {
     return std.mem.startsWith(u8, name, "MESSAGE_");
 }
@@ -233,4 +245,16 @@ test "collector stop is one way and allocation failures keep the length" {
     failing.setFilter(acceptAll, null);
     try testing.expectError(error.OutOfMemory, failing.push("A", 1, "x", 0));
     try testing.expectEqual(@as(usize, 0), failing.len);
+}
+
+test "collector entries decode through the gateway event surface" {
+    var collector = try Collector.init(testing.allocator, .{ .max_items = 1 }, 0);
+    defer collector.deinit();
+    collector.setFilter(acceptAll, null);
+    try testing.expectEqual(PushResult.collected, try collector.push("RESUMED", 7, "", 0));
+
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const event = try decodeEntry(arena.allocator(), collector.entries()[0], 4096);
+    try testing.expect(event == .resumed);
 }

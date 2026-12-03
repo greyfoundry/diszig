@@ -262,6 +262,10 @@ payload copies, so the dispatch arena can be released immediately. Call
 run a thread, send messages or acknowledge interactions; the owner pumps events
 and consumes the retained payloads.
 
+`collector.decodeEntry` decodes a retained entry through the same typed gateway
+decoder the dispatcher uses. The returned event borrows an arena you pass in,
+so decode after the collector closes and reset the arena afterwards.
+
 ## Running the facade
 
 `Client.initFromConfig` accepts the beginner `Config`: one token, intents and
