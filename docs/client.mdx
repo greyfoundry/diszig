@@ -247,6 +247,21 @@ creation is a non-idempotent write and is never retried automatically after a
 transport error; archive/lock edits are idempotent PATCH requests. Forum tag
 requirements are enforced by Discord, not inferred locally.
 
+## Collectors
+
+`client.Collector` (also `client.collector.Collector`) retains raw dispatch
+envelopes copied into the caller's allocator. It is bounded twice: `max_items`
+caps retained entries and `max_payload_bytes` rejects an oversized payload
+instead of truncating it. A filter decides which envelopes are retained, and
+`timeout_ms`/`idle_ms` close the collector; `stop()` closes it explicitly.
+
+`push` returns `collected`, `filtered`, `full` or `closed`, so overflow and
+expiry are visible rather than silently dropped. Entries own their name and
+payload copies, so the dispatch arena can be released immediately. Call
+`clear` to release entries early and `deinit` when done. The collector does not
+run a thread, send messages or acknowledge interactions; the owner pumps events
+and consumes the retained payloads.
+
 ## Running the facade
 
 `Client.initFromConfig` accepts the beginner `Config`: one token, intents and

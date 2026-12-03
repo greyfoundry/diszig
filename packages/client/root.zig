@@ -4,6 +4,7 @@ const std = @import("std");
 
 pub const client = @import("client.zig");
 pub const cache = @import("cache.zig");
+pub const collector = @import("collector.zig");
 pub const commands = @import("commands.zig");
 pub const managers = @import("managers.zig");
 pub const voice = @import("voice.zig");
@@ -17,6 +18,8 @@ pub const Voice = voice.Voice;
 pub const VoiceOptions = voice.Options;
 pub const Managers = managers.Managers;
 pub const Lookup = cache.Lookup;
+pub const Collector = collector.Collector;
+pub const CollectorOptions = collector.Options;
 pub const User = managers.User;
 pub const Channel = managers.Channel;
 pub const Message = managers.Message;
