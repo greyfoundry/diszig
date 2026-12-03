@@ -55,6 +55,12 @@ pub const MembersQuery = struct {
     after: ?Snowflake = null,
 };
 
+pub const MemberQuery = struct {
+    with_member: ?bool = null,
+};
+
+pub const TagSetting = enum { match_all, match_some };
+
 pub const ArchivedQuery = struct {
     before: ?[]const u8 = null,
     limit: ?u16 = null,
@@ -66,6 +72,7 @@ pub const SearchQuery = struct {
     min_id: ?Snowflake = null,
     max_id: ?Snowflake = null,
     tag: ?[]const u8 = null,
+    tag_setting: ?TagSetting = null,
     archived: ?bool = null,
     sort_by: ?[]const u8 = null,
     sort_order: ?[]const u8 = null,
@@ -103,6 +110,24 @@ pub fn memberPath(buffer: []u8, channel_id: Snowflake, user_id: Snowflake) ![]co
     try appendId(&path, &id_buffer, channel_id);
     try path.segment("thread-members");
     try appendId(&path, &id_buffer, user_id);
+    return path.done();
+}
+
+pub fn memberQueryPath(
+    buffer: []u8,
+    channel_id: Snowflake,
+    user_id: Snowflake,
+    query: MemberQuery,
+) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("channels");
+    try appendId(&path, &id_buffer, channel_id);
+    try path.segment("thread-members");
+    try appendId(&path, &id_buffer, user_id);
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.with_member) |value| try q.add("with_member", if (value) "true" else "false");
     return path.done();
 }
 
@@ -175,6 +200,7 @@ pub fn searchPath(buffer: []u8, channel_id: Snowflake, query: SearchQuery) ![]co
         try q.add("max_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     }
     if (query.tag) |value| try q.add("tag", value);
+    if (query.tag_setting) |value| try q.add("tag_setting", @tagName(value));
     if (query.archived) |value| try q.add("archived", if (value) "true" else "false");
     if (query.sort_by) |value| try q.add("sort_by", value);
     if (query.sort_order) |value| try q.add("sort_order", value);
@@ -201,8 +227,9 @@ pub fn getMember(
     buffer: []u8,
     channel_id: Snowflake,
     user_id: Snowflake,
+    query: MemberQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.GET, try memberPath(buffer, channel_id, user_id), .{}, .safe, .{});
+    return client.sendRetry(.GET, try memberQueryPath(buffer, channel_id, user_id, query), .{}, .safe, .{});
 }
 
 pub fn removeSelf(client: *client_mod.Client, buffer: []u8, channel_id: Snowflake) !client_mod.Response {

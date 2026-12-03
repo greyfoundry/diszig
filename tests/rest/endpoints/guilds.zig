@@ -34,8 +34,14 @@ test "prune query is documented" {
 test "guild widget, welcome and request paths" {
     const guild = try diszig.Snowflake.parse("1");
     const after = try diszig.Snowflake.parse("2");
+    const before = try diszig.Snowflake.parse("3");
     var buffer: [256]u8 = undefined;
 
+    try std.testing.expectEqualStrings("/guilds/1", try guilds.guildQueryPath(&buffer, guild, .{}));
+    try std.testing.expectEqualStrings(
+        "/guilds/1?with_counts=true",
+        try guilds.guildQueryPath(&buffer, guild, .{ .with_counts = true }),
+    );
     try std.testing.expectEqualStrings("/guilds/1/regions", try guilds.guildSubPath(&buffer, guild, "regions"));
     try std.testing.expectEqualStrings(
         "/guilds/1/welcome-screen",
@@ -43,8 +49,12 @@ test "guild widget, welcome and request paths" {
     );
     try std.testing.expectEqualStrings("/guilds/1/widget.json", try guilds.guildSubPath(&buffer, guild, "widget.json"));
     try std.testing.expectEqualStrings(
-        "/guilds/1/requests?status=PENDING&limit=5&after=2",
-        try guilds.requestsPath(&buffer, guild, .{ .status = "PENDING", .limit = 5, .after = after }),
+        "/guilds/1/widget.png?style=banner2",
+        try guilds.widgetPngPath(&buffer, guild, .{ .style = .banner2 }),
+    );
+    try std.testing.expectEqualStrings(
+        "/guilds/1/requests?status=PENDING&limit=5&before=3&after=2",
+        try guilds.requestsPath(&buffer, guild, .{ .status = "PENDING", .limit = 5, .before = before, .after = after }),
     );
     try std.testing.expectEqual(diszig.rest.routes.AuthDomain.none, guilds.get_widget_json.auth);
     try std.testing.expectEqual(std.http.Method.PATCH, guilds.patch_guild.method);

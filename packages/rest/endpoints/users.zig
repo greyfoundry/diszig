@@ -50,6 +50,8 @@ pub const GuildQuery = struct {
     before: ?Snowflake = null,
     after: ?Snowflake = null,
     limit: ?u16 = null,
+    shard: ?u16 = null,
+    with_counts: ?bool = null,
 };
 
 pub fn currentGuildsPath(buffer: []u8, query: GuildQuery) ![]const u8 {
@@ -61,6 +63,8 @@ pub fn currentGuildsPath(buffer: []u8, query: GuildQuery) ![]const u8 {
     if (query.before) |value| try q.add("before", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     if (query.after) |value| try q.add("after", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     if (query.limit) |value| try q.add("limit", std.fmt.bufPrint(&id_buffer, "{d}", .{value}) catch return error.PathTooLong);
+    if (query.shard) |value| try q.add("shard", std.fmt.bufPrint(&id_buffer, "{d}", .{value}) catch return error.PathTooLong);
+    if (query.with_counts) |value| try q.add("with_counts", if (value) "true" else "false");
     return path.done();
 }
 

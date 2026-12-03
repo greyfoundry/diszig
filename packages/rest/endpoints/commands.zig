@@ -49,17 +49,27 @@ pub const get_guild_permissions = routes.Route{
     .major = .none,
 };
 
+pub const Query = struct {
+    with_localizations: ?bool = null,
+};
+
 fn appendId(path: *request.PathBuilder, buffer: []u8, value: Snowflake) !void {
     try path.segment(std.fmt.bufPrint(buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
 }
 
-pub fn globalPath(buffer: []u8, application_id: Snowflake) ![]const u8 {
+fn appendQuery(writer: *std.Io.Writer, query: Query) !void {
+    var q = request.QueryBuilder{ .writer = writer };
+    if (query.with_localizations) |value| try q.add("with_localizations", if (value) "true" else "false");
+}
+
+pub fn globalPath(buffer: []u8, application_id: Snowflake, query: Query) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
     var id_buffer: [20]u8 = undefined;
     try path.segment("applications");
     try appendId(&path, &id_buffer, application_id);
     try path.segment("commands");
+    try appendQuery(&writer, query);
     return path.done();
 }
 
@@ -74,7 +84,7 @@ pub fn globalItemPath(buffer: []u8, application_id: Snowflake, command_id: Snowf
     return path.done();
 }
 
-pub fn guildPath(buffer: []u8, application_id: Snowflake, guild_id: Snowflake) ![]const u8 {
+pub fn guildPath(buffer: []u8, application_id: Snowflake, guild_id: Snowflake, query: Query) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
     var id_buffer: [20]u8 = undefined;
@@ -83,6 +93,7 @@ pub fn guildPath(buffer: []u8, application_id: Snowflake, guild_id: Snowflake) !
     try path.segment("guilds");
     try appendId(&path, &id_buffer, guild_id);
     try path.segment("commands");
+    try appendQuery(&writer, query);
     return path.done();
 }
 
@@ -136,8 +147,13 @@ pub fn guildCommandPermissionsPath(
     return path.done();
 }
 
-pub fn listGlobal(client: *client_mod.Client, buffer: []u8, application_id: Snowflake) !client_mod.Response {
-    return client.sendRetry(.GET, try globalPath(buffer, application_id), .{}, .safe, .{});
+pub fn listGlobal(
+    client: *client_mod.Client,
+    buffer: []u8,
+    application_id: Snowflake,
+    query: Query,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try globalPath(buffer, application_id, query), .{}, .safe, .{});
 }
 
 pub fn getGlobal(
@@ -163,8 +179,9 @@ pub fn listGuild(
     buffer: []u8,
     application_id: Snowflake,
     guild_id: Snowflake,
+    query: Query,
 ) !client_mod.Response {
-    return client.sendRetry(.GET, try guildPath(buffer, application_id, guild_id), .{}, .safe, .{});
+    return client.sendRetry(.GET, try guildPath(buffer, application_id, guild_id, query), .{}, .safe, .{});
 }
 
 pub fn getGuild(
@@ -265,7 +282,7 @@ pub fn createGlobal(
     application_id: Snowflake,
     json_body: []const u8,
 ) !client_mod.Response {
-    return client.sendRetry(.POST, try globalPath(buffer, application_id), .{
+    return client.sendRetry(.POST, try globalPath(buffer, application_id, .{}), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .non_idempotent, .{});
@@ -278,7 +295,7 @@ pub fn createGuild(
     guild_id: Snowflake,
     json_body: []const u8,
 ) !client_mod.Response {
-    return client.sendRetry(.POST, try guildPath(buffer, application_id, guild_id), .{
+    return client.sendRetry(.POST, try guildPath(buffer, application_id, guild_id, .{}), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .non_idempotent, .{});
@@ -317,7 +334,7 @@ pub fn bulkOverwriteGlobal(
     application_id: Snowflake,
     json_body: []const u8,
 ) !client_mod.Response {
-    return client.sendRetry(.PUT, try globalPath(buffer, application_id), .{
+    return client.sendRetry(.PUT, try globalPath(buffer, application_id, .{}), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .idempotent, .{});
@@ -330,7 +347,7 @@ pub fn bulkOverwriteGuild(
     guild_id: Snowflake,
     json_body: []const u8,
 ) !client_mod.Response {
-    return client.sendRetry(.PUT, try guildPath(buffer, application_id, guild_id), .{
+    return client.sendRetry(.PUT, try guildPath(buffer, application_id, guild_id, .{}), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .idempotent, .{});

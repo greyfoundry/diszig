@@ -54,6 +54,27 @@ pub fn listPath(buffer: []u8, channel_id: Snowflake, legacy: bool) ![]const u8 {
     return path.done();
 }
 
+pub const ListQuery = struct {
+    before: ?[]const u8 = null,
+    limit: ?u16 = null,
+};
+
+pub fn pinsPath(buffer: []u8, channel_id: Snowflake, query: ListQuery) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("channels");
+    try appendId(&path, &id_buffer, channel_id);
+    try path.segment("messages");
+    try path.segment("pins");
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.before) |value| try q.add("before", value);
+    if (query.limit) |value| {
+        try q.add("limit", std.fmt.bufPrint(&id_buffer, "{d}", .{value}) catch return error.PathTooLong);
+    }
+    return path.done();
+}
+
 pub fn pinPath(buffer: []u8, channel_id: Snowflake, message_id: Snowflake, legacy: bool) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
@@ -71,8 +92,13 @@ pub fn getPins(
     buffer: []u8,
     channel_id: Snowflake,
     legacy: bool,
+    query: ListQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.GET, try listPath(buffer, channel_id, legacy), .{}, .safe, .{});
+    if (legacy) {
+        if (query.before != null or query.limit != null) return error.UnsupportedQuery;
+        return client.sendRetry(.GET, try listPath(buffer, channel_id, true), .{}, .safe, .{});
+    }
+    return client.sendRetry(.GET, try pinsPath(buffer, channel_id, query), .{}, .safe, .{});
 }
 
 pub fn pin(

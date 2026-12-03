@@ -54,6 +54,14 @@ pub const ListQuery = struct {
     with_user_count: ?bool = null,
 };
 
+pub const EventQuery = struct {
+    with_user_count: ?bool = null,
+};
+
+pub const CountsQuery = struct {
+    guild_scheduled_event_exception_ids: ?[]const u8 = null,
+};
+
 pub const UsersQuery = struct {
     limit: ?u16 = null,
     with_member: ?bool = null,
@@ -85,6 +93,24 @@ pub fn eventPath(buffer: []u8, guild_id: Snowflake, event_id: Snowflake) ![]cons
     try appendId(&path, &id_buffer, guild_id);
     try path.segment("scheduled-events");
     try appendId(&path, &id_buffer, event_id);
+    return path.done();
+}
+
+pub fn eventQueryPath(
+    buffer: []u8,
+    guild_id: Snowflake,
+    event_id: Snowflake,
+    query: EventQuery,
+) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("guilds");
+    try appendId(&path, &id_buffer, guild_id);
+    try path.segment("scheduled-events");
+    try appendId(&path, &id_buffer, event_id);
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.with_user_count) |value| try q.add("with_user_count", if (value) "true" else "false");
     return path.done();
 }
 
@@ -134,7 +160,12 @@ pub fn usersPath(
     return path.done();
 }
 
-pub fn countsPath(buffer: []u8, guild_id: Snowflake, event_id: Snowflake) ![]const u8 {
+pub fn countsPath(
+    buffer: []u8,
+    guild_id: Snowflake,
+    event_id: Snowflake,
+    query: CountsQuery,
+) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
     var id_buffer: [20]u8 = undefined;
@@ -144,6 +175,10 @@ pub fn countsPath(buffer: []u8, guild_id: Snowflake, event_id: Snowflake) ![]con
     try appendId(&path, &id_buffer, event_id);
     try path.segment("users");
     try path.segment("counts");
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.guild_scheduled_event_exception_ids) |value| {
+        try q.add("guild_scheduled_event_exception_ids", value);
+    }
     return path.done();
 }
 
@@ -176,8 +211,14 @@ pub fn list(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake, query
     return client.sendRetry(.GET, try eventsPath(buffer, guild_id, query), .{}, .safe, .{});
 }
 
-pub fn get(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake, event_id: Snowflake) !client_mod.Response {
-    return client.sendRetry(.GET, try eventPath(buffer, guild_id, event_id), .{}, .safe, .{});
+pub fn get(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    event_id: Snowflake,
+    query: EventQuery,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try eventQueryPath(buffer, guild_id, event_id, query), .{}, .safe, .{});
 }
 
 pub fn getUsers(
@@ -195,8 +236,9 @@ pub fn getCounts(
     buffer: []u8,
     guild_id: Snowflake,
     event_id: Snowflake,
+    query: CountsQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.GET, try countsPath(buffer, guild_id, event_id), .{}, .safe, .{});
+    return client.sendRetry(.GET, try countsPath(buffer, guild_id, event_id, query), .{}, .safe, .{});
 }
 
 pub fn getExceptionUsers(

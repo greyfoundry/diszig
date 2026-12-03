@@ -11,10 +11,12 @@ test "entitlement paths and filters" {
     var buffer: [320]u8 = undefined;
 
     try std.testing.expectEqualStrings(
-        "/applications/1/entitlements?sku_ids=2%2C3&exclude_ended=true&limit=5&user_id=4",
+        "/applications/1/entitlements?sku_ids=2%2C3&exclude_ended=true&exclude_deleted=true&only_active=true&limit=5&user_id=4",
         try entitlements.entitlementsPath(&buffer, app, .{
             .sku_ids = "2,3",
             .exclude_ended = true,
+            .exclude_deleted = true,
+            .only_active = true,
             .limit = 5,
             .user_id = user,
         }),
@@ -24,8 +26,8 @@ test "entitlement paths and filters" {
         try entitlements.consumePath(&buffer, app, entitlement),
     );
     try std.testing.expectEqualStrings(
-        "/users/@me/applications/1/entitlements?limit=5",
-        try entitlements.userEntitlementsPath(&buffer, app, .{ .limit = 5 }),
+        "/users/@me/applications/1/entitlements?limit=5&exclude_consumed=true",
+        try entitlements.userEntitlementsPath(&buffer, app, .{ .limit = 5, .exclude_consumed = true }),
     );
 }
 

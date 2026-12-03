@@ -43,6 +43,16 @@ pub const PruneQuery = struct {
     compute_prune_count: ?bool = null,
 };
 
+pub const GuildQuery = struct {
+    with_counts: ?bool = null,
+};
+
+pub const WidgetStyle = enum { shield, banner1, banner2, banner3, banner4 };
+
+pub const WidgetPngQuery = struct {
+    style: ?WidgetStyle = null,
+};
+
 fn appendId(path: *request.PathBuilder, buffer: []u8, value: Snowflake) !void {
     try path.segment(std.fmt.bufPrint(buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
 }
@@ -53,6 +63,29 @@ pub fn guildPath(buffer: []u8, guild_id: Snowflake) ![]const u8 {
     var id_buffer: [20]u8 = undefined;
     try path.segment("guilds");
     try appendId(&path, &id_buffer, guild_id);
+    return path.done();
+}
+
+pub fn guildQueryPath(buffer: []u8, guild_id: Snowflake, query: GuildQuery) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("guilds");
+    try appendId(&path, &id_buffer, guild_id);
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.with_counts) |value| try q.add("with_counts", if (value) "true" else "false");
+    return path.done();
+}
+
+pub fn widgetPngPath(buffer: []u8, guild_id: Snowflake, query: WidgetPngQuery) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("guilds");
+    try appendId(&path, &id_buffer, guild_id);
+    try path.segment("widget.png");
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.style) |value| try q.add("style", @tagName(value));
     return path.done();
 }
 
@@ -91,8 +124,13 @@ pub fn prunePath(buffer: []u8, guild_id: Snowflake, query: PruneQuery) ![]const 
     return path.done();
 }
 
-pub fn getGuild(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
-    return client.sendRetry(.GET, try guildPath(buffer, guild_id), .{}, .safe, .{});
+pub fn getGuild(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    query: GuildQuery,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try guildQueryPath(buffer, guild_id, query), .{}, .safe, .{});
 }
 
 pub fn getChannels(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
@@ -219,6 +257,7 @@ pub const put_onboarding = routes.Route{
 pub const RequestQuery = struct {
     status: ?[]const u8 = null,
     limit: ?u16 = null,
+    before: ?Snowflake = null,
     after: ?Snowflake = null,
 };
 
@@ -233,6 +272,9 @@ pub fn requestsPath(buffer: []u8, guild_id: Snowflake, query: RequestQuery) ![]c
     if (query.status) |value| try q.add("status", value);
     if (query.limit) |value| {
         try q.add("limit", std.fmt.bufPrint(&id_buffer, "{d}", .{value}) catch return error.PathTooLong);
+    }
+    if (query.before) |value| {
+        try q.add("before", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     }
     if (query.after) |value| {
         try q.add("after", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
@@ -269,8 +311,13 @@ pub fn getWidgetJson(client: *client_mod.Client, buffer: []u8, guild_id: Snowfla
     return client.sendRetry(.GET, try guildSubPath(buffer, guild_id, "widget.json"), .{}, .safe, .{});
 }
 
-pub fn getWidgetPng(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
-    return client.sendRetry(.GET, try guildSubPath(buffer, guild_id, "widget.png"), .{}, .safe, .{});
+pub fn getWidgetPng(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    query: WidgetPngQuery,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try widgetPngPath(buffer, guild_id, query), .{}, .safe, .{});
 }
 
 pub fn updateGuild(

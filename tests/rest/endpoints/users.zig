@@ -13,8 +13,8 @@ test "user paths keep @me literal" {
     try std.testing.expectEqualStrings("/users/@me/guilds/1", try users.leaveGuildPath(&buffer, guild));
     try std.testing.expectEqualStrings("/users/@me/guilds/1/member", try users.currentMemberPath(&buffer, guild));
     try std.testing.expectEqualStrings(
-        "/users/@me/guilds?after=2&limit=5",
-        try users.currentGuildsPath(&buffer, .{ .limit = 5, .after = user }),
+        "/users/@me/guilds?after=2&limit=5&shard=1&with_counts=true",
+        try users.currentGuildsPath(&buffer, .{ .limit = 5, .after = user, .shard = 1, .with_counts = true }),
     );
 }
 

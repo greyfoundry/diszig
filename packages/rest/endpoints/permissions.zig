@@ -41,6 +41,10 @@ pub const put_overwrite = routes.Route{
 
 pub const Kind = enum { member, role };
 
+pub const ChannelQuery = struct {
+    implicit: ?bool = null,
+};
+
 fn appendId(path: *request.PathBuilder, buffer: []u8, value: Snowflake) !void {
     try path.segment(std.fmt.bufPrint(buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
 }
@@ -61,6 +65,7 @@ pub fn channelPermissionPath(
     channel_id: Snowflake,
     kind: Kind,
     target_id: Snowflake,
+    query: ChannelQuery,
 ) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
@@ -70,6 +75,8 @@ pub fn channelPermissionPath(
     try path.segment("permissions");
     try path.segment(if (kind == .member) "member" else "role");
     try appendId(&path, &id_buffer, target_id);
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.implicit) |value| try q.add("implicit", if (value) "true" else "false");
     return path.done();
 }
 
@@ -117,8 +124,9 @@ pub fn getChannelMember(
     buffer: []u8,
     channel_id: Snowflake,
     user_id: Snowflake,
+    query: ChannelQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.GET, try channelPermissionPath(buffer, channel_id, .member, user_id), .{}, .safe, .{});
+    return client.sendRetry(.GET, try channelPermissionPath(buffer, channel_id, .member, user_id, query), .{}, .safe, .{});
 }
 
 pub fn getChannelRole(
@@ -126,8 +134,9 @@ pub fn getChannelRole(
     buffer: []u8,
     channel_id: Snowflake,
     role_id: Snowflake,
+    query: ChannelQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.GET, try channelPermissionPath(buffer, channel_id, .role, role_id), .{}, .safe, .{});
+    return client.sendRetry(.GET, try channelPermissionPath(buffer, channel_id, .role, role_id, query), .{}, .safe, .{});
 }
 
 pub fn getGuildMember(

@@ -17,6 +17,7 @@ pub const get_audit_log = routes.Route{
 
 pub const Query = struct {
     user_id: ?Snowflake = null,
+    target_id: ?Snowflake = null,
     action_type: ?u16 = null,
     before: ?Snowflake = null,
     after: ?Snowflake = null,
@@ -35,6 +36,10 @@ pub fn auditLogPath(buffer: []u8, guild_id: Snowflake, query: Query) ![]const u8
     if (query.user_id) |id| {
         const text = std.fmt.bufPrint(&id_buffer, "{d}", .{id.toU64()}) catch return error.PathTooLong;
         try query_builder.add("user_id", text);
+    }
+    if (query.target_id) |id| {
+        const text = std.fmt.bufPrint(&id_buffer, "{d}", .{id.toU64()}) catch return error.PathTooLong;
+        try query_builder.add("target_id", text);
     }
     if (query.action_type) |value| {
         const text = std.fmt.bufPrint(&id_buffer, "{d}", .{value}) catch return error.PathTooLong;

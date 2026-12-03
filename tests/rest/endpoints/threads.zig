@@ -14,6 +14,10 @@ test "thread member paths" {
         try threads.membersPath(&buffer, channel, .{ .with_member = true, .limit = 10, .after = user }),
     );
     try std.testing.expectEqualStrings("/channels/1/thread-members/2", try threads.memberPath(&buffer, channel, user));
+    try std.testing.expectEqualStrings(
+        "/channels/1/thread-members/2?with_member=true",
+        try threads.memberQueryPath(&buffer, channel, user, .{ .with_member = true }),
+    );
     try std.testing.expectEqualStrings("/channels/1/thread-members/@me", try threads.memberMePath(&buffer, channel));
 }
 
@@ -32,6 +36,10 @@ test "archived and search thread paths" {
     try std.testing.expectEqualStrings(
         "/channels/1/threads/search?name=a%20b&limit=5&offset=10",
         try threads.searchPath(&buffer, channel, .{ .name = "a b", .limit = 5, .offset = 10 }),
+    );
+    try std.testing.expectEqualStrings(
+        "/channels/1/threads/search?tag=foo&tag_setting=match_some",
+        try threads.searchPath(&buffer, channel, .{ .tag = "foo", .tag_setting = .match_some }),
     );
     try std.testing.expectEqual(std.http.Method.GET, threads.search.method);
 }

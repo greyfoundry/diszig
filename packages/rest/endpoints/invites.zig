@@ -56,11 +56,38 @@ fn appendId(path: *request.PathBuilder, buffer: []u8, value: Snowflake) !void {
     try path.segment(std.fmt.bufPrint(buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
 }
 
+pub const ResolveQuery = struct {
+    with_counts: ?bool = null,
+    guild_scheduled_event_id: ?Snowflake = null,
+    target_channel_id: ?Snowflake = null,
+    target_message_id: ?Snowflake = null,
+};
+
 pub fn invitePath(buffer: []u8, code: []const u8) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
     try path.segment("invites");
     try path.segment(code);
+    return path.done();
+}
+
+pub fn inviteResolvePath(buffer: []u8, code: []const u8, query: ResolveQuery) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    try path.segment("invites");
+    try path.segment(code);
+    var q = request.QueryBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    if (query.with_counts) |value| try q.add("with_counts", if (value) "true" else "false");
+    if (query.guild_scheduled_event_id) |id| {
+        try q.add("guild_scheduled_event_id", std.fmt.bufPrint(&id_buffer, "{d}", .{id.toU64()}) catch return error.PathTooLong);
+    }
+    if (query.target_channel_id) |id| {
+        try q.add("target_channel_id", std.fmt.bufPrint(&id_buffer, "{d}", .{id.toU64()}) catch return error.PathTooLong);
+    }
+    if (query.target_message_id) |id| {
+        try q.add("target_message_id", std.fmt.bufPrint(&id_buffer, "{d}", .{id.toU64()}) catch return error.PathTooLong);
+    }
     return path.done();
 }
 
@@ -114,8 +141,13 @@ pub fn guildInvitesPath(buffer: []u8, guild_id: Snowflake) ![]const u8 {
     return path.done();
 }
 
-pub fn getInvite(client: *client_mod.Client, buffer: []u8, code: []const u8) !client_mod.Response {
-    return client.sendRetry(.GET, try invitePath(buffer, code), .{}, .safe, .{});
+pub fn getInvite(
+    client: *client_mod.Client,
+    buffer: []u8,
+    code: []const u8,
+    query: ResolveQuery,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try inviteResolvePath(buffer, code, query), .{}, .safe, .{});
 }
 
 pub fn getChannelInvites(

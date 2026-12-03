@@ -204,6 +204,11 @@ pub const create_webhook = routes.Route{
     .major = .channel,
     .auth = .bot,
 };
+
+pub const ExecuteQuery = struct {
+    wait: ?bool = null,
+    thread_id: ?Snowflake = null,
+};
 pub const github_webhook = routes.Route{
     .method = .POST,
     .template = "/webhooks/{}/{}/github",
@@ -222,6 +227,7 @@ pub fn webhookTokenSubPath(
     webhook_id: Snowflake,
     token: []const u8,
     leaf: []const u8,
+    query: ExecuteQuery,
 ) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
@@ -230,6 +236,11 @@ pub fn webhookTokenSubPath(
     try appendId(&path, &id_buffer, webhook_id);
     try path.segment(token);
     try path.segment(leaf);
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.wait) |value| try q.add("wait", if (value) "true" else "false");
+    if (query.thread_id) |id| {
+        try q.add("thread_id", std.fmt.bufPrint(&id_buffer, "{d}", .{id.toU64()}) catch return error.PathTooLong);
+    }
     return path.done();
 }
 
@@ -263,8 +274,9 @@ pub fn github(
     webhook_id: Snowflake,
     token: []const u8,
     json_body: []const u8,
+    query: ExecuteQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.POST, try webhookTokenSubPath(buffer, webhook_id, token, "github"), .{
+    return client.sendRetry(.POST, try webhookTokenSubPath(buffer, webhook_id, token, "github", query), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .non_idempotent, .{});
@@ -276,8 +288,9 @@ pub fn slack(
     webhook_id: Snowflake,
     token: []const u8,
     json_body: []const u8,
+    query: ExecuteQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.POST, try webhookTokenSubPath(buffer, webhook_id, token, "slack"), .{
+    return client.sendRetry(.POST, try webhookTokenSubPath(buffer, webhook_id, token, "slack", query), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .non_idempotent, .{});

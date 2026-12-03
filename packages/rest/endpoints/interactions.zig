@@ -77,12 +77,65 @@ fn webhookBase(
     _ = writer;
 }
 
-pub fn originalPath(buffer: []u8, webhook_id: Snowflake, token: []const u8) ![]const u8 {
+pub const MessageQuery = struct {
+    thread_id: ?Snowflake = null,
+};
+
+pub const EditQuery = struct {
+    thread_id: ?Snowflake = null,
+    with_components: ?bool = null,
+};
+
+pub const ExecuteQuery = struct {
+    wait: ?bool = null,
+    thread_id: ?Snowflake = null,
+    with_components: ?bool = null,
+};
+
+pub const CallbackQuery = struct {
+    with_response: ?bool = null,
+};
+
+fn appendMessageQuery(
+    writer: *std.Io.Writer,
+    thread_id: ?Snowflake,
+    with_components: ?bool,
+) !void {
+    var q = request.QueryBuilder{ .writer = writer };
+    var id_buffer: [20]u8 = undefined;
+    if (thread_id) |id| {
+        try q.add("thread_id", std.fmt.bufPrint(&id_buffer, "{d}", .{id.toU64()}) catch return error.PathTooLong);
+    }
+    if (with_components) |value| try q.add("with_components", if (value) "true" else "false");
+}
+
+pub fn originalPath(
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    query: MessageQuery,
+) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
     try webhookBase(&writer, &path, webhook_id, token);
     try path.segment("messages");
     writer.writeAll("/@original") catch return error.PathTooLong;
+    try appendMessageQuery(&writer, query.thread_id, null);
+    return path.done();
+}
+
+pub fn originalEditPath(
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    query: EditQuery,
+) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    try webhookBase(&writer, &path, webhook_id, token);
+    try path.segment("messages");
+    writer.writeAll("/@original") catch return error.PathTooLong;
+    try appendMessageQuery(&writer, query.thread_id, query.with_components);
     return path.done();
 }
 
@@ -91,6 +144,7 @@ pub fn webhookMessagePath(
     webhook_id: Snowflake,
     token: []const u8,
     message_id: Snowflake,
+    query: MessageQuery,
 ) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
@@ -98,10 +152,33 @@ pub fn webhookMessagePath(
     try webhookBase(&writer, &path, webhook_id, token);
     try path.segment("messages");
     try appendId(&path, &id_buffer, message_id);
+    try appendMessageQuery(&writer, query.thread_id, null);
     return path.done();
 }
 
-pub fn callbackPath(buffer: []u8, interaction_id: Snowflake, token: []const u8) ![]const u8 {
+pub fn webhookMessageEditPath(
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    message_id: Snowflake,
+    query: EditQuery,
+) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try webhookBase(&writer, &path, webhook_id, token);
+    try path.segment("messages");
+    try appendId(&path, &id_buffer, message_id);
+    try appendMessageQuery(&writer, query.thread_id, query.with_components);
+    return path.done();
+}
+
+pub fn callbackPath(
+    buffer: []u8,
+    interaction_id: Snowflake,
+    token: []const u8,
+    query: CallbackQuery,
+) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
     var id_buffer: [20]u8 = undefined;
@@ -109,18 +186,38 @@ pub fn callbackPath(buffer: []u8, interaction_id: Snowflake, token: []const u8) 
     try appendId(&path, &id_buffer, interaction_id);
     try path.segment(token);
     try path.segment("callback");
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.with_response) |value| try q.add("with_response", if (value) "true" else "false");
     return path.done();
 }
 
-pub fn executePath(buffer: []u8, webhook_id: Snowflake, token: []const u8) ![]const u8 {
+pub fn executePath(
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    query: ExecuteQuery,
+) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
     try webhookBase(&writer, &path, webhook_id, token);
+    var q = request.QueryBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    if (query.wait) |value| try q.add("wait", if (value) "true" else "false");
+    if (query.thread_id) |id| {
+        try q.add("thread_id", std.fmt.bufPrint(&id_buffer, "{d}", .{id.toU64()}) catch return error.PathTooLong);
+    }
+    if (query.with_components) |value| try q.add("with_components", if (value) "true" else "false");
     return path.done();
 }
 
-pub fn getOriginal(client: *client_mod.Client, buffer: []u8, webhook_id: Snowflake, token: []const u8) !client_mod.Response {
-    return client.sendRetry(.GET, try originalPath(buffer, webhook_id, token), .{}, .safe, .{});
+pub fn getOriginal(
+    client: *client_mod.Client,
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    query: MessageQuery,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try originalPath(buffer, webhook_id, token, query), .{}, .safe, .{});
 }
 
 pub fn getMessage(
@@ -129,12 +226,19 @@ pub fn getMessage(
     webhook_id: Snowflake,
     token: []const u8,
     message_id: Snowflake,
+    query: MessageQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.GET, try webhookMessagePath(buffer, webhook_id, token, message_id), .{}, .safe, .{});
+    return client.sendRetry(.GET, try webhookMessagePath(buffer, webhook_id, token, message_id, query), .{}, .safe, .{});
 }
 
-pub fn deleteOriginal(client: *client_mod.Client, buffer: []u8, webhook_id: Snowflake, token: []const u8) !client_mod.Response {
-    return client.sendRetry(.DELETE, try originalPath(buffer, webhook_id, token), .{}, .idempotent, .{});
+pub fn deleteOriginal(
+    client: *client_mod.Client,
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    query: MessageQuery,
+) !client_mod.Response {
+    return client.sendRetry(.DELETE, try originalPath(buffer, webhook_id, token, query), .{}, .idempotent, .{});
 }
 
 pub fn deleteMessage(
@@ -143,8 +247,15 @@ pub fn deleteMessage(
     webhook_id: Snowflake,
     token: []const u8,
     message_id: Snowflake,
+    query: MessageQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.DELETE, try webhookMessagePath(buffer, webhook_id, token, message_id), .{}, .idempotent, .{});
+    return client.sendRetry(
+        .DELETE,
+        try webhookMessagePath(buffer, webhook_id, token, message_id, query),
+        .{},
+        .idempotent,
+        .{},
+    );
 }
 
 pub fn patchOriginal(
@@ -153,8 +264,9 @@ pub fn patchOriginal(
     webhook_id: Snowflake,
     token: []const u8,
     json_body: []const u8,
+    query: EditQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.PATCH, try originalPath(buffer, webhook_id, token), .{
+    return client.sendRetry(.PATCH, try originalEditPath(buffer, webhook_id, token, query), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .idempotent, .{});
@@ -167,8 +279,9 @@ pub fn patchMessage(
     token: []const u8,
     message_id: Snowflake,
     json_body: []const u8,
+    query: EditQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.PATCH, try webhookMessagePath(buffer, webhook_id, token, message_id), .{
+    return client.sendRetry(.PATCH, try webhookMessageEditPath(buffer, webhook_id, token, message_id, query), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .idempotent, .{});
@@ -180,8 +293,9 @@ pub fn callback(
     interaction_id: Snowflake,
     token: []const u8,
     json_body: []const u8,
+    query: CallbackQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.POST, try callbackPath(buffer, interaction_id, token), .{
+    return client.sendRetry(.POST, try callbackPath(buffer, interaction_id, token, query), .{
         .body = json_body,
         .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
     }, .non_idempotent, .{});
@@ -194,8 +308,9 @@ pub fn execute(
     token: []const u8,
     body: []const u8,
     content_type: []const u8,
+    query: ExecuteQuery,
 ) !client_mod.Response {
-    return client.sendRetry(.POST, try executePath(buffer, webhook_id, token), .{
+    return client.sendRetry(.POST, try executePath(buffer, webhook_id, token, query), .{
         .body = body,
         .extra_headers = &.{.{ .name = "content-type", .value = content_type }},
     }, .non_idempotent, .{});

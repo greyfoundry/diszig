@@ -17,4 +17,6 @@ test "message and search paths" {
     );
     try std.testing.expectEqual(std.http.Method.POST, messages.create_message.method);
     try std.testing.expectEqual(std.http.Method.PATCH, messages.update_message.method);
+    try std.testing.expectEqual(std.http.Method.GET, messages.search_messages.method);
+    try std.testing.expectEqual(diszig.rest.routes.Major.guild, messages.search_messages.major);
 }

@@ -141,6 +141,15 @@ pub fn getMessage(
     return client.sendRetry(.GET, try messagePath(buffer, channel_id, message_id), .{}, .safe, .{});
 }
 
+pub fn searchMessages(
+    client: *client_mod.Client,
+    buffer: []u8,
+    guild_id: Snowflake,
+    query: SearchQuery,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try searchPath(buffer, guild_id, query), .{}, .safe, .{});
+}
+
 pub fn deleteMessage(
     client: *client_mod.Client,
     buffer: []u8,

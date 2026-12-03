@@ -15,11 +15,19 @@ test "overwrite and computed permission paths" {
     );
     try std.testing.expectEqualStrings(
         "/channels/1/permissions/member/2",
-        try permissions.channelPermissionPath(&buffer, scope, .member, target),
+        try permissions.channelPermissionPath(&buffer, scope, .member, target, .{}),
+    );
+    try std.testing.expectEqualStrings(
+        "/channels/1/permissions/member/2?implicit=false",
+        try permissions.channelPermissionPath(&buffer, scope, .member, target, .{ .implicit = false }),
     );
     try std.testing.expectEqualStrings(
         "/channels/1/permissions/role/2",
-        try permissions.channelPermissionPath(&buffer, scope, .role, target),
+        try permissions.channelPermissionPath(&buffer, scope, .role, target, .{}),
+    );
+    try std.testing.expectEqualStrings(
+        "/channels/1/permissions/role/2?implicit=true",
+        try permissions.channelPermissionPath(&buffer, scope, .role, target, .{ .implicit = true }),
     );
     try std.testing.expectEqualStrings(
         "/guilds/1/permissions/member/2",

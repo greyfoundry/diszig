@@ -8,10 +8,21 @@ test "invite paths encode opaque codes" {
     const channel = try diszig.Snowflake.parse("1");
     const guild = try diszig.Snowflake.parse("2");
     const user = try diszig.Snowflake.parse("3");
-    var buffer: [256]u8 = undefined;
+    const event = try diszig.Snowflake.parse("4");
+    const message = try diszig.Snowflake.parse("6");
+    var buffer: [320]u8 = undefined;
 
     try std.testing.expectEqualStrings("/invites/abc", try invites.invitePath(&buffer, "abc"));
     try std.testing.expectEqualStrings("/invites/a%20b", try invites.invitePath(&buffer, "a b"));
+    try std.testing.expectEqualStrings(
+        "/invites/abc?with_counts=true&guild_scheduled_event_id=4&target_channel_id=1&target_message_id=6",
+        try invites.inviteResolvePath(&buffer, "abc", .{
+            .with_counts = true,
+            .guild_scheduled_event_id = event,
+            .target_channel_id = channel,
+            .target_message_id = message,
+        }),
+    );
     try std.testing.expectEqualStrings(
         "/invites/abc/target-users/3",
         try invites.targetUserPath(&buffer, "abc", user),

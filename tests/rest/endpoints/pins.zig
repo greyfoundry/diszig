@@ -19,6 +19,10 @@ test "current and legacy pin paths" {
     );
     try std.testing.expectEqualStrings("/channels/1/pins", try pins.listPath(&buffer, channel, true));
     try std.testing.expectEqualStrings("/channels/1/pins/2", try pins.pinPath(&buffer, channel, message, true));
+    try std.testing.expectEqualStrings(
+        "/channels/1/messages/pins?before=2026-01-01T00%3A00%3A00Z&limit=50",
+        try pins.pinsPath(&buffer, channel, .{ .before = "2026-01-01T00:00:00Z", .limit = 50 }),
+    );
 }
 
 test "pin routes use documented methods" {

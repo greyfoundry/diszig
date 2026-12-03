@@ -15,6 +15,10 @@ test "scheduled event, exception and user paths" {
         try scheduled.eventsPath(&buffer, guild, .{ .with_user_count = true }),
     );
     try std.testing.expectEqualStrings(
+        "/guilds/1/scheduled-events/2?with_user_count=false",
+        try scheduled.eventQueryPath(&buffer, guild, event, .{ .with_user_count = false }),
+    );
+    try std.testing.expectEqualStrings(
         "/guilds/1/scheduled-events/2/exceptions/3",
         try scheduled.exceptionPath(&buffer, guild, event, exception),
     );
@@ -24,7 +28,11 @@ test "scheduled event, exception and user paths" {
     );
     try std.testing.expectEqualStrings(
         "/guilds/1/scheduled-events/2/users/counts",
-        try scheduled.countsPath(&buffer, guild, event),
+        try scheduled.countsPath(&buffer, guild, event, .{}),
+    );
+    try std.testing.expectEqualStrings(
+        "/guilds/1/scheduled-events/2/users/counts?guild_scheduled_event_exception_ids=2%2C3",
+        try scheduled.countsPath(&buffer, guild, event, .{ .guild_scheduled_event_exception_ids = "2,3" }),
     );
     try std.testing.expectEqualStrings(
         "/guilds/1/scheduled-events/2/3/users",
