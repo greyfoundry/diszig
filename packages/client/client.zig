@@ -1397,6 +1397,121 @@ pub const Client = struct {
         return self.editChannel(channel_id, writer.buffered(), .{});
     }
 
+    /// Fetches a scheduled event. A missing event returns null.
+    pub fn fetchScheduledEvent(
+        self: *Client,
+        guild_id: Snowflake,
+        event_id: Snowflake,
+        with_user_count: bool,
+    ) !?managers_mod.ScheduledEvent {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.scheduled.get(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            event_id,
+            .{ .with_user_count = if (with_user_count) true else null },
+        );
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.scheduledEventFromBody(response.body, event_id);
+    }
+
+    /// Creates a scheduled event from the caller's JSON body.
+    pub fn createScheduledEvent(
+        self: *Client,
+        guild_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.ScheduledEvent {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.scheduled.createEvent(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.scheduledEventFromBody(response.body, null);
+    }
+
+    /// Edits a scheduled event and returns the authoritative snapshot.
+    pub fn editScheduledEvent(
+        self: *Client,
+        guild_id: Snowflake,
+        event_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.ScheduledEvent {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.scheduled.patch(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            event_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.scheduledEventFromBody(response.body, event_id);
+    }
+
+    /// Deletes a scheduled event.
+    pub fn deleteScheduledEvent(
+        self: *Client,
+        guild_id: Snowflake,
+        event_id: Snowflake,
+        reason: ?[]const u8,
+    ) !void {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.scheduled.delete(&self.rest, &path_buffer, guild_id, event_id, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    fn scheduledEventFromBody(
+        self: *Client,
+        body: []const u8,
+        expected: ?Snowflake,
+    ) !managers_mod.ScheduledEvent {
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildScheduledEventResponse,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (expected) |id| {
+            if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedScheduledEvent;
+        }
+
+        var value = managers_mod.ScheduledEvent{
+            .id = parsed.value.id,
+            .guild_id = parsed.value.guild_id,
+            .channel_id = parsed.value.channel_id,
+            .user_count = parsed.value.user_count,
+        };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, parsed.value.name);
+        value.scheduled_start_time = try self.allocator.dupe(u8, parsed.value.scheduled_start_time);
+        if (parsed.value.description) |description| {
+            value.description = try self.allocator.dupe(u8, description);
+        }
+        if (parsed.value.scheduled_end_time) |end_time| {
+            value.scheduled_end_time = try self.allocator.dupe(u8, end_time);
+        }
+        if (parsed.value.entity_metadata) |metadata| {
+            if (metadata.location) |location| value.location = try self.allocator.dupe(u8, location);
+        }
+        if (parsed.value.status.known()) |status| value.status = @backingInt(status);
+        if (parsed.value.entity_type.known()) |entity_type| value.entity_type = @backingInt(entity_type);
+        return value;
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,

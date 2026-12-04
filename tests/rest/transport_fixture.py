@@ -75,6 +75,14 @@ SUBSCRIPTION_JSON = (
     b'"country":null}'
 )
 
+SCHEDULED_JSON = (
+    b'{"id":"15","guild_id":"1","channel_id":null,"creator_id":"1","name":"event",'
+    b'"description":null,"scheduled_start_time":"2026-01-01T00:00:00Z",'
+    b'"scheduled_end_time":"2026-01-01T01:00:00Z","privacy_level":2,"status":1,'
+    b'"entity_type":3,"entity_id":null,"entity_metadata":{"location":"here"},'
+    b'"user_count":5,"image":null,"recurrence_rule":null}'
+)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -129,6 +137,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, TEMPLATE_JSON)
         elif self.path == "/applications/10/entitlements/12/consume":
             self._send(204)
+        elif self.path == "/guilds/1/scheduled-events":
+            self._send(200, SCHEDULED_JSON)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -167,6 +177,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             )
         elif self.path == "/guilds/1/roles/3":
             self._send(200, EDITED_ROLE_JSON)
+        elif self.path == "/guilds/1/scheduled-events/15":
+            self._send(200, SCHEDULED_JSON)
         elif self.path == "/guilds/1/channels":
             self._send(204)
         else:
@@ -186,6 +198,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/guilds/1/roles/3",
             "/guilds/1/emojis/8",
             "/guilds/1/templates/abc",
+            "/guilds/1/scheduled-events/15",
         ):
             self._send(204)
         else:
@@ -265,6 +278,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, ENTITLEMENT_JSON)
         elif self.path == "/skus/13/subscriptions/14":
             self._send(200, SUBSCRIPTION_JSON)
+        elif self.path == "/guilds/1/scheduled-events/15?with_user_count=true":
+            self._send(200, SCHEDULED_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -550,6 +565,19 @@ def main():
             failures.append("guild-manage")
         if records[p1] != [("/guilds/1", "Bearer abc"), ("/users/@me/guilds/1", "Bearer abc")]:
             failures.append("guild-manage-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("scheduled", p1)
+        if result.returncode != 0 or "scheduled=event" not in result.stdout:
+            failures.append("scheduled")
+        if records[p1] != [
+            ("/guilds/1/scheduled-events/15?with_user_count=true", "Bearer abc"),
+            ("/guilds/1/scheduled-events", "Bearer abc"),
+            ("/guilds/1/scheduled-events/15", "Bearer abc"),
+            ("/guilds/1/scheduled-events/15", "Bearer abc"),
+        ]:
+            failures.append("scheduled-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

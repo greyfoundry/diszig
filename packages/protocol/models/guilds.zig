@@ -231,6 +231,32 @@ pub const GuildScheduledEventUserResponses = enum(u8) {
 
 pub const InboundGuildScheduledEventUserResponses = json.InboundEnum(GuildScheduledEventUserResponses);
 
+pub const GuildScheduledEventEntityMetadata = struct {
+    location: ?[]const u8 = null,
+};
+
+/// Documented scheduled-event object. `recurrence_rule` stays raw because the
+/// pinned schema still evolves; unknown fields are ignored by the parser.
+pub const GuildScheduledEventResponse = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    channel_id: ?Snowflake,
+    creator_id: ?Snowflake = null,
+    name: []const u8,
+    description: ?[]const u8,
+    scheduled_start_time: []const u8,
+    scheduled_end_time: ?[]const u8,
+    privacy_level: InboundGuildScheduledEventPrivacyLevels,
+    status: InboundGuildScheduledEventStatuses,
+    entity_type: InboundGuildScheduledEventEntityTypes,
+    entity_id: ?Snowflake,
+    entity_metadata: ?GuildScheduledEventEntityMetadata = null,
+    creator: ?users.UserResponse = null,
+    user_count: ?i32 = null,
+    image: ?[]const u8 = null,
+    recurrence_rule: ?std.json.Value = null,
+};
+
 pub const IntegrationExpireBehaviorTypes = enum(u8) {
     remove_role = 0,
     kick = 1,

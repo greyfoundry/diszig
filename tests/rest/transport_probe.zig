@@ -398,6 +398,29 @@ pub fn main(init: std.process.Init) !void {
         if (facade.managers().memberStatus(guild, user, 0) != diszig.client.cache.Lookup.miss) return error.MemberNotDropped;
         if (facade.managers().channelStatus(channel, 0) != diszig.client.cache.Lookup.miss) return error.ChannelNotDropped;
         try stdout.interface.print("guild=managed\n", .{});
+    } else if (std.mem.eql(u8, mode, "scheduled")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 8192,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const event_id = try diszig.Snowflake.parse("15");
+
+        var fetched = (try facade.fetchScheduledEvent(guild, event_id, true)) orelse return error.MissingEvent;
+        defer fetched.deinit(init.gpa);
+        if (fetched.user_count == null or fetched.user_count.? != 5) return error.WrongUserCount;
+        if (!std.mem.eql(u8, fetched.location.?, "here")) return error.WrongLocation;
+
+        var created = try facade.createScheduledEvent(guild, "{\"name\":\"event\"}", "create");
+        defer created.deinit(init.gpa);
+        var edited = try facade.editScheduledEvent(guild, event_id, "{\"name\":\"event\"}", "edit");
+        defer edited.deinit(init.gpa);
+        try facade.deleteScheduledEvent(guild, event_id, "cleanup");
+        try stdout.interface.print("scheduled={s}\n", .{fetched.name.?});
     } else if (std.mem.eql(u8, mode, "forum")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

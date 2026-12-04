@@ -121,6 +121,29 @@ pub const Overwrite = struct {
     deny: u64 = 0,
 };
 
+pub const ScheduledEvent = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    channel_id: ?Snowflake = null,
+    name: ?[]u8 = null,
+    description: ?[]u8 = null,
+    scheduled_start_time: ?[]u8 = null,
+    scheduled_end_time: ?[]u8 = null,
+    status: ?u8 = null,
+    entity_type: ?u8 = null,
+    location: ?[]u8 = null,
+    user_count: ?i32 = null,
+
+    pub fn deinit(self: *ScheduledEvent, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        freeText(allocator, &self.description);
+        freeText(allocator, &self.scheduled_start_time);
+        freeText(allocator, &self.scheduled_end_time);
+        freeText(allocator, &self.location);
+        self.* = undefined;
+    }
+};
+
 pub const Subscription = struct {
     id: Snowflake,
     user_id: ?Snowflake = null,
