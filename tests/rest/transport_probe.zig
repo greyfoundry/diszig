@@ -421,6 +421,106 @@ pub fn main(init: std.process.Init) !void {
         if (list.items.len != 1) return error.WrongStickerCount;
         if (!std.mem.eql(u8, list.items[0].tags.?, "party")) return error.WrongStickerTags;
         try stdout.interface.print("sticker={s} stickers={d}\n", .{ one.name.?, list.items.len });
+    } else if (std.mem.eql(u8, mode, "sticker-manage")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const sticker_id = try diszig.Snowflake.parse("8");
+
+        var created = try facade.createGuildSticker(guild, "{\"name\":\"party\"}", "create");
+        defer created.deinit(init.gpa);
+        var edited = try facade.editGuildSticker(guild, sticker_id, "{\"name\":\"party2\"}", "edit");
+        defer edited.deinit(init.gpa);
+        if (!std.mem.eql(u8, edited.name.?, "party2")) return error.StickerNotEdited;
+        try facade.deleteGuildSticker(guild, sticker_id, "cleanup");
+
+        var packs = try facade.listStickerPacks();
+        defer packs.deinit(init.gpa);
+        if (packs.items.len != 1) return error.WrongPackCount;
+        if (!std.mem.eql(u8, packs.items[0].name, "Pack")) return error.WrongPackName;
+        if (packs.items[0].cover_sticker_id == null or packs.items[0].cover_sticker_id.?.toU64() != 20) {
+            return error.WrongPackCover;
+        }
+        if (packs.items[0].stickers.len != 1) return error.WrongPackStickerCount;
+        if (!std.mem.eql(u8, packs.items[0].stickers[0].name.?, "wave")) return error.WrongPackSticker;
+        try stdout.interface.print("sticker-manage=ok packs=1 pack-stickers=1\n", .{});
+    } else if (std.mem.eql(u8, mode, "invites")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+
+        var invite = (try facade.fetchInvite("abc")) orelse return error.MissingInvite;
+        defer invite.deinit(init.gpa);
+        if (!std.mem.eql(u8, invite.code, "abc")) return error.WrongInviteCode;
+        if (invite.guild_id == null or invite.guild_id.?.toU64() != 1) return error.WrongInviteGuild;
+        if (invite.channel_id.toU64() != 2) return error.WrongInviteChannel;
+        if (invite.inviter_id == null or invite.inviter_id.?.toU64() != 3) return error.WrongInviteInviter;
+        if (invite.uses == null or invite.uses.? != 1) return error.WrongInviteUses;
+        if (invite.max_uses == null or invite.max_uses.? != 5) return error.WrongInviteMaxUses;
+        if (invite.max_age == null or invite.max_age.? != 3600) return error.WrongInviteMaxAge;
+        if (invite.temporary == null or invite.temporary.?) return error.WrongInviteTemporary;
+        if (invite.created_at == null or invite.expires_at == null) return error.MissingInviteTimes;
+        if (try facade.fetchInvite("missing") != null) return error.UnexpectedInvite;
+
+        var created = try facade.createChannelInvite(channel, "{\"max_age\":3600}");
+        defer created.deinit(init.gpa);
+        if (!std.mem.eql(u8, created.code, "abc")) return error.WrongCreatedInvite;
+        try facade.deleteInvite("abc", "cleanup");
+        try stdout.interface.print("invite={s} invite-missing=null\n", .{invite.code});
+    } else if (std.mem.eql(u8, mode, "stages")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+
+        var fetched = (try facade.fetchStageInstance(channel)) orelse return error.MissingStage;
+        defer fetched.deinit(init.gpa);
+        if (!std.mem.eql(u8, fetched.topic, "talk")) return error.WrongStageTopic;
+        if (fetched.privacy_level == null or fetched.privacy_level.? != 2) return error.WrongPrivacyLevel;
+        if (try facade.fetchStageInstance(try diszig.Snowflake.parse("3")) != null) {
+            return error.UnexpectedStage;
+        }
+
+        var created = try facade.createStageInstance(channel, "{\"topic\":\"talk\"}");
+        defer created.deinit(init.gpa);
+        var edited = try facade.editStageInstance(channel, "{\"topic\":\"talk2\"}");
+        defer edited.deinit(init.gpa);
+        if (!std.mem.eql(u8, edited.topic, "talk2")) return error.StageNotEdited;
+        try facade.deleteStageInstance(channel);
+        try stdout.interface.print("stage=talk stage-edited=talk2\n", .{});
+    } else if (std.mem.eql(u8, mode, "voice-regions")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        var regions = try facade.listVoiceRegions();
+        defer regions.deinit(init.gpa);
+        if (regions.items.len != 1) return error.WrongRegionCount;
+        if (!std.mem.eql(u8, regions.items[0].id, "us-east")) return error.WrongRegionId;
+        if (!regions.items[0].optimal) return error.RegionNotOptimal;
+        if (regions.items[0].custom or regions.items[0].deprecated) return error.WrongRegionFlags;
+        try stdout.interface.print("voice-regions=1 region=us-east\n", .{});
     } else if (std.mem.eql(u8, mode, "emoji")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

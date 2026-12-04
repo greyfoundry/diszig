@@ -4,6 +4,7 @@
 //! and never treated as ids.
 
 const std = @import("std");
+const audit = @import("../audit.zig");
 const client_mod = @import("../client.zig");
 const request = @import("../request.zig");
 const routes = @import("../routes.zig");
@@ -54,6 +55,13 @@ pub const create_invite = routes.Route{
 
 fn appendId(path: *request.PathBuilder, buffer: []u8, value: Snowflake) !void {
     try path.segment(std.fmt.bufPrint(buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+}
+
+fn reasonHeader(buffer: []u8, reason: ?[]const u8) !?[]const u8 {
+    const value = reason orelse return null;
+    var writer = std.Io.Writer.fixed(buffer);
+    audit.encode(&writer, value) catch return error.InvalidReason;
+    return writer.buffered();
 }
 
 pub const ResolveQuery = struct {
@@ -192,7 +200,19 @@ pub fn createInvite(
     }, .non_idempotent, .{});
 }
 
-pub fn deleteInvite(client: *client_mod.Client, buffer: []u8, code: []const u8) !client_mod.Response {
+pub fn deleteInvite(
+    client: *client_mod.Client,
+    buffer: []u8,
+    code: []const u8,
+    reason: ?[]const u8,
+) !client_mod.Response {
+    var reason_buffer: [768]u8 = undefined;
+    const encoded = try reasonHeader(&reason_buffer, reason);
+    if (encoded) |value| {
+        return client.sendRetry(.DELETE, try invitePath(buffer, code), .{
+            .extra_headers = &.{.{ .name = "X-Audit-Log-Reason", .value = value }},
+        }, .idempotent, .{});
+    }
     return client.sendRetry(.DELETE, try invitePath(buffer, code), .{}, .idempotent, .{});
 }
 

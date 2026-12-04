@@ -943,6 +943,78 @@ pub const Client = struct {
         };
     }
 
+    /// Fetches an invite by opaque code as an owned snapshot. A missing or
+    /// expired invite returns null. This handles guild, group-DM and friend
+    /// invite shapes because only documented optional fields are projected.
+    pub fn fetchInvite(self: *Client, code: []const u8) !?managers_mod.Invite {
+        var path_buffer: [256]u8 = undefined;
+        var response = try rest.endpoints.invites.getInvite(&self.rest, &path_buffer, code, .{});
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.inviteFromBody(response.body, null);
+    }
+
+    /// Creates an invite for a channel from the caller's JSON body.
+    pub fn createChannelInvite(
+        self: *Client,
+        channel_id: Snowflake,
+        json_body: []const u8,
+    ) !managers_mod.Invite {
+        var path_buffer: [256]u8 = undefined;
+        var response = try rest.endpoints.invites.createInvite(
+            &self.rest,
+            &path_buffer,
+            channel_id,
+            json_body,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.inviteFromBody(response.body, channel_id);
+    }
+
+    /// Deletes an invite by code with an optional audit-log reason.
+    pub fn deleteInvite(self: *Client, code: []const u8, reason: ?[]const u8) !void {
+        var path_buffer: [256]u8 = undefined;
+        var response = try rest.endpoints.invites.deleteInvite(&self.rest, &path_buffer, code, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    fn inviteFromBody(self: *Client, body: []const u8, expected_channel: ?Snowflake) !managers_mod.Invite {
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.invites.InviteResponse,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (expected_channel) |id| {
+            if (parsed.value.channel.id.toU64() != id.toU64()) return error.MismatchedChannel;
+        }
+        return self.inviteFromWire(parsed.value);
+    }
+
+    fn inviteFromWire(
+        self: *Client,
+        wire: protocol.models.invites.InviteResponse,
+    ) !managers_mod.Invite {
+        var value = managers_mod.Invite{
+            .code = try self.allocator.dupe(u8, wire.code),
+            .channel_id = wire.channel.id,
+            .guild_id = wire.guild_id,
+            .uses = wire.uses,
+            .max_uses = wire.max_uses,
+            .max_age = wire.max_age,
+            .temporary = wire.temporary,
+        };
+        errdefer value.deinit(self.allocator);
+        if (wire.inviter) |inviter| value.inviter_id = inviter.id;
+        if (wire.created_at) |created_at| value.created_at = try self.allocator.dupe(u8, created_at);
+        if (wire.expires_at) |expires_at| value.expires_at = try self.allocator.dupe(u8, expires_at);
+        return value;
+    }
+
     /// Fetches a role over REST and caches the authoritative result.
     pub fn fetchRole(
         self: *Client,
@@ -1451,7 +1523,7 @@ pub const Client = struct {
         return .{ .items = items };
     }
 
-    fn stickerFromBody(self: *Client, body: []const u8, expected: Snowflake) !managers_mod.Sticker {
+    fn stickerFromBody(self: *Client, body: []const u8, expected: ?Snowflake) !managers_mod.Sticker {
         var parsed = try std.json.parseFromSlice(
             protocol.models.guilds.GuildStickerResponse,
             self.allocator,
@@ -1459,7 +1531,9 @@ pub const Client = struct {
             .{ .ignore_unknown_fields = true },
         );
         defer parsed.deinit();
-        if (parsed.value.id.toU64() != expected.toU64()) return error.MismatchedSticker;
+        if (expected) |id| {
+            if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedSticker;
+        }
         return try self.stickerFromWire(parsed.value);
     }
 
@@ -1474,6 +1548,144 @@ pub const Client = struct {
             .format = @backingInt(wire.format_type),
             .available = wire.available,
             .user_id = if (wire.user) |user| user.id else null,
+        };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, wire.name);
+        value.tags = try self.allocator.dupe(u8, wire.tags);
+        if (wire.description) |description| {
+            value.description = try self.allocator.dupe(u8, description);
+        }
+        return value;
+    }
+
+    /// Creates a guild sticker from the caller's JSON body and returns the
+    /// authoritative owned snapshot.
+    pub fn createGuildSticker(
+        self: *Client,
+        guild_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.Sticker {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.stickers.createSticker(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.stickerFromBody(response.body, null);
+    }
+
+    /// Edits a guild sticker and returns the authoritative owned snapshot.
+    pub fn editGuildSticker(
+        self: *Client,
+        guild_id: Snowflake,
+        sticker_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.Sticker {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.stickers.patchSticker(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            sticker_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.stickerFromBody(response.body, sticker_id);
+    }
+
+    /// Deletes a guild sticker. Sticker rows are not cached by the facade.
+    pub fn deleteGuildSticker(
+        self: *Client,
+        guild_id: Snowflake,
+        sticker_id: Snowflake,
+        reason: ?[]const u8,
+    ) !void {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.stickers.deleteSticker(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            sticker_id,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Lists the Discord sticker packs as an owned snapshot with nested owned
+    /// standard-sticker rows.
+    pub fn listStickerPacks(self: *Client) !managers_mod.StickerPacks {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.stickers.listPacks(&self.rest, &path_buffer);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.resources.StickerPackCollectionResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.StickerPack, parsed.value.sticker_packs.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value.sticker_packs, 0..) |wire, index| {
+            items[index] = try self.stickerPackFromWire(wire);
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    fn stickerPackFromWire(
+        self: *Client,
+        wire: protocol.models.resources.StickerPackResponse,
+    ) !managers_mod.StickerPack {
+        const name = try self.allocator.dupe(u8, wire.name);
+        errdefer self.allocator.free(name);
+        const description = try self.allocator.dupe(u8, wire.description);
+        errdefer self.allocator.free(description);
+        const stickers = try self.allocator.alloc(managers_mod.Sticker, wire.stickers.len);
+        var filled: usize = 0;
+        errdefer {
+            for (stickers[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(stickers);
+        }
+        for (wire.stickers, 0..) |sticker_wire, index| {
+            stickers[index] = try self.stickerFromStandardWire(sticker_wire);
+            filled += 1;
+        }
+        return .{
+            .id = wire.id,
+            .sku_id = wire.sku_id,
+            .name = name,
+            .description = description,
+            .cover_sticker_id = wire.cover_sticker_id,
+            .stickers = stickers,
+        };
+    }
+
+    fn stickerFromStandardWire(
+        self: *Client,
+        wire: protocol.models.resources.StandardStickerResponse,
+    ) !managers_mod.Sticker {
+        var value = managers_mod.Sticker{
+            .id = wire.id,
+            .kind = @backingInt(wire.type),
+            .format = if (wire.format_type) |format| @backingInt(format) else null,
+            .available = false,
         };
         errdefer value.deinit(self.allocator);
         value.name = try self.allocator.dupe(u8, wire.name);
@@ -1642,6 +1854,147 @@ pub const Client = struct {
         value.name = try self.allocator.dupe(u8, wire.name);
         if (wire.emoji_name) |name| value.emoji_name = try self.allocator.dupe(u8, name);
         return value;
+    }
+
+    /// Fetches the stage instance attached to a channel. A channel without an
+    /// active stage instance returns null.
+    pub fn fetchStageInstance(self: *Client, channel_id: Snowflake) !?managers_mod.StageInstance {
+        var path_buffer: [96]u8 = undefined;
+        var response = try rest.endpoints.stages.getStage(&self.rest, &path_buffer, channel_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.stageFromBody(response.body, channel_id);
+    }
+
+    /// Creates a stage instance. The facade injects the documented
+    /// `channel_id` field, so `json_body` is the remaining edit body (for
+    /// example `{"topic":"..."}`); a body that already sets `channel_id` is
+    /// rejected rather than sent with a duplicate key.
+    pub fn createStageInstance(
+        self: *Client,
+        channel_id: Snowflake,
+        json_body: []const u8,
+    ) !managers_mod.StageInstance {
+        const trimmed = std.mem.trim(u8, json_body, " \t\r\n");
+        if (trimmed.len < 2 or trimmed[0] != '{' or trimmed[trimmed.len - 1] != '}') {
+            return error.InvalidBody;
+        }
+        const inner = std.mem.trim(u8, trimmed[1 .. trimmed.len - 1], " \t\r\n");
+        if (std.mem.indexOf(u8, inner, "\"channel_id\"") != null) return error.InvalidBody;
+
+        var body_buffer: [2048]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&body_buffer);
+        try writer.print("{{\"channel_id\":\"{d}\"", .{channel_id.toU64()});
+        if (inner.len != 0) {
+            try writer.writeByte(',');
+            try writer.writeAll(inner);
+        }
+        try writer.writeByte('}');
+
+        var path_buffer: [96]u8 = undefined;
+        var response = try rest.endpoints.stages.createStage(&self.rest, &path_buffer, writer.buffered());
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.stageFromBody(response.body, channel_id);
+    }
+
+    /// Edits the stage instance attached to a channel.
+    pub fn editStageInstance(
+        self: *Client,
+        channel_id: Snowflake,
+        json_body: []const u8,
+    ) !managers_mod.StageInstance {
+        var path_buffer: [96]u8 = undefined;
+        var response = try rest.endpoints.stages.updateStage(
+            &self.rest,
+            &path_buffer,
+            channel_id,
+            json_body,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.stageFromBody(response.body, channel_id);
+    }
+
+    /// Deletes the stage instance attached to a channel.
+    pub fn deleteStageInstance(self: *Client, channel_id: Snowflake) !void {
+        var path_buffer: [96]u8 = undefined;
+        var response = try rest.endpoints.stages.deleteStage(&self.rest, &path_buffer, channel_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    fn stageFromBody(
+        self: *Client,
+        body: []const u8,
+        expected_channel: ?Snowflake,
+    ) !managers_mod.StageInstance {
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.voice_control.StageInstanceResponse,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (expected_channel) |id| {
+            if (parsed.value.channel_id.toU64() != id.toU64()) return error.MismatchedChannel;
+        }
+        var value = managers_mod.StageInstance{
+            .id = parsed.value.id,
+            .guild_id = parsed.value.guild_id,
+            .channel_id = parsed.value.channel_id,
+            .topic = try self.allocator.dupe(u8, parsed.value.topic),
+            .discoverable_disabled = parsed.value.discoverable_disabled,
+            .guild_scheduled_event_id = parsed.value.guild_scheduled_event_id,
+        };
+        errdefer value.deinit(self.allocator);
+        if (parsed.value.privacy_level.known()) |level| value.privacy_level = @backingInt(level);
+        return value;
+    }
+
+    /// Lists the voice regions visible to the bot as an owned snapshot.
+    pub fn listVoiceRegions(self: *Client) !managers_mod.VoiceRegions {
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.voice.getRegions(&self.rest, &path_buffer);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            []const protocol.models.voice_control.VoiceRegionResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.VoiceRegion, parsed.value.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value, 0..) |wire, index| {
+            items[index] = try self.voiceRegionFromWire(wire);
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    fn voiceRegionFromWire(
+        self: *Client,
+        wire: protocol.models.voice_control.VoiceRegionResponse,
+    ) !managers_mod.VoiceRegion {
+        const id = try self.allocator.dupe(u8, wire.id);
+        errdefer self.allocator.free(id);
+        const name = try self.allocator.dupe(u8, wire.name);
+        return .{
+            .id = id,
+            .name = name,
+            .optimal = wire.optimal,
+            .custom = wire.custom,
+            .deprecated = wire.deprecated,
+        };
     }
 
     /// Fetches a public guild template as an owned snapshot.

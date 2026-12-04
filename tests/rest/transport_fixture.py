@@ -49,6 +49,36 @@ STICKER_JSON = (
     b'{"id":"8","name":"party","tags":"party","type":2,"format_type":1,'
     b'"description":null,"available":true,"guild_id":"1","user":null}'
 )
+EDITED_STICKER_JSON = STICKER_JSON.replace(b'"name":"party"', b'"name":"party2"')
+
+PACK_STICKER_JSON = (
+    b'{"id":"20","name":"wave","tags":"wave","type":1,"format_type":1,'
+    b'"description":null,"pack_id":"19","sort_value":0}'
+)
+
+STICKER_PACKS_JSON = (
+    b'{"sticker_packs":[{"id":"19","sku_id":"21","name":"Pack","description":"desc",'
+    b'"cover_sticker_id":"20","banner_asset_id":null,"stickers":[' + PACK_STICKER_JSON + b"]}]}"
+)
+
+INVITE_JSON = (
+    b'{"type":0,"code":"abc","guild_id":"1","channel":{"id":"2","type":0,'
+    b'"name":"general"},"inviter":{"id":"3","username":"tester","discriminator":"0",'
+    b'"public_flags":0,"flags":0,"global_name":null},"uses":1,"max_uses":5,'
+    b'"max_age":3600,"temporary":false,"created_at":"2026-01-01T00:00:00Z",'
+    b'"expires_at":"2026-01-08T00:00:00Z"}'
+)
+
+STAGE_JSON = (
+    b'{"id":"22","guild_id":"1","channel_id":"2","topic":"talk","privacy_level":2,'
+    b'"discoverable_disabled":true,"guild_scheduled_event_id":null}'
+)
+EDITED_STAGE_JSON = STAGE_JSON.replace(b'"topic":"talk"', b'"topic":"talk2"')
+
+VOICE_REGIONS_JSON = (
+    b'[{"id":"us-east","name":"US East","custom":false,"deprecated":false,'
+    b'"optimal":true}]'
+)
 
 TEMPLATE_JSON = (
     b'{"code":"abc","name":"tpl","description":null,"usage_count":5,'
@@ -212,6 +242,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, SOUND_JSON)
         elif self.path == "/channels/2/webhooks":
             self._send(200, WEBHOOK_JSON)
+        elif self.path == "/channels/2/invites":
+            self._send(200, INVITE_JSON)
+        elif self.path == "/guilds/1/stickers":
+            self._send(200, STICKER_JSON)
+        elif self.path == "/stage-instances":
+            self._send(200, STAGE_JSON)
         elif self.path == "/channels/2/send-soundboard-sound":
             self._send(204)
         elif self.path == "/guilds/1/templates":
@@ -266,6 +302,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, EDITED_ROLE_JSON)
         elif self.path == "/guilds/1/soundboard-sounds/8":
             self._send(200, EDITED_SOUND_JSON)
+        elif self.path == "/guilds/1/stickers/8":
+            self._send(200, EDITED_STICKER_JSON)
+        elif self.path == "/stage-instances/2":
+            self._send(200, EDITED_STAGE_JSON)
         elif self.path == "/webhooks/16":
             self._send(200, WEBHOOK_EDITED_JSON)
         elif self.path == "/webhooks/16/tok/messages/3":
@@ -290,9 +330,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/users/@me/guilds/1",
             "/guilds/1/roles/3",
             "/guilds/1/emojis/8",
+            "/guilds/1/stickers/8",
             "/guilds/1/soundboard-sounds/8",
             "/guilds/1/templates/abc",
             "/guilds/1/scheduled-events/15",
+            "/invites/abc",
+            "/stage-instances/2",
             "/webhooks/16",
             "/webhooks/16/tok",
             "/guilds/1",
@@ -383,6 +426,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, STICKER_JSON)
         elif self.path == "/guilds/1/stickers":
             self._send(200, b"[" + STICKER_JSON + b"]")
+        elif self.path == "/sticker-packs":
+            self._send(200, STICKER_PACKS_JSON)
+        elif self.path == "/invites/abc":
+            self._send(200, INVITE_JSON)
+        elif self.path == "/stage-instances/2":
+            self._send(200, STAGE_JSON)
+        elif self.path == "/voice/regions":
+            self._send(200, VOICE_REGIONS_JSON)
         elif self.path == "/guilds/templates/abc":
             self._send(200, TEMPLATE_JSON)
         elif self.path == "/oauth2/applications/@me":
@@ -734,6 +785,54 @@ def main():
             ("/guilds/1/stickers", "Bearer abc"),
         ]:
             failures.append("stickers-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("sticker-manage", p1)
+        if result.returncode != 0 or "sticker-manage=ok packs=1 pack-stickers=1" not in result.stdout:
+            failures.append("sticker-manage")
+        if records[p1] != [
+            ("/guilds/1/stickers", "Bearer abc"),
+            ("/guilds/1/stickers/8", "Bearer abc"),
+            ("/guilds/1/stickers/8", "Bearer abc"),
+            ("/sticker-packs", "Bearer abc"),
+        ]:
+            failures.append("sticker-manage-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("invites", p1)
+        if result.returncode != 0 or "invite=abc invite-missing=null" not in result.stdout:
+            failures.append("invites")
+        if records[p1] != [
+            ("/invites/abc", "Bearer abc"),
+            ("/invites/missing", "Bearer abc"),
+            ("/channels/2/invites", "Bearer abc"),
+            ("/invites/abc", "Bearer abc"),
+        ]:
+            failures.append("invites-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("stages", p1)
+        if result.returncode != 0 or "stage=talk stage-edited=talk2" not in result.stdout:
+            failures.append("stages")
+        if records[p1] != [
+            ("/stage-instances/2", "Bearer abc"),
+            ("/stage-instances/3", "Bearer abc"),
+            ("/stage-instances", "Bearer abc"),
+            ("/stage-instances/2", "Bearer abc"),
+            ("/stage-instances/2", "Bearer abc"),
+        ]:
+            failures.append("stages-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("voice-regions", p1)
+        if result.returncode != 0 or "voice-regions=1 region=us-east" not in result.stdout:
+            failures.append("voice-regions")
+        if records[p1] != [("/voice/regions", "Bearer abc")]:
+            failures.append("voice-regions-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []

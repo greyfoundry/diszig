@@ -270,6 +270,29 @@ pub const Vanity = struct {
     }
 };
 
+/// Owned invite snapshot. Optional fields stay null when the response omits
+/// them (group-DM and stripped invites); `code` and `channel_id` are always
+/// present in a documented invite response.
+pub const Invite = struct {
+    code: []u8,
+    channel_id: Snowflake,
+    guild_id: ?Snowflake = null,
+    inviter_id: ?Snowflake = null,
+    uses: ?i64 = null,
+    max_uses: ?i64 = null,
+    max_age: ?i64 = null,
+    temporary: ?bool = null,
+    created_at: ?[]u8 = null,
+    expires_at: ?[]u8 = null,
+
+    pub fn deinit(self: *Invite, allocator: std.mem.Allocator) void {
+        allocator.free(self.code);
+        freeText(allocator, &self.created_at);
+        freeText(allocator, &self.expires_at);
+        self.* = undefined;
+    }
+};
+
 pub const SoundboardSound = struct {
     sound_id: Snowflake,
     name: ?[]u8 = null,
@@ -304,6 +327,30 @@ pub const SoundboardSounds = struct {
     items: []SoundboardSound,
 
     pub fn deinit(self: SoundboardSounds, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
+    }
+};
+
+/// Owned voice-region row from `GET /voice/regions`.
+pub const VoiceRegion = struct {
+    id: []u8,
+    name: []u8,
+    optimal: bool = false,
+    custom: bool = false,
+    deprecated: bool = false,
+
+    pub fn deinit(self: *VoiceRegion, allocator: std.mem.Allocator) void {
+        allocator.free(self.id);
+        allocator.free(self.name);
+        self.* = undefined;
+    }
+};
+
+pub const VoiceRegions = struct {
+    items: []VoiceRegion,
+
+    pub fn deinit(self: VoiceRegions, allocator: std.mem.Allocator) void {
         for (self.items) |*item| item.deinit(allocator);
         allocator.free(self.items);
     }
@@ -405,6 +452,23 @@ pub const Poll = struct {
     }
 };
 
+/// Owned stage-instance snapshot. `privacy_level` is the raw known value;
+/// unknown inbound numbers leave it null instead of inventing a level.
+pub const StageInstance = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    channel_id: Snowflake,
+    topic: []u8,
+    privacy_level: ?u8 = null,
+    discoverable_disabled: bool = false,
+    guild_scheduled_event_id: ?Snowflake = null,
+
+    pub fn deinit(self: *StageInstance, allocator: std.mem.Allocator) void {
+        allocator.free(self.topic);
+        self.* = undefined;
+    }
+};
+
 pub const Webhook = struct {
     id: Snowflake,
     guild_id: ?Snowflake = null,
@@ -500,6 +564,34 @@ pub const Stickers = struct {
     items: []Sticker,
 
     pub fn deinit(self: Stickers, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
+    }
+};
+
+/// One sticker pack and its owned standard stickers. The nested rows reuse the
+/// same `Sticker` snapshot as guild stickers so callers have one shape.
+pub const StickerPack = struct {
+    id: Snowflake,
+    sku_id: Snowflake,
+    name: []u8,
+    description: []u8,
+    cover_sticker_id: ?Snowflake = null,
+    stickers: []Sticker,
+
+    pub fn deinit(self: *StickerPack, allocator: std.mem.Allocator) void {
+        allocator.free(self.name);
+        allocator.free(self.description);
+        for (self.stickers) |*sticker| sticker.deinit(allocator);
+        allocator.free(self.stickers);
+        self.* = undefined;
+    }
+};
+
+pub const StickerPacks = struct {
+    items: []StickerPack,
+
+    pub fn deinit(self: StickerPacks, allocator: std.mem.Allocator) void {
         for (self.items) |*item| item.deinit(allocator);
         allocator.free(self.items);
     }
