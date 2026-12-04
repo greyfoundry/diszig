@@ -325,6 +325,12 @@ and trailing bytes. `contentHash` returns the SHA-256 hex of encoded bytes for
 restore plans. Building copies cache rows; the caller owns and deinitializes the
 snapshot.
 
+`planRoles` and `planChannels` produce a zero-write merge plan against current
+cache rows: `create`, `update` or `unchanged`, matched by role name and by
+channel name+kind. They never report deletions; live rows absent from the
+snapshot are preserved. Plans carry snapshot and current indexes so an apply
+step can remap symbolic ids.
+
 ## Transcripts
 
 `client.transcript.writeText` and `writeJson` render a bounded transcript from

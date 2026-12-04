@@ -470,6 +470,125 @@ pub fn contentHash(bytes: []const u8, out: *[64]u8) void {
     }
 }
 
+pub const RoleAction = enum { create, update, unchanged };
+pub const ChannelAction = enum { create, update, unchanged };
+
+pub const RolePlan = struct {
+    action: RoleAction,
+    snapshot_index: usize,
+    current_index: ?usize,
+    name: []const u8,
+};
+
+pub const ChannelPlan = struct {
+    action: ChannelAction,
+    snapshot_index: usize,
+    current_index: ?usize,
+    name: ?[]const u8,
+};
+
+/// Zero-write role merge plan. Matching is by role name; current roles absent
+/// from the snapshot are preserved and never reported for deletion.
+pub fn planRoles(
+    snapshot: Snapshot,
+    current: []const managers.Role,
+    out: []RolePlan,
+) Error!usize {
+    if (out.len < snapshot.roles.len) return error.BufferTooSmall;
+    var written: usize = 0;
+    for (snapshot.roles, 0..) |role, index| {
+        var match: ?usize = null;
+        for (current, 0..) |existing, current_index| {
+            const name = existing.name orelse "";
+            if (std.mem.eql(u8, name, role.name)) {
+                match = current_index;
+                break;
+            }
+        }
+        const action: RoleAction = if (match) |current_index| blk: {
+            const existing = current[current_index];
+            break :blk if (roleEqual(role, existing)) .unchanged else .update;
+        } else .create;
+        out[written] = .{
+            .action = action,
+            .snapshot_index = index,
+            .current_index = match,
+            .name = role.name,
+        };
+        written += 1;
+    }
+    return written;
+}
+
+/// Zero-write channel merge plan. Matching is by name and kind; channels that
+/// only exist live are preserved.
+pub fn planChannels(
+    snapshot: Snapshot,
+    current: []const managers.Channel,
+    out: []ChannelPlan,
+) Error!usize {
+    if (out.len < snapshot.channels.len) return error.BufferTooSmall;
+    var written: usize = 0;
+    for (snapshot.channels, 0..) |channel, index| {
+        var match: ?usize = null;
+        for (current, 0..) |existing, current_index| {
+            if (channel.kind != existing.type) continue;
+            if (!optionalNameEqual(channel.name, existing.name)) continue;
+            match = current_index;
+            break;
+        }
+        const action: ChannelAction = if (match) |current_index| blk: {
+            break :blk if (channelEqual(channel, current[current_index])) .unchanged else .update;
+        } else .create;
+        out[written] = .{
+            .action = action,
+            .snapshot_index = index,
+            .current_index = match,
+            .name = channel.name,
+        };
+        written += 1;
+    }
+    return written;
+}
+
+fn roleEqual(snapshot: Role, current: managers.Role) bool {
+    return snapshot.position == (current.position orelse 0) and
+        snapshot.permissions == current.permissions and
+        snapshot.color == (current.color orelse 0);
+}
+
+fn optionalNameEqual(a: ?[]const u8, b: ?[]u8) bool {
+    if (a == null and b == null) return true;
+    if (a == null or b == null) return false;
+    return std.mem.eql(u8, a.?, b.?);
+}
+
+fn channelEqual(snapshot: Channel, current: managers.Channel) bool {
+    if (snapshot.kind != current.type) return false;
+    if (!optionalNameEqual(snapshot.name, current.name)) return false;
+
+    const current_overwrites = current.overwrites orelse &.{};
+    if (snapshot.overwrites.len != current_overwrites.len) return false;
+    for (snapshot.overwrites, 0..) |overwrite, index| {
+        const other = current_overwrites[index];
+        if (overwrite.id != other.id.toU64() or
+            overwrite.kind != other.kind or
+            overwrite.allow != other.allow or
+            overwrite.deny != other.deny) return false;
+    }
+
+    const current_tags = current.tags orelse &.{};
+    if (snapshot.tags.len != current_tags.len) return false;
+    for (snapshot.tags, 0..) |tag, index| {
+        const other = current_tags[index];
+        if (tag.id != other.id.toU64() or tag.moderated != other.moderated) return false;
+        const other_name = other.name orelse "";
+        if (!std.mem.eql(u8, tag.name, other_name)) return false;
+        if (!optionalNameEqual(tag.emoji_name, other.emoji_name)) return false;
+    }
+    return true;
+}
+
 const testing = std.testing;
 
 fn sampleRoles(allocator: std.mem.Allocator) ![]managers.Role {
@@ -565,4 +684,38 @@ test "snapshot build rejects oversized counts" {
         .guild_id = try protocol.Snowflake.parse("1"),
     };
     try testing.expectError(error.TooManyItems, Snapshot.build(allocator, 1, 0, false, &too_many, &.{}));
+}
+
+test "merge plans are zero-write and never delete live rows" {
+    const allocator = testing.allocator;
+    const snapshot_roles = try allocator.alloc(managers.Role, 2);
+    snapshot_roles[0] = .{ .id = try protocol.Snowflake.parse("3"), .guild_id = try protocol.Snowflake.parse("1"), .name = try allocator.dupe(u8, "moderator"), .position = 2, .permissions = 2048 };
+    snapshot_roles[1] = .{ .id = try protocol.Snowflake.parse("4"), .guild_id = try protocol.Snowflake.parse("1"), .name = try allocator.dupe(u8, "new"), .position = 1 };
+    defer {
+        for (snapshot_roles) |*role| role.deinit(allocator);
+        allocator.free(snapshot_roles);
+    }
+
+    var snapshot = try Snapshot.build(allocator, 1, 0, false, snapshot_roles, &.{});
+    defer snapshot.deinit(allocator);
+
+    var current = [_]managers.Role{
+        .{ .id = try protocol.Snowflake.parse("3"), .guild_id = try protocol.Snowflake.parse("1"), .name = try allocator.dupe(u8, "moderator"), .position = 2, .permissions = 4096 },
+        .{ .id = try protocol.Snowflake.parse("9"), .guild_id = try protocol.Snowflake.parse("1"), .name = try allocator.dupe(u8, "external") },
+    };
+    defer for (&current) |*role| role.deinit(allocator);
+
+    var out: [2]RolePlan = undefined;
+    const count = try planRoles(snapshot, &current, &out);
+    try testing.expectEqual(@as(usize, 2), count);
+    try testing.expectEqual(RoleAction.update, out[0].action);
+    try testing.expectEqual(@as(usize, 0), out[0].current_index.?);
+    try testing.expectEqual(RoleAction.create, out[1].action);
+    try testing.expect(out[1].current_index == null);
+
+    var small: [1]RolePlan = undefined;
+    try testing.expectError(error.BufferTooSmall, planRoles(snapshot, &current, &small));
+
+    var channels: [1]ChannelPlan = undefined;
+    try testing.expectEqual(@as(usize, 0), try planChannels(snapshot, &.{}, &channels));
 }
