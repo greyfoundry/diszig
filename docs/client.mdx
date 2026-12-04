@@ -289,6 +289,16 @@ tests and single-worker use. It is not a distributed lock and does not pretend
 file or memory storage provides cross-process transactions; production callers
 provide their own backend.
 
+## Scheduled events
+
+`fetchScheduledEvent(guild, event, with_user_count)` returns an owned
+`Managers.ScheduledEvent` snapshot or null; `createScheduledEvent` and
+`editScheduledEvent` parse the authoritative response, and
+`deleteScheduledEvent` takes the optional audit-log reason. The snapshot keeps
+name, description, start/end timestamps, status/entity kinds, external location
+and user count. `recurrence_rule` stays raw in the protocol model; the facade
+does not invent recurrence semantics.
+
 ## Pagination
 
 `client.pagination.Paginator` is the state half of paginated message controls.
