@@ -29,7 +29,7 @@ does not promise that many members for each class.
 
 | discord.js | Diszig surface | Status | Notes |
 | --- | --- | --- | --- |
-| `Client` (39) | `client.Client` | Partial | init/initFromConfig, run/stop, dispatch worker, cache, REST. No presence, sweepers, shard manager or login loop. |
+| `Client` (39) | `client.Client` | Partial | init/run/stop, cache, audit log, bans, current-user guilds, thread members, default sounds, application emoji, poll end, SKU list, guild vanity/delete, webhook-message fetch/edit, template create-guild. No presence, sweepers or shard manager. |
 | `ClientUser` (11) | `fetchCurrentUser` | Different | Owned snapshot; no editable self presence. |
 | `User` (33) | `Managers.User` | Partial | id, username, global name, bot; no banner/accent/flags accessors beyond raw models. |
 | `Guild` (100) | `Managers.Guild` + facade | Partial | fetch/edit/leave, roles, channels, emoji/soundboard/stickers/templates/scheduled events; no audit-log, automod, onboarding, welcome-screen, widget, integration or prune helpers. |
@@ -48,7 +48,7 @@ does not promise that many members for each class.
 | `GuildScheduledEvent` (58) | `Managers.ScheduledEvent` | Partial | fetch/create/edit/delete; no user list/exception management facade. |
 | `Application`/`ClientApplication` (15/31) | `Managers.Application` | Partial | current application snapshot; no team/install/OAuth2 flow facade. |
 | `GuildTemplate` (20) | `Managers.GuildTemplate` | Partial | public get/create/delete; no sync/edit. |
-| `SKU`/`Entitlement`/`Subscription` (6/19/13) | `Managers.Entitlement`/`Subscription` | Partial | entitlement fetch/consume, subscription fetch; no SKU list model. |
+| `SKU`/`Entitlement`/`Subscription` (6/19/13) | `Managers.Sku`/`Entitlement`/`Subscription` | Partial | SKU list, entitlement fetch/consume, subscription fetch; no SKU edit. |
 | `ThreadChannel` (47) | `Managers.Channel` + thread helpers | Partial | start/from-message/join/leave/archive; no member list/pagination facade. |
 | `SoundboardSound` (14) | `Managers.SoundboardSound` | Partial | list/fetch/create/edit/delete/send; no default-sounds list facade. |
 | `VoiceState` (24) | gateway events | Different | Typed event model; no client-side voice state manager. |
@@ -71,9 +71,15 @@ that conflict with Diszig's explicit, allocator-owned design:
 
 ## Verification boundary
 
-This page is a capability map, not a claim of member-level completeness. The
-`zig build check` documentation gate verifies that documented members exist in
-the compiled examples/snippets; it does not execute against a discord.js
+A member-level audit of 28 core classes (797 unique members, overloads
+collapsed) records 390 implemented, 254 different-explicit, 153 external and 0
+missing. "External" covers client-runtime cache/manager/presence/voice-adapter
+members that a server SDK does not emulate; "different-explicit" means the
+capability exists as an explicit REST/snapshot function instead of a class
+member exactly matching discord.js.
+
+The `zig build check` documentation gate verifies that documented members exist
+in the compiled examples/snippets; it does not execute against a discord.js
 runtime. Paired differential fixtures still require the reference runtime.
 
 See [Coverage](/coverage), [Project status](/status) and
