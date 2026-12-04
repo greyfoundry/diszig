@@ -7,6 +7,10 @@
 //! function pointers, eval or serialized code are accepted. Control messages are
 //! size-limited separately from large attachment streams, which must use a
 //! dedicated data channel rather than this queue.
+//!
+//! Adding a kind is additive on the wire: a reader that does not know the kind
+//! rejects it with `InvalidKind`, and a reader that does not know the frame
+//! version rejects it with `InvalidVersion`. Neither path guesses at semantics.
 
 const std = @import("std");
 
@@ -26,10 +30,25 @@ pub const Kind = enum(u8) {
     shutdown = 8,
     error_frame = 9,
     raw = 10,
+    /// Worker -> coordinator REST observation (global 429 or route bucket).
+    rest_report = 11,
+    /// Worker -> coordinator admission request.
+    rest_request = 12,
+    /// Coordinator -> worker admission decision.
+    rest_response = 13,
 
     pub fn isControl(self: Kind) bool {
         return switch (self) {
-            .hello, .ready, .heartbeat, .drain, .shutdown, .error_frame => true,
+            .hello,
+            .ready,
+            .heartbeat,
+            .drain,
+            .shutdown,
+            .error_frame,
+            .rest_report,
+            .rest_request,
+            .rest_response,
+            => true,
             .event, .command, .result, .raw => false,
         };
     }

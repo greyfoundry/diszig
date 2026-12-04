@@ -10,6 +10,7 @@ pub const ipc = @import("ipc.zig");
 pub const native = @import("native.zig");
 pub const ownership = @import("ownership.zig");
 pub const rest_coordinator = @import("rest_coordinator.zig");
+pub const rest_sync = @import("rest_sync.zig");
 pub const supervisor = @import("supervisor.zig");
 pub const worker = @import("worker.zig");
 
