@@ -360,6 +360,11 @@ characters. An optional wall-clock `expires_at_ms` makes `handle` return
 acknowledges exactly once after `handle` succeeds; the paginator never ACKs,
 edits a message or extends an expired interaction token by itself.
 
+`pagination.Lazy` adds a bounded page cache over a caller-supplied loader. The
+loader returns owned bytes; cached pages are reused, the oldest slot is evicted
+when full, and `get` rejects out-of-range pages. Callers serialize rapid clicks;
+the cache does not spawn work or ACK interactions.
+
 ## Music queue core
 
 `client.queue.Queue` is a bounded, owned FIFO of `Track` metadata

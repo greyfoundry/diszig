@@ -19,6 +19,7 @@ pub const Error = error{
     InvalidCustomId,
     BufferTooSmall,
     ExpiredToken,
+    OutOfMemory,
 };
 
 pub const Action = enum {
@@ -156,6 +157,73 @@ pub fn parseId(custom_id: []const u8) Error!ParsedId {
     return .{ .owner_id = owner_id, .token = token, .action = action };
 }
 
+pub const PageLoader = *const fn (context: *anyopaque, page: usize) anyerror![]u8;
+
+/// Bounded lazy-page cache over a paginator. The loader returns owned bytes;
+/// the cache owns them until eviction or deinit. Callers serialize rapid
+/// clicks themselves (one load per page at a time).
+pub const Lazy = struct {
+    allocator: std.mem.Allocator,
+    paginator: Paginator,
+    slots: []?CachedPage,
+    cursor: usize = 0,
+    loader: PageLoader,
+    context: *anyopaque,
+
+    pub const CachedPage = struct {
+        page: usize,
+        data: []u8,
+    };
+
+    pub fn init(
+        allocator: std.mem.Allocator,
+        paginator: Paginator,
+        cache_pages: usize,
+        loader: PageLoader,
+        context: *anyopaque,
+    ) Error!Lazy {
+        if (cache_pages == 0) return error.InvalidPageCount;
+        const slots = try allocator.alloc(?CachedPage, cache_pages);
+        @memset(slots, null);
+        return .{
+            .allocator = allocator,
+            .paginator = paginator,
+            .slots = slots,
+            .loader = loader,
+            .context = context,
+        };
+    }
+
+    pub fn deinit(self: *Lazy) void {
+        for (self.slots) |*slot| {
+            if (slot.*) |*cached| self.allocator.free(cached.data);
+            slot.* = null;
+        }
+        self.allocator.free(self.slots);
+        self.* = undefined;
+    }
+
+    /// Returns cached page bytes or loads and caches them. The returned slice
+    /// is borrowed until eviction or deinit.
+    pub fn get(self: *Lazy, page: usize) ![]const u8 {
+        if (page >= self.paginator.page_count) return error.OutOfRange;
+        for (self.slots) |slot| {
+            if (slot) |cached| {
+                if (cached.page == page) return cached.data;
+            }
+        }
+
+        const data = try self.loader(self.context, page);
+        errdefer self.allocator.free(data);
+
+        const index = self.cursor % self.slots.len;
+        if (self.slots[index]) |*cached| self.allocator.free(cached.data);
+        self.slots[index] = .{ .page = page, .data = data };
+        self.cursor +%= 1;
+        return data;
+    }
+};
+
 const testing = std.testing;
 
 fn owner() !Snowflake {
@@ -208,4 +276,29 @@ test "expired controls cannot move the paginator" {
     try testing.expect(paginator.isExpired(2_000));
     try testing.expectError(error.ExpiredToken, paginator.handle("pages", id, try owner(), 2_000));
     try testing.expectEqual(@as(usize, 1), paginator.page);
+}
+const LoaderState = struct { calls: usize = 0 };
+
+fn testLoader(context: *anyopaque, page: usize) anyerror![]u8 {
+    const state: *LoaderState = @ptrCast(@alignCast(context));
+    state.calls += 1;
+    return std.fmt.allocPrint(testing.allocator, "page-{d}", .{page});
+}
+
+test "lazy pages cache and evict within bounds" {
+    var state = LoaderState{};
+    var lazy = try Lazy.init(testing.allocator, try Paginator.init(try owner(), 1, 3, 0), 2, testLoader, &state);
+    defer lazy.deinit();
+
+    try testing.expectEqualStrings("page-0", try lazy.get(0));
+    try testing.expectEqual(@as(usize, 1), state.calls);
+    try testing.expectEqualStrings("page-0", try lazy.get(0));
+    try testing.expectEqual(@as(usize, 1), state.calls);
+
+    _ = try lazy.get(1);
+    _ = try lazy.get(2);
+    try testing.expectEqual(@as(usize, 3), state.calls);
+    _ = try lazy.get(0);
+    try testing.expectEqual(@as(usize, 4), state.calls);
+    try testing.expectError(error.OutOfRange, lazy.get(3));
 }
