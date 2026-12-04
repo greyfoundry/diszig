@@ -1,0 +1,568 @@
+//! Bounded, versioned guild-metadata snapshot.
+//!
+//! The snapshot covers documented reconstructible metadata: role names,
+//! positions, colours and permission bits, plus channel kind/name, overwrites
+//! and forum tags. It deliberately excludes messages, assets and secrets.
+//! Encoding is a versioned little-endian format with explicit bounds, and the
+//! content hash lets a restore plan detect a changed file.
+//!
+//! `incomplete` records that the source cache was missing data; a restore must
+//! not silently treat an incomplete snapshot as complete.
+
+const std = @import("std");
+const protocol = @import("protocol");
+const managers = @import("managers.zig");
+
+pub const schema_version: u16 = 1;
+
+pub const limits = struct {
+    pub const roles: usize = 250;
+    pub const channels: usize = 1000;
+    pub const overwrites: usize = 100;
+    pub const tags: usize = 25;
+    pub const name_bytes: usize = 100;
+};
+
+pub const Error = error{
+    InvalidEncoding,
+    TooManyItems,
+    NameTooLong,
+    BufferTooSmall,
+    OutOfMemory,
+};
+
+pub const Role = struct {
+    name: []u8,
+    position: i64,
+    permissions: u64,
+    color: i64,
+
+    fn deinit(self: *Role, allocator: std.mem.Allocator) void {
+        allocator.free(self.name);
+        self.* = undefined;
+    }
+};
+
+pub const Overwrite = struct {
+    id: u64,
+    kind: u8,
+    allow: u64,
+    deny: u64,
+};
+
+pub const Tag = struct {
+    id: u64,
+    name: []u8,
+    moderated: bool,
+    emoji_name: ?[]u8,
+
+    fn deinit(self: *Tag, allocator: std.mem.Allocator) void {
+        allocator.free(self.name);
+        if (self.emoji_name) |name| allocator.free(name);
+        self.* = undefined;
+    }
+};
+
+pub const Channel = struct {
+    id: u64,
+    guild_id: u64,
+    kind: ?u16,
+    name: ?[]u8,
+    overwrites: []Overwrite,
+    tags: []Tag,
+
+    fn deinit(self: *Channel, allocator: std.mem.Allocator) void {
+        if (self.name) |name| allocator.free(name);
+        allocator.free(self.overwrites);
+        for (self.tags) |*tag| tag.deinit(allocator);
+        allocator.free(self.tags);
+        self.* = undefined;
+    }
+};
+
+pub const Snapshot = struct {
+    schema: u16 = schema_version,
+    guild_id: u64,
+    created_ms: i64,
+    incomplete: bool,
+    roles: []Role,
+    channels: []Channel,
+
+    pub fn deinit(self: *Snapshot, allocator: std.mem.Allocator) void {
+        for (self.roles) |*role| role.deinit(allocator);
+        allocator.free(self.roles);
+        for (self.channels) |*channel| channel.deinit(allocator);
+        allocator.free(self.channels);
+        self.* = undefined;
+    }
+
+    /// Copies cache rows into an owned snapshot. Strings longer than the limit
+    /// are rejected instead of truncated.
+    pub fn build(
+        allocator: std.mem.Allocator,
+        guild_id: u64,
+        created_ms: i64,
+        incomplete: bool,
+        roles: []const managers.Role,
+        channels: []const managers.Channel,
+    ) !Snapshot {
+        if (roles.len > limits.roles or channels.len > limits.channels) return error.TooManyItems;
+
+        const role_slice = try allocator.alloc(Role, roles.len);
+        var role_filled: usize = 0;
+        errdefer {
+            for (role_slice[0..role_filled]) |*role| role.deinit(allocator);
+            allocator.free(role_slice);
+        }
+        for (roles, 0..) |role, index| {
+            const name = role.name orelse "";
+            if (name.len > limits.name_bytes) return error.NameTooLong;
+            role_slice[index] = .{
+                .name = try allocator.dupe(u8, name),
+                .position = role.position orelse 0,
+                .permissions = role.permissions,
+                .color = role.color orelse 0,
+            };
+            role_filled += 1;
+        }
+
+        const channel_slice = try allocator.alloc(Channel, channels.len);
+        var channel_filled: usize = 0;
+        errdefer {
+            for (channel_slice[0..channel_filled]) |*channel| channel.deinit(allocator);
+            allocator.free(channel_slice);
+        }
+        for (channels, 0..) |channel, index| {
+            channel_slice[index] = try copyChannel(allocator, channel);
+            channel_filled += 1;
+        }
+
+        return .{
+            .guild_id = guild_id,
+            .created_ms = created_ms,
+            .incomplete = incomplete,
+            .roles = role_slice,
+            .channels = channel_slice,
+        };
+    }
+
+    /// Encodes into the caller's buffer and returns the used slice.
+    pub fn encode(self: Snapshot, buffer: []u8) Error![]const u8 {
+        if (self.roles.len > limits.roles or self.channels.len > limits.channels) return error.TooManyItems;
+        var writer = std.Io.Writer.fixed(buffer);
+        writeBytes(&writer, "DSZ1") catch return error.BufferTooSmall;
+        try putU16(&writer, self.schema);
+        putByte(&writer, if (self.incomplete) 1 else 0) catch return error.BufferTooSmall;
+        putByte(&writer, 0) catch return error.BufferTooSmall;
+        try putU64(&writer, self.guild_id);
+        try putI64(&writer, self.created_ms);
+        try putU16(&writer, @intCast(self.roles.len));
+        try putU16(&writer, @intCast(self.channels.len));
+
+        for (self.roles) |role| {
+            try putI64(&writer, role.position);
+            try putU64(&writer, role.permissions);
+            try putI64(&writer, role.color);
+            try putString(&writer, role.name);
+        }
+
+        for (self.channels) |channel| {
+            if (channel.overwrites.len > limits.overwrites or channel.tags.len > limits.tags) return error.TooManyItems;
+            try putU64(&writer, channel.id);
+            try putU64(&writer, channel.guild_id);
+            try putU16(&writer, channel.kind orelse 0xFFFF);
+            if (channel.name) |name| {
+                try putString(&writer, name);
+            } else {
+                try putU16(&writer, 0xFFFF);
+            }
+            try putU16(&writer, @intCast(channel.overwrites.len));
+            for (channel.overwrites) |overwrite| {
+                try putU64(&writer, overwrite.id);
+                putByte(&writer, overwrite.kind) catch return error.BufferTooSmall;
+                putByte(&writer, 0) catch return error.BufferTooSmall;
+                try putU64(&writer, overwrite.allow);
+                try putU64(&writer, overwrite.deny);
+            }
+            try putU16(&writer, @intCast(channel.tags.len));
+            for (channel.tags) |tag| {
+                try putU64(&writer, tag.id);
+                try putString(&writer, tag.name);
+                putByte(&writer, if (tag.moderated) 1 else 0) catch return error.BufferTooSmall;
+                if (tag.emoji_name) |name| {
+                    try putString(&writer, name);
+                } else {
+                    try putU16(&writer, 0xFFFF);
+                }
+            }
+        }
+        return writer.buffered();
+    }
+
+    /// Decodes a snapshot, enforcing every bound before allocating.
+    pub fn decode(allocator: std.mem.Allocator, bytes: []const u8) Error!Snapshot {
+        var cursor = Cursor{ .bytes = bytes };
+        const magic = cursor.take(4) catch return error.InvalidEncoding;
+        if (!std.mem.eql(u8, magic, "DSZ1")) return error.InvalidEncoding;
+        const schema = cursor.readU16() catch return error.InvalidEncoding;
+        if (schema != schema_version) return error.InvalidEncoding;
+        const incomplete = cursor.readByte() catch return error.InvalidEncoding;
+        _ = cursor.readByte() catch return error.InvalidEncoding;
+        const guild_id = cursor.readU64() catch return error.InvalidEncoding;
+        const created_ms = cursor.readI64() catch return error.InvalidEncoding;
+        const role_count = cursor.readU16() catch return error.InvalidEncoding;
+        const channel_count = cursor.readU16() catch return error.InvalidEncoding;
+        if (role_count > limits.roles or channel_count > limits.channels) return error.TooManyItems;
+
+        const roles = try allocator.alloc(Role, role_count);
+        var role_filled: usize = 0;
+        errdefer {
+            for (roles[0..role_filled]) |*role| role.deinit(allocator);
+            allocator.free(roles);
+        }
+        for (0..role_count) |index| {
+            const position = cursor.readI64() catch return error.InvalidEncoding;
+            const permissions = cursor.readU64() catch return error.InvalidEncoding;
+            const color = cursor.readI64() catch return error.InvalidEncoding;
+            const name = try cursor.string(allocator);
+            roles[index] = .{
+                .name = name,
+                .position = position,
+                .permissions = permissions,
+                .color = color,
+            };
+            role_filled += 1;
+        }
+
+        const channels = try allocator.alloc(Channel, channel_count);
+        var channel_filled: usize = 0;
+        errdefer {
+            for (channels[0..channel_filled]) |*channel| channel.deinit(allocator);
+            allocator.free(channels);
+        }
+        for (0..channel_count) |index| {
+            channels[index] = try decodeChannel(allocator, &cursor);
+            channel_filled += 1;
+        }
+        if (cursor.pos != bytes.len) return error.InvalidEncoding;
+
+        return .{
+            .schema = schema,
+            .guild_id = guild_id,
+            .created_ms = created_ms,
+            .incomplete = incomplete != 0,
+            .roles = roles,
+            .channels = channels,
+        };
+    }
+};
+
+fn copyChannel(allocator: std.mem.Allocator, channel: managers.Channel) !Channel {
+    if (channel.overwrites != null and channel.overwrites.?.len > limits.overwrites) return error.TooManyItems;
+    if (channel.tags != null and channel.tags.?.len > limits.tags) return error.TooManyItems;
+    var name: ?[]u8 = null;
+    errdefer if (name) |value| allocator.free(value);
+    if (channel.name) |value| {
+        if (value.len > limits.name_bytes) return error.NameTooLong;
+        name = try allocator.dupe(u8, value);
+    }
+
+    const overwrite_count = if (channel.overwrites) |rows| rows.len else 0;
+    const overwrites = try allocator.alloc(Overwrite, overwrite_count);
+    var overwrite_filled: usize = 0;
+    errdefer allocator.free(overwrites);
+    if (channel.overwrites) |rows| {
+        for (rows, 0..) |row, index| {
+            overwrites[index] = .{
+                .id = row.id.toU64(),
+                .kind = row.kind,
+                .allow = row.allow,
+                .deny = row.deny,
+            };
+            overwrite_filled += 1;
+        }
+    }
+
+    const tag_count = if (channel.tags) |rows| rows.len else 0;
+    const tags = try allocator.alloc(Tag, tag_count);
+    var tag_filled: usize = 0;
+    errdefer {
+        for (tags[0..tag_filled]) |*tag| tag.deinit(allocator);
+        allocator.free(tags);
+    }
+    if (channel.tags) |rows| {
+        for (rows, 0..) |row, index| {
+            const tag_name = row.name orelse "";
+            if (tag_name.len > limits.name_bytes) return error.NameTooLong;
+            var tag = Tag{
+                .id = row.id.toU64(),
+                .name = try allocator.dupe(u8, tag_name),
+                .moderated = row.moderated,
+                .emoji_name = null,
+            };
+            errdefer tag.deinit(allocator);
+            if (row.emoji_name) |emoji| {
+                if (emoji.len > limits.name_bytes) return error.NameTooLong;
+                tag.emoji_name = try allocator.dupe(u8, emoji);
+            }
+            tags[index] = tag;
+            tag_filled += 1;
+        }
+    }
+
+    return .{
+        .id = channel.id.toU64(),
+        .guild_id = if (channel.guild_id) |id| id.toU64() else 0,
+        .kind = channel.type,
+        .name = name,
+        .overwrites = overwrites,
+        .tags = tags,
+    };
+}
+
+fn decodeChannel(allocator: std.mem.Allocator, cursor: *Cursor) Error!Channel {
+    const id = cursor.readU64() catch return error.InvalidEncoding;
+    const guild_id = cursor.readU64() catch return error.InvalidEncoding;
+    const kind_raw = cursor.readU16() catch return error.InvalidEncoding;
+    const name = try cursor.optionalString(allocator);
+    errdefer if (name) |value| allocator.free(value);
+    const overwrite_count = cursor.readU16() catch return error.InvalidEncoding;
+    if (overwrite_count > limits.overwrites) return error.TooManyItems;
+    const overwrites = try allocator.alloc(Overwrite, overwrite_count);
+    errdefer allocator.free(overwrites);
+    for (overwrites) |*overwrite| {
+        const overwrite_id = cursor.readU64() catch return error.InvalidEncoding;
+        const kind = cursor.readByte() catch return error.InvalidEncoding;
+        _ = cursor.readByte() catch return error.InvalidEncoding;
+        const allow = cursor.readU64() catch return error.InvalidEncoding;
+        const deny = cursor.readU64() catch return error.InvalidEncoding;
+        overwrite.* = .{
+            .id = overwrite_id,
+            .kind = kind,
+            .allow = allow,
+            .deny = deny,
+        };
+    }
+    const tag_count = cursor.readU16() catch return error.InvalidEncoding;
+    if (tag_count > limits.tags) return error.TooManyItems;
+    const tags = try allocator.alloc(Tag, tag_count);
+    var tag_filled: usize = 0;
+    errdefer {
+        for (tags[0..tag_filled]) |*tag| tag.deinit(allocator);
+        allocator.free(tags);
+    }
+    for (tags) |*tag| {
+        const tag_id = cursor.readU64() catch return error.InvalidEncoding;
+        const tag_name = try cursor.string(allocator);
+        errdefer allocator.free(tag_name);
+        const moderated = cursor.readByte() catch return error.InvalidEncoding;
+        const emoji = try cursor.optionalString(allocator);
+        tag.* = .{
+            .id = tag_id,
+            .name = tag_name,
+            .moderated = moderated != 0,
+            .emoji_name = emoji,
+        };
+        tag_filled += 1;
+    }
+
+    return .{
+        .id = id,
+        .guild_id = guild_id,
+        .kind = if (kind_raw == 0xFFFF) null else kind_raw,
+        .name = name,
+        .overwrites = overwrites,
+        .tags = tags,
+    };
+}
+
+const Cursor = struct {
+    bytes: []const u8,
+    pos: usize = 0,
+
+    fn take(self: *Cursor, len: usize) Error![]const u8 {
+        if (self.pos + len > self.bytes.len) return error.InvalidEncoding;
+        const slice = self.bytes[self.pos .. self.pos + len];
+        self.pos += len;
+        return slice;
+    }
+
+    fn readByte(self: *Cursor) Error!u8 {
+        const slice = try self.take(1);
+        return slice[0];
+    }
+
+    fn readU16(self: *Cursor) Error!u16 {
+        const bytes = try self.take(2);
+        var buffer: [2]u8 = undefined;
+        @memcpy(&buffer, bytes);
+        return std.mem.readInt(u16, &buffer, .little);
+    }
+
+    fn readU64(self: *Cursor) Error!u64 {
+        const bytes = try self.take(8);
+        var buffer: [8]u8 = undefined;
+        @memcpy(&buffer, bytes);
+        return std.mem.readInt(u64, &buffer, .little);
+    }
+
+    fn readI64(self: *Cursor) Error!i64 {
+        const bytes = try self.take(8);
+        var buffer: [8]u8 = undefined;
+        @memcpy(&buffer, bytes);
+        return std.mem.readInt(i64, &buffer, .little);
+    }
+
+    fn string(self: *Cursor, allocator: std.mem.Allocator) Error![]u8 {
+        const len = try self.readU16();
+        if (len == 0xFFFF or len > limits.name_bytes) return error.InvalidEncoding;
+        return allocator.dupe(u8, try self.take(len));
+    }
+
+    fn optionalString(self: *Cursor, allocator: std.mem.Allocator) Error!?[]u8 {
+        const len = try self.readU16();
+        if (len == 0xFFFF) return null;
+        if (len > limits.name_bytes) return error.InvalidEncoding;
+        return try allocator.dupe(u8, try self.take(len));
+    }
+};
+
+fn putByte(writer: *std.Io.Writer, value: u8) std.Io.Writer.Error!void {
+    try writer.writeByte(value);
+}
+
+fn writeBytes(writer: *std.Io.Writer, bytes: []const u8) std.Io.Writer.Error!void {
+    try writer.writeAll(bytes);
+}
+
+fn putU16(writer: *std.Io.Writer, value: u16) Error!void {
+    var buffer: [2]u8 = undefined;
+    std.mem.writeInt(u16, &buffer, value, .little);
+    writer.writeAll(&buffer) catch return error.BufferTooSmall;
+}
+
+fn putU64(writer: *std.Io.Writer, value: u64) Error!void {
+    var buffer: [8]u8 = undefined;
+    std.mem.writeInt(u64, &buffer, value, .little);
+    writer.writeAll(&buffer) catch return error.BufferTooSmall;
+}
+
+fn putI64(writer: *std.Io.Writer, value: i64) Error!void {
+    var buffer: [8]u8 = undefined;
+    std.mem.writeInt(i64, &buffer, value, .little);
+    writer.writeAll(&buffer) catch return error.BufferTooSmall;
+}
+
+fn putString(writer: *std.Io.Writer, value: []const u8) Error!void {
+    if (value.len > limits.name_bytes) return error.NameTooLong;
+    try putU16(writer, @intCast(value.len));
+    writer.writeAll(value) catch return error.BufferTooSmall;
+}
+
+/// SHA-256 of the encoded bytes as lowercase hex, for restore plans.
+pub fn contentHash(bytes: []const u8, out: *[64]u8) void {
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(bytes, &digest, .{});
+    const hex = "0123456789abcdef";
+    for (digest, 0..) |byte, index| {
+        out[index * 2] = hex[byte >> 4];
+        out[index * 2 + 1] = hex[byte & 0x0F];
+    }
+}
+
+const testing = std.testing;
+
+fn sampleRoles(allocator: std.mem.Allocator) ![]managers.Role {
+    const rows = try allocator.alloc(managers.Role, 1);
+    rows[0] = .{
+        .id = try protocol.Snowflake.parse("3"),
+        .guild_id = try protocol.Snowflake.parse("1"),
+        .name = try allocator.dupe(u8, "moderator"),
+        .position = 2,
+        .permissions = 2048,
+        .color = 1,
+    };
+    return rows;
+}
+
+fn sampleChannels(allocator: std.mem.Allocator) ![]managers.Channel {
+    const rows = try allocator.alloc(managers.Channel, 1);
+    rows[0] = .{
+        .id = try protocol.Snowflake.parse("4"),
+        .guild_id = try protocol.Snowflake.parse("1"),
+        .type = 15,
+        .name = try allocator.dupe(u8, "forum"),
+        .overwrites = try allocator.dupe(managers.Overwrite, &.{.{ .id = try protocol.Snowflake.parse("3"), .kind = 0, .allow = 2048, .deny = 0 }}),
+        .tags = try allocator.dupe(managers.ForumTag, &.{.{ .id = try protocol.Snowflake.parse("5"), .name = try allocator.dupe(u8, "bug"), .moderated = true }}),
+    };
+    return rows;
+}
+
+test "snapshot round-trips roles, channels, overwrites and tags" {
+    const allocator = testing.allocator;
+    const roles = try sampleRoles(allocator);
+    defer {
+        for (roles) |*role| role.deinit(allocator);
+        allocator.free(roles);
+    }
+    const channels = try sampleChannels(allocator);
+    defer {
+        for (channels) |*channel| channel.deinit(allocator);
+        allocator.free(channels);
+    }
+
+    var snapshot = try Snapshot.build(allocator, 1, 1000, false, roles, channels);
+    defer snapshot.deinit(allocator);
+
+    var buffer: [4096]u8 = undefined;
+    const bytes = try snapshot.encode(&buffer);
+    var decoded = try Snapshot.decode(allocator, bytes);
+    defer decoded.deinit(allocator);
+
+    try testing.expectEqual(@as(usize, 1), decoded.roles.len);
+    try testing.expectEqualStrings("moderator", decoded.roles[0].name);
+    try testing.expectEqual(@as(usize, 1), decoded.channels.len);
+    try testing.expectEqual(@as(u16, 15), decoded.channels[0].kind.?);
+    try testing.expectEqual(@as(usize, 1), decoded.channels[0].overwrites.len);
+    try testing.expectEqual(@as(usize, 1), decoded.channels[0].tags.len);
+    try testing.expectEqualStrings("bug", decoded.channels[0].tags[0].name);
+}
+
+test "snapshot rejects corruption, wrong versions and bounds" {
+    const allocator = testing.allocator;
+    const roles = try sampleRoles(allocator);
+    defer {
+        for (roles) |*role| role.deinit(allocator);
+        allocator.free(roles);
+    }
+    var snapshot = try Snapshot.build(allocator, 1, 0, true, roles, &.{});
+    defer snapshot.deinit(allocator);
+    var buffer: [4096]u8 = undefined;
+    const bytes = try snapshot.encode(&buffer);
+
+    try testing.expectError(error.InvalidEncoding, Snapshot.decode(allocator, "XXXX"));
+
+    var corrupt: [4096]u8 = undefined;
+    @memcpy(corrupt[0..bytes.len], bytes);
+    corrupt[4] = 9;
+    try testing.expectError(error.InvalidEncoding, Snapshot.decode(allocator, corrupt[0..bytes.len]));
+
+    try testing.expectError(error.InvalidEncoding, Snapshot.decode(allocator, bytes[0 .. bytes.len - 1]));
+
+    var hash: [64]u8 = undefined;
+    contentHash(bytes, &hash);
+    var hash2: [64]u8 = undefined;
+    contentHash(bytes, &hash2);
+    try testing.expectEqualStrings(&hash, &hash2);
+    try testing.expectEqual(@as(usize, 64), hash.len);
+}
+
+test "snapshot build rejects oversized counts" {
+    const allocator = testing.allocator;
+    var too_many: [limits.roles + 1]managers.Role = undefined;
+    for (&too_many) |*role| role.* = .{
+        .id = try protocol.Snowflake.parse("1"),
+        .guild_id = try protocol.Snowflake.parse("1"),
+    };
+    try testing.expectError(error.TooManyItems, Snapshot.build(allocator, 1, 0, false, &too_many, &.{}));
+}
