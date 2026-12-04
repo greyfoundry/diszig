@@ -96,6 +96,56 @@ pub fn writeJson(
     return writer.buffered();
 }
 
+/// Writes a self-contained HTML transcript with a restrictive CSP, no external
+/// assets and escaped message text. The caller supplies the document title.
+pub fn writeHtml(
+    buffer: []u8,
+    messages: []const Message,
+    scope: Scope,
+    options: Options,
+    title: []const u8,
+) (std.Io.Writer.Error || Error)![]const u8 {
+    if (!scope.can_read) return error.Forbidden;
+    if (messages.len > options.max_messages) return error.TooManyMessages;
+
+    const limit = @min(buffer.len, options.max_bytes);
+    var writer = std.Io.Writer.fixed(buffer[0..limit]);
+    writer.writeAll("<!DOCTYPE html><html><head><meta charset=\"utf-8\">") catch return error.OutputTooSmall;
+    writer.writeAll("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">") catch return error.OutputTooSmall;
+    writer.writeAll("<title>") catch return error.OutputTooSmall;
+    writeHtmlEscaped(&writer, title) catch return error.OutputTooSmall;
+    writer.writeAll("</title></head><body><ul>") catch return error.OutputTooSmall;
+    for (messages) |entry| {
+        if (!options.include_deleted and entry.content.get() == null) continue;
+        writer.writeAll("<li><span class=\"author\">") catch return error.OutputTooSmall;
+        if (entry.author_id) |id| {
+            writer.print("{d}", .{id.toU64()}) catch return error.OutputTooSmall;
+        }
+        writer.writeAll("</span> ") catch return error.OutputTooSmall;
+        if (entry.content.get()) |content| {
+            writeHtmlEscaped(&writer, content) catch return error.OutputTooSmall;
+        } else {
+            writer.writeAll("(content unavailable)") catch return error.OutputTooSmall;
+        }
+        writer.writeAll("</li>") catch return error.OutputTooSmall;
+    }
+    writer.writeAll("</ul></body></html>") catch return error.OutputTooSmall;
+    return writer.buffered();
+}
+
+fn writeHtmlEscaped(writer: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
+    for (text) |char| {
+        switch (char) {
+            '&' => try writer.writeAll("&amp;"),
+            '<' => try writer.writeAll("&lt;"),
+            '>' => try writer.writeAll("&gt;"),
+            '"' => try writer.writeAll("&quot;"),
+            '\'' => try writer.writeAll("&#39;"),
+            else => try writer.writeByte(char),
+        }
+    }
+}
+
 const testing = std.testing;
 
 fn message(comptime id: []const u8, comptime author: []const u8, content: ?[]const u8) !Message {
@@ -149,4 +199,20 @@ test "message text is not html escaped here" {
     var buffer: [128]u8 = undefined;
     const text = try writeText(&buffer, &messages, .{ .can_read = true }, .{});
     try testing.expectEqualStrings("[1] 2: <b>x</b>", text);
+}
+test "html export escapes content and sets a restrictive CSP" {
+    const messages = [_]Message{
+        try message("1", "2", "<script>alert(1)</script>"),
+    };
+    var buffer: [1024]u8 = undefined;
+    const html = try writeHtml(&buffer, &messages, .{ .can_read = true }, .{}, "T & T");
+    try testing.expect(std.mem.indexOf(u8, html, "&lt;script&gt;") != null);
+    try testing.expect(std.mem.indexOf(u8, html, "<script>") == null);
+    try testing.expect(std.mem.indexOf(u8, html, "default-src 'none'") != null);
+    try testing.expect(std.mem.indexOf(u8, html, "<title>T &amp; T</title>") != null);
+
+    try testing.expectError(
+        error.Forbidden,
+        writeHtml(&buffer, &messages, .{ .can_read = false }, .{}, "x"),
+    );
 }

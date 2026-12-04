@@ -340,8 +340,11 @@ after verifying channel permissions; otherwise the function returns
 `include_deleted` controls whether messages without content are rendered, and
 the module never fetches messages or bypasses permissions.
 
-Output is JSON or plain text, not HTML. Callers that embed it in a page must
-escape it themselves; the transcript does not claim HTML safety.
+Output is JSON or plain text, not HTML, by default. `writeHtml` produces a
+self-contained document: the same permission scope and bounds, every message
+and the title HTML-escaped, a `default-src 'none'; style-src 'unsafe-inline'`
+CSP, and no external assets or scripts. It does not download or embed
+attachments.
 
 ## Pagination
 
