@@ -1252,6 +1252,7 @@ pub const Client = struct {
             &path_buffer,
             sku_id,
             subscription_id,
+            .{},
         );
         defer response.deinit();
         if (response.status == 404) return null;

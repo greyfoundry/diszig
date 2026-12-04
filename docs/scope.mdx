@@ -107,28 +107,28 @@ dialog or setting certified devices stay external.
 ## Lobbies
 
 Lobby endpoints are documented server HTTP routes used by the Social SDK's
-server-side lobby management. They are retained for a later endpoint batch and
-are not implemented. Development rate limits are 100 requests per 2 hours per
-route.
+server-side lobby management. Route wrappers and shared request/response models are
+implemented; responses remain caller-parsed JSON where a typed parser is not wired.
+Development rate limits are 100 requests per 2 hours per route.
 
 | Route | Disposition |
 | --- | --- |
-| `POST /lobbies` | Retained |
-| `PUT /lobbies` | Retained |
-| `GET /lobbies/{lobby.id}` | Retained |
-| `PATCH /lobbies/{lobby.id}` | Retained |
-| `DELETE /lobbies/{lobby.id}` | Retained |
-| `PUT /lobbies/{lobby.id}/members/{user.id}` | Retained |
-| `POST /lobbies/{lobby.id}/members/bulk` | Retained |
-| `DELETE /lobbies/{lobby.id}/members/{user.id}` | Retained |
-| `DELETE /lobbies/{lobby.id}/members/@me` | Retained |
-| `PATCH /lobbies/{lobby.id}/channel-linking` (link) | Retained |
-| `PATCH /lobbies/{lobby.id}/channel-linking` (unlink) | Retained |
-| `POST /lobbies/{lobby.id}/messages` | Retained |
-| `GET /lobbies/{lobby.id}/messages` | Retained |
-| `PUT /lobbies/{lobby.id}/messages/{message.id}/moderation-metadata` | Retained |
-| `POST /lobbies/{lobby.id}/members/@me/invites` | Retained |
-| `POST /lobbies/{lobby.id}/members/{user.id}/invites` | Retained |
+| `POST /lobbies` | Implemented (wrapped) |
+| `PUT /lobbies` | Implemented (wrapped) |
+| `GET /lobbies/{lobby.id}` | Implemented (wrapped) |
+| `PATCH /lobbies/{lobby.id}` | Implemented (wrapped) |
+| `DELETE /lobbies/{lobby.id}` | Implemented (wrapped) |
+| `PUT /lobbies/{lobby.id}/members/{user.id}` | Implemented (wrapped) |
+| `POST /lobbies/{lobby.id}/members/bulk` | Implemented (wrapped) |
+| `DELETE /lobbies/{lobby.id}/members/{user.id}` | Implemented (wrapped) |
+| `DELETE /lobbies/{lobby.id}/members/@me` | Implemented (wrapped) |
+| `PATCH /lobbies/{lobby.id}/channel-linking` (link) | Implemented (wrapped) |
+| `PATCH /lobbies/{lobby.id}/channel-linking` (unlink) | Implemented (wrapped) |
+| `POST /lobbies/{lobby.id}/messages` | Implemented (wrapped) |
+| `GET /lobbies/{lobby.id}/messages` | Implemented (wrapped) |
+| `PUT /lobbies/{lobby.id}/messages/{message.id}/moderation-metadata` | Implemented (wrapped) |
+| `POST /lobbies/{lobby.id}/members/@me/invites` | Implemented (wrapped) |
+| `POST /lobbies/{lobby.id}/members/{user.id}/invites` | Implemented (wrapped) |
 
 ## Legacy Game SDK
 

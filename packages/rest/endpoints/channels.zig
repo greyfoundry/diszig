@@ -96,8 +96,12 @@ pub fn addRecipient(
     buffer: []u8,
     channel_id: Snowflake,
     user_id: Snowflake,
+    json_body: []const u8,
 ) !client_mod.Response {
-    return client.sendRetry(.PUT, try recipientPath(buffer, channel_id, user_id), .{}, .idempotent, .{});
+    return client.sendRetry(.PUT, try recipientPath(buffer, channel_id, user_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
 }
 
 pub fn removeRecipient(

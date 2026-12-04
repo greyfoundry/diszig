@@ -53,7 +53,7 @@ pub fn subscriptionsPath(buffer: []u8, sku_id: Snowflake, query: Query) ![]const
     return path.done();
 }
 
-pub fn subscriptionPath(buffer: []u8, sku_id: Snowflake, subscription_id: Snowflake) ![]const u8 {
+pub fn subscriptionPath(buffer: []u8, sku_id: Snowflake, subscription_id: Snowflake, query: Query) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
     var id_buffer: [20]u8 = undefined;
@@ -61,6 +61,10 @@ pub fn subscriptionPath(buffer: []u8, sku_id: Snowflake, subscription_id: Snowfl
     try appendId(&path, &id_buffer, sku_id);
     try path.segment("subscriptions");
     try appendId(&path, &id_buffer, subscription_id);
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.user_id) |value| {
+        try q.add("user_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    }
     return path.done();
 }
 
@@ -78,6 +82,7 @@ pub fn getSubscription(
     buffer: []u8,
     sku_id: Snowflake,
     subscription_id: Snowflake,
+    query: Query,
 ) !client_mod.Response {
-    return client.sendRetry(.GET, try subscriptionPath(buffer, sku_id, subscription_id), .{}, .safe, .{});
+    return client.sendRetry(.GET, try subscriptionPath(buffer, sku_id, subscription_id, query), .{}, .safe, .{});
 }

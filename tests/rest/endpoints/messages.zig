@@ -15,6 +15,15 @@ test "message and search paths" {
         "/guilds/3/messages/search?content=a%20b&limit=5",
         try messages.searchPath(&buffer, guild, .{ .content = "a b", .limit = 5 }),
     );
+    try std.testing.expectEqualStrings(
+        "/guilds/3/messages/search?content=a&author_id=2&has=link&pinned=true",
+        try messages.searchPath(&buffer, guild, .{
+            .content = "a",
+            .author_id = try diszig.Snowflake.parse("2"),
+            .has = "link",
+            .pinned = true,
+        }),
+    );
     try std.testing.expectEqual(std.http.Method.POST, messages.create_message.method);
     try std.testing.expectEqual(std.http.Method.PATCH, messages.update_message.method);
     try std.testing.expectEqual(std.http.Method.GET, messages.search_messages.method);

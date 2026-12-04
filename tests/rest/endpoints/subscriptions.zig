@@ -13,5 +13,9 @@ test "subscription paths and query" {
         "/skus/1/subscriptions?limit=5&user_id=3",
         try subs.subscriptionsPath(&buffer, sku, .{ .limit = 5, .user_id = user }),
     );
-    try std.testing.expectEqualStrings("/skus/1/subscriptions/2", try subs.subscriptionPath(&buffer, sku, sub));
+    try std.testing.expectEqualStrings("/skus/1/subscriptions/2", try subs.subscriptionPath(&buffer, sku, sub, .{}));
+    try std.testing.expectEqualStrings(
+        "/skus/1/subscriptions/2?user_id=3",
+        try subs.subscriptionPath(&buffer, sku, sub, .{ .user_id = user }),
+    );
 }

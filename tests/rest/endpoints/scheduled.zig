@@ -36,7 +36,11 @@ test "scheduled event, exception and user paths" {
     );
     try std.testing.expectEqualStrings(
         "/guilds/1/scheduled-events/2/3/users",
-        try scheduled.exceptionUsersPath(&buffer, guild, event, exception),
+        try scheduled.exceptionUsersPath(&buffer, guild, event, exception, .{}),
+    );
+    try std.testing.expectEqualStrings(
+        "/guilds/1/scheduled-events/2/3/users?limit=5&with_member=true",
+        try scheduled.exceptionUsersPath(&buffer, guild, event, exception, .{ .limit = 5, .with_member = true }),
     );
 }
 

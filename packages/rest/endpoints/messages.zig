@@ -93,6 +93,23 @@ pub fn searchPath(buffer: []u8, guild_id: Snowflake, query: SearchQuery) ![]cons
     if (query.sort_by) |value| try q.add("sort_by", value);
     if (query.sort_order) |value| try q.add("sort_order", value);
     if (query.include_nsfw) |value| try q.add("include_nsfw", if (value) "true" else "false");
+    if (query.author_id) |value| try q.add("author_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.author_type) |value| try q.add("author_type", value);
+    if (query.mentions) |value| try q.add("mentions", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.mention_everyone) |value| try q.add("mention_everyone", if (value) "true" else "false");
+    if (query.min_id) |value| try q.add("min_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.max_id) |value| try q.add("max_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.has) |value| try q.add("has", value);
+    if (query.channel_id) |value| try q.add("channel_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.pinned) |value| try q.add("pinned", if (value) "true" else "false");
+    if (query.embed_type) |value| try q.add("embed_type", value);
+    if (query.embed_provider) |value| try q.add("embed_provider", value);
+    if (query.link_hostname) |value| try q.add("link_hostname", value);
+    if (query.attachment_filename) |value| try q.add("attachment_filename", value);
+    if (query.attachment_extension) |value| try q.add("attachment_extension", value);
+    if (query.before) |value| try q.add("before", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.after) |value| try q.add("after", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.around) |value| try q.add("around", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     return path.done();
 }
 
@@ -110,6 +127,23 @@ pub const SearchQuery = struct {
     sort_by: ?[]const u8 = null,
     sort_order: ?[]const u8 = null,
     include_nsfw: ?bool = null,
+    author_id: ?Snowflake = null,
+    author_type: ?[]const u8 = null,
+    mentions: ?Snowflake = null,
+    mention_everyone: ?bool = null,
+    min_id: ?Snowflake = null,
+    max_id: ?Snowflake = null,
+    has: ?[]const u8 = null,
+    channel_id: ?Snowflake = null,
+    pinned: ?bool = null,
+    embed_type: ?[]const u8 = null,
+    embed_provider: ?[]const u8 = null,
+    link_hostname: ?[]const u8 = null,
+    attachment_filename: ?[]const u8 = null,
+    attachment_extension: ?[]const u8 = null,
+    before: ?Snowflake = null,
+    after: ?Snowflake = null,
+    around: ?Snowflake = null,
 };
 
 pub fn listMessages(

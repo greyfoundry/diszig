@@ -187,6 +187,7 @@ pub fn exceptionUsersPath(
     guild_id: Snowflake,
     event_id: Snowflake,
     exception_id: Snowflake,
+    query: UsersQuery,
 ) ![]const u8 {
     var writer = std.Io.Writer.fixed(buffer);
     var path = request.PathBuilder{ .writer = &writer };
@@ -197,6 +198,11 @@ pub fn exceptionUsersPath(
     try appendId(&path, &id_buffer, event_id);
     try appendId(&path, &id_buffer, exception_id);
     try path.segment("users");
+    var q = request.QueryBuilder{ .writer = &writer };
+    if (query.limit) |value| try q.add("limit", std.fmt.bufPrint(&id_buffer, "{d}", .{value}) catch return error.PathTooLong);
+    if (query.with_member) |value| try q.add("with_member", if (value) "true" else "false");
+    if (query.before) |value| try q.add("before", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.after) |value| try q.add("after", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     return path.done();
 }
 
@@ -247,10 +253,11 @@ pub fn getExceptionUsers(
     guild_id: Snowflake,
     event_id: Snowflake,
     exception_id: Snowflake,
+    query: UsersQuery,
 ) !client_mod.Response {
     return client.sendRetry(
         .GET,
-        try exceptionUsersPath(buffer, guild_id, event_id, exception_id),
+        try exceptionUsersPath(buffer, guild_id, event_id, exception_id, query),
         .{},
         .safe,
         .{},
