@@ -720,3 +720,27 @@ test "load rejects a corrupt stored record" {
     _ = try backend.compareAndSwap("apply:bad", null, "NOPE");
     try testing.expectError(error.InvalidEncoding, load(backend, testing.allocator, "apply:bad"));
 }
+test "a crashed running step reconciles through resume without silent success" {
+    var memory = try store.MemoryStore.init(testing.allocator, 4, 64, 512);
+    defer memory.deinit();
+    const backend = memory.backend();
+
+    var plan = Plan.init();
+    try plan.addStep("one", 0, "k1");
+    try plan.addStep("two", 1, "k2");
+    _ = try beginStep(backend, "apply:1", &plan, 0, try persist(backend, "apply:1", &plan, null));
+    const during = (try resumePlan(backend, testing.allocator, "apply:1")).?;
+    try testing.expect(during.next == null);
+    try testing.expect(during.failed == null);
+    try testing.expect(!during.complete);
+
+    var loaded = (try load(backend, testing.allocator, "apply:1")).?;
+    _ = try finishStep(backend, "apply:1", &loaded.plan, 0, .failed, loaded.revision);
+    var failed = (try resumePlan(backend, testing.allocator, "apply:1")).?;
+    try testing.expectEqual(@as(?usize, 0), failed.failed);
+    try testing.expect(failed.next == null);
+    try testing.expectError(
+        error.DependencyNotMet,
+        beginStep(backend, "apply:1", &failed.plan, 1, failed.revision),
+    );
+}

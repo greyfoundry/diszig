@@ -290,6 +290,11 @@ Journal encoding is versioned (`APJ1`), dependency-checked, bounded and rejects
 trailing bytes. The module performs no REST calls and does not remap ids; a
 REST-facing apply layer remains unshipped.
 
+A step left `running` after a crash is reported by `resumePlan` without being
+treated as success; the caller reconciles it with an explicit `failed` or `done`
+transition against the loaded revision. A failed step blocks its dependents, so
+retry policy belongs to the caller (start a new plan) rather than silent retry.
+
 ## Durable storage contract
 
 `client.store.Backend` is the compare-and-swap boundary for durable features
