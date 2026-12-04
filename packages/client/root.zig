@@ -8,6 +8,7 @@ pub const collector = @import("collector.zig");
 pub const giveaway = @import("giveaway.zig");
 pub const pagination = @import("pagination.zig");
 pub const store = @import("store.zig");
+pub const transcript = @import("transcript.zig");
 pub const commands = @import("commands.zig");
 pub const managers = @import("managers.zig");
 pub const voice = @import("voice.zig");
