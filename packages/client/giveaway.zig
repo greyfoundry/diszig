@@ -1,0 +1,143 @@
+//! Unbiased, distinct giveaway winner selection.
+//!
+//! Production callers pass `std.crypto.random`; tests inject a seeded
+//! `std.Random.DefaultPrng`. Selection uses rejection sampling over the u64
+//! weight range (`uintLessThan`), not modulo, so the distribution is not
+//! biased. Entrants with zero weight are rejected instead of silently ignored.
+//!
+//! The caller owns eligibility: build the entrant list from the roles, account
+//! age or other rules the giveaway documents, and persist the returned winners
+//! before announcing them. This module performs no I/O and keeps no state.
+
+const std = @import("std");
+const protocol = @import("protocol");
+
+const Snowflake = protocol.Snowflake;
+
+pub const Error = error{
+    NoEntrants,
+    ZeroWeight,
+    WeightOverflow,
+};
+
+pub const Entrant = struct {
+    user_id: Snowflake,
+    /// Relative weight. Every entrant must be at least 1.
+    weight: u64 = 1,
+};
+
+/// Selects up to `out.len` distinct winners. Returns the number written;
+/// asking for more winners than entrants returns all entrants in random order.
+/// The random source must be cryptographically secure in production.
+pub fn selectWinners(
+    allocator: std.mem.Allocator,
+    entrants: []const Entrant,
+    out: []Snowflake,
+    random: std.Random,
+) !usize {
+    if (entrants.len == 0) return error.NoEntrants;
+
+    var total: u64 = 0;
+    for (entrants) |entrant| {
+        if (entrant.weight == 0) return error.ZeroWeight;
+        total = std.math.add(u64, total, entrant.weight) catch return error.WeightOverflow;
+    }
+
+    const count = @min(out.len, entrants.len);
+    if (count == 0) return 0;
+
+    const indices = try allocator.alloc(usize, entrants.len);
+    defer allocator.free(indices);
+    for (indices, 0..) |*index, position| index.* = position;
+
+    var remaining_weight = total;
+    var remaining_count = entrants.len;
+    for (0..count) |slot| {
+        const target = random.uintLessThan(u64, remaining_weight);
+        var cumulative: u64 = 0;
+        var chosen: usize = 0;
+        for (indices[0..remaining_count], 0..) |entrant_index, position| {
+            cumulative += entrants[entrant_index].weight;
+            if (target < cumulative) {
+                chosen = position;
+                break;
+            }
+        }
+
+        out[slot] = entrants[indices[chosen]].user_id;
+        remaining_weight -= entrants[indices[chosen]].weight;
+        std.mem.swap(usize, &indices[chosen], &indices[remaining_count - 1]);
+        remaining_count -= 1;
+    }
+    return count;
+}
+
+const testing = std.testing;
+
+test "a single entrant always wins" {
+    var prng = std.Random.DefaultPrng.init(1);
+    const one = try Snowflake.parse("1");
+    var out: [1]Snowflake = undefined;
+    const count = try selectWinners(testing.allocator, &.{.{ .user_id = one }}, &out, prng.random());
+    try testing.expectEqual(@as(usize, 1), count);
+    try testing.expectEqual(one.toU64(), out[0].toU64());
+}
+
+test "seeded selection is deterministic and distinct" {
+    var prng = std.Random.DefaultPrng.init(0xC0FFEE);
+    const random = prng.random();
+
+    const entrants = [_]Entrant{
+        .{ .user_id = try Snowflake.parse("1"), .weight = 1 },
+        .{ .user_id = try Snowflake.parse("2"), .weight = 1 },
+        .{ .user_id = try Snowflake.parse("3"), .weight = 1 },
+        .{ .user_id = try Snowflake.parse("4"), .weight = 1 },
+    };
+    var first: [3]Snowflake = undefined;
+    var second: [3]Snowflake = undefined;
+    const first_count = try selectWinners(testing.allocator, &entrants, &first, random);
+    try testing.expectEqual(@as(usize, 3), first_count);
+
+    var replay = std.Random.DefaultPrng.init(0xC0FFEE);
+    const replay_count = try selectWinners(testing.allocator, &entrants, &second, replay.random());
+    try testing.expectEqual(first_count, replay_count);
+    for (first, second) |a, b| try testing.expectEqual(a.toU64(), b.toU64());
+
+    try testing.expect(first[0].toU64() != first[1].toU64());
+    try testing.expect(first[0].toU64() != first[2].toU64());
+    try testing.expect(first[1].toU64() != first[2].toU64());
+}
+
+test "winner count clamps and every winner is an entrant" {
+    var prng = std.Random.DefaultPrng.init(7);
+    const entrants = [_]Entrant{
+        .{ .user_id = try Snowflake.parse("10"), .weight = 5 },
+        .{ .user_id = try Snowflake.parse("20"), .weight = 1 },
+    };
+    var out: [4]Snowflake = undefined;
+    const count = try selectWinners(testing.allocator, &entrants, &out, prng.random());
+    try testing.expectEqual(@as(usize, 2), count);
+    for (out[0..count]) |winner| {
+        try testing.expect(winner.toU64() == 10 or winner.toU64() == 20);
+    }
+    try testing.expect(out[0].toU64() != out[1].toU64());
+}
+
+test "zero weight and overflow are explicit" {
+    var prng = std.Random.DefaultPrng.init(3);
+    var out: [1]Snowflake = undefined;
+    try testing.expectError(
+        error.ZeroWeight,
+        selectWinners(testing.allocator, &.{.{ .user_id = try Snowflake.parse("1"), .weight = 0 }}, &out, prng.random()),
+    );
+    try testing.expectError(
+        error.NoEntrants,
+        selectWinners(testing.allocator, &.{}, &out, prng.random()),
+    );
+
+    const heavy = [_]Entrant{
+        .{ .user_id = try Snowflake.parse("1"), .weight = std.math.maxInt(u64) },
+        .{ .user_id = try Snowflake.parse("2"), .weight = 2 },
+    };
+    try testing.expectError(error.WeightOverflow, selectWinners(testing.allocator, &heavy, &out, prng.random()));
+}

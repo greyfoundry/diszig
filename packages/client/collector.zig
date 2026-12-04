@@ -194,6 +194,15 @@ pub fn decodeReaction(
     return gateway.events.reactions.decode(allocator, entry.name, entry.payload, max_bytes);
 }
 
+/// Decodes a retained interaction event, or null for other event names.
+pub fn decodeInteraction(
+    allocator: std.mem.Allocator,
+    entry: Entry,
+    max_bytes: usize,
+) !?gateway.events.interactions.Event {
+    return gateway.events.interactions.decode(allocator, entry.name, entry.payload, max_bytes);
+}
+
 fn onlyMessages(_: *const anyopaque, name: []const u8, _: []const u8) bool {
     return std.mem.startsWith(u8, name, "MESSAGE_");
 }
@@ -309,4 +318,24 @@ test "collector message and reaction adapters decode retained entries" {
     try testing.expectEqualStrings("hi", message.create.content.get().?);
     const reaction = (try decodeReaction(arena.allocator(), collector.entries()[1], 4096)) orelse return error.MissingReactionEvent;
     try testing.expectEqualStrings("x", reaction.add.emoji.name.?);
+}
+
+test "collector interaction adapter decodes retained interactions" {
+    var collector = try Collector.init(testing.allocator, .{ .max_items = 1 }, 0);
+    defer collector.deinit();
+    collector.setFilter(acceptAll, null);
+    try testing.expectEqual(
+        PushResult.collected,
+        try collector.push(
+            "INTERACTION_CREATE",
+            11,
+            "{\"op\":0,\"t\":\"INTERACTION_CREATE\",\"s\":11,\"d\":{\"id\":\"1\",\"application_id\":\"2\",\"type\":2,\"token\":\"t\",\"version\":1,\"data\":{\"name\":\"ping\"}}}",
+            0,
+        ),
+    );
+
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const event = (try decodeInteraction(arena.allocator(), collector.entries()[0], 4096)) orelse return error.MissingInteraction;
+    try testing.expectEqual(@as(u8, 2), @backingInt(event.create.type.known().?));
 }
