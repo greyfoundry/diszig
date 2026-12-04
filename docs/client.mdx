@@ -177,10 +177,19 @@ source-guild structure stays inside the parsed response and is not retained.
 
 `listGuildSounds` returns an owned `client.Managers.SoundboardSounds` container
 (free it with `deinit`), `fetchGuildSound` returns one owned sound or null, and
-`sendSound` posts the documented `/send-soundboard-sound` body with an optional
-source guild id. Sound data is not cached. Sending is non-idempotent and is
-never retried automatically after a transport error; Discord still enforces the
-voice-channel and permission checks.
+`createGuildSound`/`editGuildSound`/`deleteGuildSound` perform the documented
+management writes with an optional audit-log reason. `sendSound` posts the
+documented `/send-soundboard-sound` body with an optional source guild id. Sound
+data is not cached. Sending is non-idempotent and is never retried
+automatically after a transport error; Discord still enforces the voice-channel
+and permission checks.
+
+## Stickers
+
+`fetchGuildSticker` returns an owned `Managers.Sticker` snapshot or null and
+`listGuildStickers` returns an owned `Managers.Stickers` list. Names, tags,
+description, kind/format, availability, guild and uploader id are retained;
+sticker create/delete are not exposed by the facade.
 
 ## Emoji
 
@@ -305,8 +314,11 @@ and `erase` takes the same expectation. Conflicts are explicit
 `error.Conflict`; missing keys are `error.NotFound`.
 
 `client.store.MemoryStore` is a bounded, single-process implementation for
-tests and single-worker use. It is not a distributed lock and does not pretend
-file or memory storage provides cross-process transactions; production callers
+tests and single-worker use. `client.store.FileStore` is a CRC-framed,
+append-only journal backend (`DSZJ`) for one worker per path: it replays on
+open, truncates a torn final record, rejects a corrupt middle record, and
+enforces key/value/journal bounds. It has no file lock or compaction, so it is
+not a distributed lock or cross-process CAS; production multi-worker callers
 provide their own backend.
 
 ## Webhooks
@@ -318,9 +330,11 @@ log. `has_token` reports whether the response carried one.
 
 `executeWebhook(..., wait, thread_id)` posts the caller's JSON; with
 `wait = true` it decodes the created message, otherwise it returns null.
-`deleteWebhook` takes an optional audit-log reason and
-`deleteWebhookWithToken` deletes with the token credential. Execute is
-non-idempotent and is never retried automatically after a transport error.
+`createWebhook` and `editWebhook` create/update the webhook and return an owned
+snapshot (the token is not retained), `deleteWebhook` takes an optional
+audit-log reason and `deleteWebhookWithToken` deletes with the token credential.
+Execute is non-idempotent and is never retried automatically after a transport
+error.
 
 ## Scheduled events
 
@@ -356,6 +370,10 @@ return `error.DestructiveNotAuthorized` unless the caller passes an explicit
 `allow_destructive = true`. Even then they only report removals; nothing is
 deleted by this module.
 
+`buildRemap` turns snapshot indices into created ids without allocating: pass a
+caller buffer sized `roles + channels`; `resolveRole`/`resolveChannel` return
+`error.Unmapped` for a null or out-of-range mapping instead of id 0.
+
 ## Transcripts
 
 `client.transcript.writeText` and `writeJson` render a bounded transcript from
@@ -390,8 +408,10 @@ edits a message or extends an expired interaction token by itself.
 
 `invalidate()` rotates the token and closes the window immediately so stale controls cannot edit a message the application no longer owns. `pagination.Lazy` adds a bounded page cache over a caller-supplied loader. The
 loader returns owned bytes; cached pages are reused, the oldest slot is evicted
-when full, and `get` rejects out-of-range pages. Callers serialize rapid clicks;
-the cache does not spawn work or ACK interactions.
+when full, and `get` rejects out-of-range pages. A `Gate` plus `getGated`
+reject a second rapid click with `error.Busy` instead of starting a concurrent
+load; the gate is a single-threaded flag, releases on every exit path, and the
+caller still ACKs each click exactly once.
 
 ## Music queue core
 
@@ -418,8 +438,12 @@ path. The sink context stays caller-owned.
 
 `client.giveaway_lifecycle.Lifecycle` persists the durable half of a giveaway:
 state (`scheduled`, `running`, `paused`, `ended`, `canceled`), a wall-clock
-deadline, paused remaining time and distinct winners. `start/pause/unpause/cancel/end` reject invalid transitions without changing state, `isDue` checks
-the durable deadline, and `encode/decode` use a versioned little-endian format.
+deadline, paused remaining time and distinct winners. `start`,
+`pause(now_ms)`, `unpause(now_ms)`, `cancel(now_ms)`, `end(now_ms)` and
+`markAnnounced(now_ms)` reject invalid transitions without changing state,
+`isDue` checks the durable deadline, and `encode/decode` use a versioned
+little-endian format. Records are `GW2` with a bounded audit trail (newest 32
+transitions); `GW1` records still decode with an empty audit.
 
 `persist` writes through the CAS backend with the revision the caller loaded, so
 two workers cannot both apply the same transition; the loser gets

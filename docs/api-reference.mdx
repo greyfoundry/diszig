@@ -87,7 +87,8 @@ Fetch helpers that return a cached row or a REST result:
 | `fetchUser`, `fetchCurrentUser`, `fetchMember`, `fetchGuild`, `fetchChannel`, `fetchMessage` | Take `diszig.client.client.FetchOptions{ cache: bool = true, force: bool = false }`; a `404` returns null |
 | `createDm` | Opens and caches a DM channel; it never sends a message |
 | `fetchRole`, `fetchBan` | One owned row or null |
-| `fetchGuildEmoji`, `fetchGuildSound` | One owned snapshot or null |
+| `fetchGuildEmoji`, `fetchGuildSound`, `fetchGuildSticker` | One owned snapshot or null |
+| `listGuildSounds`, `listGuildStickers` | One owned list; free with `deinit` |
 | `getPublicTemplate`, `fetchScheduledEvent` | One owned snapshot or null |
 | `fetchWebhook`, `fetchWebhookWithToken` | One owned snapshot or null; the token is a path-only credential and is not retained |
 | `fetchSubscription`, `fetchEntitlement` | One owned snapshot or null; unknown status/kind stays null instead of failing the whole parse |
@@ -101,10 +102,10 @@ Mutating helpers, grouped by resource:
 | Channels and threads | `editChannel`, `deleteChannel`, `moveChannels`, `startThread`, `createThreadFromMessage`, `joinThread`, `leaveThread`, `setThreadArchived`, `setForumTags` |
 | Members | `addMemberRole`, `removeMemberRole`, `kickMember`, `banMember`, `unbanMember`, `timeoutMember` |
 | Guilds and roles | `editGuild`, `leaveGuild`, `createRole`, `editRole`, `deleteRole` |
-| Emoji and soundboard | `createGuildEmoji`, `deleteGuildEmoji`, `sendSound` |
+| Emoji and soundboard | `createGuildEmoji`, `deleteGuildEmoji`, `createGuildSound`, `editGuildSound`, `deleteGuildSound`, `sendSound` |
 | Templates | `createGuildTemplate`, `deleteGuildTemplate` |
 | Entitlements and scheduled events | `consumeEntitlement`, `createScheduledEvent`, `editScheduledEvent`, `deleteScheduledEvent` |
-| Webhooks | `executeWebhook`, `deleteWebhook`, `deleteWebhookWithToken` |
+| Webhooks | `createWebhook`, `editWebhook`, `executeWebhook`, `deleteWebhook`, `deleteWebhookWithToken` |
 
 A delete tombstones a cached row where the facade owns one. Writes that Discord
 does not define as idempotent are not retried automatically after an ambiguous
@@ -162,6 +163,7 @@ There is no `await` helper: the owner pumps events and consumes retained entries
 | `Paginator.handle(prefix, custom_id, actor_id, now_ms)` | Rejects `NotOwner`, `InvalidCustomId`, `StaleToken` and expired tokens before moving |
 | `Paginator.invalidate` | Rotates the token and closes the window |
 | `pagination.Lazy.init`, `get`, `deinit` | Bounded page cache over `pagination.PageLoader`; returns owned bytes until eviction or deinit |
+| `pagination.Gate{ tryBegin, end }`, `Lazy.getGated` | Single-threaded rapid-click guard; a second click returns `error.Busy` without calling the loader |
 
 The paginator never acknowledges an interaction, edits a message or extends an
 expired token. `Lazy` does not spawn work; callers serialize rapid clicks.
@@ -197,6 +199,7 @@ kind/name/overwrites/forum tags). Messages, assets and secrets are excluded.
 | `snapshot.planRoles(snapshot, current, out)` | Zero-write `create`/`update`/`unchanged` plan matched by role name |
 | `snapshot.planChannels(snapshot, current, out)` | Zero-write plan matched by channel name and kind |
 | `snapshot.planRoleRemovals`, `snapshot.planChannelRemovals` | Report removals only when `allow_destructive = true`; otherwise `error.DestructiveNotAuthorized` |
+| `snapshot.buildRemap`, `Remap.resolveRole`, `resolveChannel` | Caller-buffer index-to-created-id mapping; unmapped/out-of-range returns `error.Unmapped` |
 
 Normal merge plans never report deletions: live rows absent from the snapshot
 are preserved. Plan rows carry `snapshot_index` and `current_index` so a later
@@ -216,6 +219,7 @@ caller buffer; this module deletes nothing.
 | `Backend.compareAndSwap(key, expected, value)` | Succeeds only on a matching revision (null means create-only); returns the new revision |
 | `Backend.erase(key, expected)` | Same optimistic expectation |
 | `store.MemoryStore.init`, `deinit`, `backend` | Bounded, single-process test/single-worker backend |
+| `store.FileStore.init`, `deinit`, `backend`, `Options`, `FsyncPolicy` | CRC-framed append-only journal for one worker per path; replays, truncates a torn tail, rejects a corrupt middle, bounds the journal |
 
 Conflicts are `error.Conflict` and missing keys are `error.NotFound`. A memory or
 file backend is not a distributed lock; production callers supply their own and
@@ -252,9 +256,9 @@ Selection lives in `diszig.client.giveaway`; the durable lifecycle lives in
 | `giveaway.Entrant{ user_id, weight }` | Relative weight, at least 1 |
 | `giveaway.encodeButtonEntry`, `giveaway.parseButtonEntry` | Bounded `<prefix>:enter:<token>` entry id so stale buttons cannot enter a newer draw |
 | `giveaway.reactionAllowed`, `giveaway.parseReactionEntry` | Exact emoji match over a bounded allowlist (`max_reaction_allowlist = 32`) |
-| `giveaway_lifecycle.Lifecycle.start`, `pause`, `unpause`, `cancel`, `end` | `scheduled`, `running`, `paused`, `ended`, `canceled`; invalid transitions change nothing |
-| `Lifecycle.isDue`, `remainingMs`, `addWinner`, `markAnnounced` | Wall-clock deadline, paused remainder, distinct winners and single-announcement bookkeeping |
-| `Lifecycle.encode`, `Lifecycle.decode`, `giveaway_lifecycle.max_winners` | Versioned little-endian record; at most 25 winners |
+| `giveaway_lifecycle.Lifecycle.start`, `pause(now)`, `unpause(now)`, `cancel(now)`, `end(now)` | `scheduled`, `running`, `paused`, `ended`, `canceled`; invalid transitions change nothing |
+| `Lifecycle.isDue`, `remainingMs`, `addWinner`, `markAnnounced(now)` | Wall-clock deadline, paused remainder, distinct winners, single-announcement bookkeeping and a bounded audit trail |
+| `Lifecycle.encode`, `Lifecycle.decode`, `giveaway_lifecycle.max_winners` | `GW2` versioned little-endian record (newest 32 transitions); `GW1` still decodes with empty audit; at most 25 winners |
 | `giveaway_lifecycle.load`, `giveaway_lifecycle.persist`, `giveaway_lifecycle.recover` | CAS reads/writes and `Recovery{ lifecycle, revision, needs_announcement }` |
 
 `persist` writes with the revision the caller loaded, so two workers cannot both
