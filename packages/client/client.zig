@@ -1095,6 +1095,88 @@ pub const Client = struct {
         return value;
     }
 
+    /// Fetches a guild sticker as an owned snapshot. A missing sticker returns
+    /// null; a response whose id differs from the request is rejected.
+    pub fn fetchGuildSticker(
+        self: *Client,
+        guild_id: Snowflake,
+        sticker_id: Snowflake,
+    ) !?managers_mod.Sticker {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.stickers.getGuildSticker(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            sticker_id,
+        );
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.stickerFromBody(response.body, sticker_id);
+    }
+
+    /// Lists guild stickers as an owned snapshot list. The caller owns the
+    /// result and must call `deinit`.
+    pub fn listGuildStickers(self: *Client, guild_id: Snowflake) !managers_mod.Stickers {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.stickers.listGuildStickers(&self.rest, &path_buffer, guild_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            []const protocol.models.guilds.GuildStickerResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.Sticker, parsed.value.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value, 0..) |wire, index| {
+            items[index] = try self.stickerFromWire(wire);
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    fn stickerFromBody(self: *Client, body: []const u8, expected: Snowflake) !managers_mod.Sticker {
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildStickerResponse,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != expected.toU64()) return error.MismatchedSticker;
+        return try self.stickerFromWire(parsed.value);
+    }
+
+    fn stickerFromWire(
+        self: *Client,
+        wire: protocol.models.guilds.GuildStickerResponse,
+    ) !managers_mod.Sticker {
+        var value = managers_mod.Sticker{
+            .id = wire.id,
+            .guild_id = wire.guild_id,
+            .kind = @backingInt(wire.type),
+            .format = @backingInt(wire.format_type),
+            .available = wire.available,
+            .user_id = if (wire.user) |user| user.id else null,
+        };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, wire.name);
+        value.tags = try self.allocator.dupe(u8, wire.tags);
+        if (wire.description) |description| {
+            value.description = try self.allocator.dupe(u8, description);
+        }
+        return value;
+    }
+
     /// Lists guild soundboard sounds as an owned snapshot list.
     pub fn listGuildSounds(self: *Client, guild_id: Snowflake) !managers_mod.SoundboardSounds {
         var path_buffer: [128]u8 = undefined;
@@ -1134,15 +1216,85 @@ pub const Client = struct {
         defer response.deinit();
         if (response.status == 404) return null;
         if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.soundFromBody(response.body, sound_id);
+    }
 
+    /// Creates a guild soundboard sound from the caller's JSON body.
+    pub fn createGuildSound(
+        self: *Client,
+        guild_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.SoundboardSound {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.soundboard.createSound(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.soundFromBody(response.body, null);
+    }
+
+    /// Edits a guild soundboard sound and returns the authoritative snapshot.
+    pub fn editGuildSound(
+        self: *Client,
+        guild_id: Snowflake,
+        sound_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.SoundboardSound {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.soundboard.patchSound(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            sound_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.soundFromBody(response.body, sound_id);
+    }
+
+    /// Deletes a guild soundboard sound.
+    pub fn deleteGuildSound(
+        self: *Client,
+        guild_id: Snowflake,
+        sound_id: Snowflake,
+        reason: ?[]const u8,
+    ) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.soundboard.deleteSound(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            sound_id,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    fn soundFromBody(
+        self: *Client,
+        body: []const u8,
+        expected: ?Snowflake,
+    ) !managers_mod.SoundboardSound {
         var parsed = try std.json.parseFromSlice(
             protocol.models.voice_control.SoundboardSoundResponse,
             self.allocator,
-            response.body,
+            body,
             .{ .ignore_unknown_fields = true },
         );
         defer parsed.deinit();
-        if (parsed.value.sound_id.toU64() != sound_id.toU64()) return error.MismatchedSound;
+        if (expected) |id| {
+            if (parsed.value.sound_id.toU64() != id.toU64()) return error.MismatchedSound;
+        }
         return try self.soundFromWire(parsed.value);
     }
 
@@ -1605,7 +1757,48 @@ pub const Client = struct {
         if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
     }
 
-    fn webhookFromBody(self: *Client, body: []const u8, expected: Snowflake) !managers_mod.Webhook {
+    /// Creates a channel webhook from the caller's JSON body. A token in the
+    /// response is flagged but never retained.
+    pub fn createWebhook(
+        self: *Client,
+        channel_id: Snowflake,
+        json_body: []const u8,
+    ) !managers_mod.Webhook {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.webhooks.createWebhook(
+            &self.rest,
+            &path_buffer,
+            channel_id,
+            json_body,
+            null,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.webhookFromBody(response.body, null);
+    }
+
+    /// Edits a webhook by id with an optional audit-log reason. A token in the
+    /// response is flagged but never retained.
+    pub fn editWebhook(
+        self: *Client,
+        webhook_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.Webhook {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.webhooks.updateWebhook(
+            &self.rest,
+            &path_buffer,
+            webhook_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.webhookFromBody(response.body, webhook_id);
+    }
+
+    fn webhookFromBody(self: *Client, body: []const u8, expected: ?Snowflake) !managers_mod.Webhook {
         var parsed = try std.json.parseFromSlice(
             protocol.models.webhooks.WebhookResponse,
             self.allocator,
@@ -1613,7 +1806,9 @@ pub const Client = struct {
             .{ .ignore_unknown_fields = true },
         );
         defer parsed.deinit();
-        if (parsed.value.id.toU64() != expected.toU64()) return error.MismatchedWebhook;
+        if (expected) |id| {
+            if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedWebhook;
+        }
 
         var value = managers_mod.Webhook{
             .id = parsed.value.id,

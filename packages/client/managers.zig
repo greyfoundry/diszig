@@ -315,6 +315,52 @@ pub const Emoji = struct {
     }
 };
 
+pub const Sticker = struct {
+    id: Snowflake,
+    guild_id: ?Snowflake = null,
+    name: ?[]u8 = null,
+    tags: ?[]u8 = null,
+    description: ?[]u8 = null,
+    /// 1 = standard, 2 = guild. Unknown inbound numbers are retained.
+    kind: ?u8 = null,
+    /// 1 = png, 2 = apng, 3 = lottie, 4 = gif.
+    format: ?u8 = null,
+    available: bool = false,
+    user_id: ?Snowflake = null,
+
+    pub fn clone(self: Sticker, allocator: std.mem.Allocator) !Sticker {
+        var copy = Sticker{
+            .id = self.id,
+            .guild_id = self.guild_id,
+            .kind = self.kind,
+            .format = self.format,
+            .available = self.available,
+            .user_id = self.user_id,
+        };
+        errdefer copy.deinit(allocator);
+        copy.name = try cloneText(allocator, self.name);
+        copy.tags = try cloneText(allocator, self.tags);
+        copy.description = try cloneText(allocator, self.description);
+        return copy;
+    }
+
+    pub fn deinit(self: *Sticker, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        freeText(allocator, &self.tags);
+        freeText(allocator, &self.description);
+        self.* = undefined;
+    }
+};
+
+pub const Stickers = struct {
+    items: []Sticker,
+
+    pub fn deinit(self: Stickers, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
+    }
+};
+
 pub const Ban = struct {
     user_id: Snowflake,
     username: ?[]u8 = null,

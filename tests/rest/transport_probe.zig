@@ -305,6 +305,49 @@ pub fn main(init: std.process.Init) !void {
 
         try facade.sendSound(channel, sound_id, guild);
         try stdout.interface.print("sounds={d}\n", .{list.items.len});
+    } else if (std.mem.eql(u8, mode, "soundboard-manage")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const sound_id = try diszig.Snowflake.parse("8");
+
+        var created = try facade.createGuildSound(guild, "{\"name\":\"bell\"}", "create");
+        defer created.deinit(init.gpa);
+        var edited = try facade.editGuildSound(guild, sound_id, "{\"name\":\"bell2\"}", "edit");
+        defer edited.deinit(init.gpa);
+        if (!std.mem.eql(u8, edited.name.?, "bell2")) return error.SoundNotEdited;
+        try facade.deleteGuildSound(guild, sound_id, "cleanup");
+        try stdout.interface.print("soundboard-manage=ok\n", .{});
+    } else if (std.mem.eql(u8, mode, "stickers")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const sticker_id = try diszig.Snowflake.parse("8");
+
+        var one = (try facade.fetchGuildSticker(guild, sticker_id)) orelse return error.MissingSticker;
+        defer one.deinit(init.gpa);
+        if (!std.mem.eql(u8, one.name.?, "party")) return error.WrongStickerName;
+        if (try facade.fetchGuildSticker(guild, try diszig.Snowflake.parse("9"))) |_| {
+            return error.UnexpectedSticker;
+        }
+
+        var list = try facade.listGuildStickers(guild);
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongStickerCount;
+        if (!std.mem.eql(u8, list.items[0].tags.?, "party")) return error.WrongStickerTags;
+        try stdout.interface.print("sticker={s} stickers={d}\n", .{ one.name.?, list.items.len });
     } else if (std.mem.eql(u8, mode, "emoji")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
@@ -434,6 +477,25 @@ pub fn main(init: std.process.Init) !void {
         try facade.deleteWebhook(webhook_id, "cleanup");
         try facade.deleteWebhookWithToken(webhook_id, token);
         try stdout.interface.print("webhook={s}\n", .{plain.name.?});
+    } else if (std.mem.eql(u8, mode, "webhook-manage")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        const webhook_id = try diszig.Snowflake.parse("16");
+
+        var created = try facade.createWebhook(channel, "{\"name\":\"hook\"}");
+        defer created.deinit(init.gpa);
+        if (created.has_token) return error.UnexpectedToken;
+        var edited = try facade.editWebhook(webhook_id, "{\"name\":\"hook2\"}", "edit");
+        defer edited.deinit(init.gpa);
+        if (!std.mem.eql(u8, edited.name.?, "hook2")) return error.WebhookNotEdited;
+        try stdout.interface.print("webhook-manage={s}\n", .{edited.name.?});
     } else if (std.mem.eql(u8, mode, "scheduled")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

@@ -43,6 +43,12 @@ SOUND_JSON = (
     b'{"name":"bell","sound_id":"8","volume":0.8,"emoji_id":null,"emoji_name":"bell",'
     b'"available":true,"guild_id":"1"}'
 )
+EDITED_SOUND_JSON = SOUND_JSON.replace(b'"name":"bell"', b'"name":"bell2"')
+
+STICKER_JSON = (
+    b'{"id":"8","name":"party","tags":"party","type":2,"format_type":1,'
+    b'"description":null,"available":true,"guild_id":"1","user":null}'
+)
 
 TEMPLATE_JSON = (
     b'{"code":"abc","name":"tpl","description":null,"usage_count":5,'
@@ -93,6 +99,8 @@ WEBHOOK_TOKEN_JSON = (
     b'"avatar":null,"token":"tok"}'
 )
 
+WEBHOOK_EDITED_JSON = WEBHOOK_JSON.replace(b'"name":"hook"', b'"name":"hook2"')
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -141,6 +149,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, ROLE_JSON)
         elif self.path == "/guilds/1/emojis":
             self._send(200, EMOJI_JSON)
+        elif self.path == "/guilds/1/soundboard-sounds":
+            self._send(200, SOUND_JSON)
+        elif self.path == "/channels/2/webhooks":
+            self._send(200, WEBHOOK_JSON)
         elif self.path == "/channels/2/send-soundboard-sound":
             self._send(204)
         elif self.path == "/guilds/1/templates":
@@ -189,6 +201,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             )
         elif self.path == "/guilds/1/roles/3":
             self._send(200, EDITED_ROLE_JSON)
+        elif self.path == "/guilds/1/soundboard-sounds/8":
+            self._send(200, EDITED_SOUND_JSON)
+        elif self.path == "/webhooks/16":
+            self._send(200, WEBHOOK_EDITED_JSON)
         elif self.path == "/guilds/1/scheduled-events/15":
             self._send(200, SCHEDULED_JSON)
         elif self.path == "/guilds/1/channels":
@@ -209,6 +225,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/users/@me/guilds/1",
             "/guilds/1/roles/3",
             "/guilds/1/emojis/8",
+            "/guilds/1/soundboard-sounds/8",
             "/guilds/1/templates/abc",
             "/guilds/1/scheduled-events/15",
             "/webhooks/16",
@@ -284,6 +301,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, b'{"items":[' + SOUND_JSON + b"]}")
         elif self.path == "/guilds/1/soundboard-sounds/8":
             self._send(200, SOUND_JSON)
+        elif self.path == "/guilds/1/stickers/8":
+            self._send(200, STICKER_JSON)
+        elif self.path == "/guilds/1/stickers":
+            self._send(200, b"[" + STICKER_JSON + b"]")
         elif self.path == "/guilds/templates/abc":
             self._send(200, TEMPLATE_JSON)
         elif self.path == "/oauth2/applications/@me":
@@ -545,6 +566,30 @@ def main():
 
         records.pop("bulk_ids", None)
         records[p1] = []
+        result = run("soundboard-manage", p1)
+        if result.returncode != 0 or "soundboard-manage=ok" not in result.stdout:
+            failures.append("soundboard-manage")
+        if records[p1] != [
+            ("/guilds/1/soundboard-sounds", "Bearer abc"),
+            ("/guilds/1/soundboard-sounds/8", "Bearer abc"),
+            ("/guilds/1/soundboard-sounds/8", "Bearer abc"),
+        ]:
+            failures.append("soundboard-manage-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("stickers", p1)
+        if result.returncode != 0 or "sticker=party stickers=1" not in result.stdout:
+            failures.append("stickers")
+        if records[p1] != [
+            ("/guilds/1/stickers/8", "Bearer abc"),
+            ("/guilds/1/stickers/9", "Bearer abc"),
+            ("/guilds/1/stickers", "Bearer abc"),
+        ]:
+            failures.append("stickers-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
         result = run("emoji", p1)
         if result.returncode != 0 or "emoji=wave" not in result.stdout:
             failures.append("emoji")
@@ -597,6 +642,17 @@ def main():
             ("/webhooks/16/tok", "Bearer abc"),
         ]:
             failures.append("webhooks-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("webhook-manage", p1)
+        if result.returncode != 0 or "webhook-manage=hook2" not in result.stdout:
+            failures.append("webhook-manage")
+        if records[p1] != [
+            ("/channels/2/webhooks", "Bearer abc"),
+            ("/webhooks/16", "Bearer abc"),
+        ]:
+            failures.append("webhook-manage-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []
