@@ -92,8 +92,10 @@ Fetch helpers that return a cached row or a REST result:
 | `getPublicTemplate`, `fetchScheduledEvent` | One owned snapshot or null |
 | `fetchWebhook`, `fetchWebhookWithToken` | One owned snapshot or null; the token is a path-only credential and is not retained |
 | `fetchSubscription`, `fetchEntitlement` | One owned snapshot or null; unknown status/kind stays null instead of failing the whole parse |
-| `fetchCurrentApplication` | One owned application snapshot for `/oauth2/applications/@me` |
+| `fetchCurrentApplication` | One owned application snapshot for `/oauth2/applications/@me`, including the owning team and members |
+| `fetchApplication` | One owned application snapshot for a specific id or null |
 | `fetchAuditLog`, `listBans`, `listThreadMembers`, `listCurrentUserGuilds` | Owned results/lists; free with `deinit` |
+| `listAutomodRules`, `fetchAutomodRule` | Owned rule snapshots/lists with stringified trigger metadata and actions; 404 -> null |
 | `listDefaultSounds`, `listApplicationEmojis`, `fetchApplicationEmoji` | Owned sound/emoji snapshots and lists |
 | `listSkus`, `fetchGuildVanity` | Owned SKU list and `Vanity{ code, uses }` (404 -> null) |
 | `fetchWebhookMessage` | One owned message or null; the token is a path-only credential |
@@ -108,6 +110,7 @@ Mutating helpers, grouped by resource:
 | Channels and threads | `editChannel`, `deleteChannel`, `moveChannels`, `startThread`, `createThreadFromMessage`, `joinThread`, `leaveThread`, `setThreadArchived`, `setForumTags` |
 | Members | `addMemberRole`, `removeMemberRole`, `kickMember`, `banMember`, `unbanMember`, `timeoutMember` |
 | Guilds and roles | `editGuild`, `leaveGuild`, `deleteGuild`, `createRole`, `editRole`, `deleteRole` |
+| Automod | `createAutomodRule`, `editAutomodRule`, `deleteAutomodRule` |
 | Emoji and soundboard | `createGuildEmoji`, `deleteGuildEmoji`, `createGuildSound`, `editGuildSound`, `deleteGuildSound`, `sendSound` |
 | Templates | `createGuildTemplate`, `deleteGuildTemplate`, `createGuildFromTemplate` |
 | Entitlements and scheduled events | `consumeEntitlement`, `createScheduledEvent`, `editScheduledEvent`, `deleteScheduledEvent` |

@@ -161,9 +161,20 @@ entitlement kinds keep `kind = null` instead of failing the whole parse.
 
 `fetchCurrentApplication` returns an owned `client.Managers.Application`
 snapshot for `/oauth2/applications/@me`: id, name, description, flags,
-bot-public/code-grant flags and bot user id. The application `type` field is
-parsed by the protocol model's strict enum; unknown values still fail that
-model parse rather than being guessed.
+bot-public/code-grant flags, bot user id and the owning team with its members.
+`fetchApplication(application_id)` returns the same snapshot for a specific
+application or null. The application `type` field is parsed by the protocol
+model's strict enum; unknown values still fail that model parse rather than
+being guessed.
+
+## Automod
+
+`listAutomodRules`, `fetchAutomodRule` (null on 404), `createAutomodRule`,
+`editAutomodRule` and `deleteAutomodRule` cover the documented rule lifecycle.
+The owned `Managers.AutomodRule` keeps ids, name, enabled flag, raw
+event/trigger kinds and `trigger_metadata`/`actions` serialized as owned JSON
+strings, so trigger-specific shapes stay caller-parsed without retaining the
+event arena. Audit-log reasons are forwarded on writes.
 
 ## Templates
 
