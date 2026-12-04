@@ -4,6 +4,7 @@ const std = @import("std");
 
 pub const commands = @import("commands.zig");
 pub const access = @import("access.zig");
+pub const sync = @import("sync.zig");
 pub const http = @import("http.zig");
 pub const lifecycle = @import("lifecycle.zig");
 pub const webhook_events = @import("webhook_events.zig");
