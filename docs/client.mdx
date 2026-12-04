@@ -289,6 +289,19 @@ tests and single-worker use. It is not a distributed lock and does not pretend
 file or memory storage provides cross-process transactions; production callers
 provide their own backend.
 
+## Webhooks
+
+`fetchWebhook` and `fetchWebhookWithToken` return an owned
+`Managers.Webhook` snapshot or null. The token is a credential: it is used only
+as a path segment and is never stored, copied into the snapshot or written to a
+log. `has_token` reports whether the response carried one.
+
+`executeWebhook(..., wait, thread_id)` posts the caller's JSON; with
+`wait = true` it decodes the created message, otherwise it returns null.
+`deleteWebhook` takes an optional audit-log reason and
+`deleteWebhookWithToken` deletes with the token credential. Execute is
+non-idempotent and is never retried automatically after a transport error.
+
 ## Scheduled events
 
 `fetchScheduledEvent(guild, event, with_user_count)` returns an owned
