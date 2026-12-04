@@ -37,6 +37,9 @@ pub const Lifecycle = struct {
     paused_remaining_ms: ?i64 = null,
     winner_count: u8 = 0,
     winners: [max_winners]u64 = undefined,
+    /// Set once the end result has been announced, so a crash between ending
+    /// and announcing is retried exactly once by the next owner.
+    announced: bool = false,
 
     pub fn start(now_ms: i64, duration_ms: i64) Error!Lifecycle {
         if (duration_ms <= 0) return error.InvalidDuration;
@@ -71,7 +74,6 @@ pub const Lifecycle = struct {
         self.state = .ended;
         self.paused_remaining_ms = null;
     }
-
     /// True when a running giveaway has reached its durable deadline.
     pub fn isDue(self: Lifecycle, now_ms: i64) bool {
         return self.state == .running and now_ms >= self.ends_at_ms;
@@ -93,6 +95,13 @@ pub const Lifecycle = struct {
         self.winner_count += 1;
     }
 
+    /// Marks the result announced so a repeated recovery does not announce it
+    /// again.
+    pub fn markAnnounced(self: *Lifecycle) Error!void {
+        if (self.state != .ended) return error.InvalidTransition;
+        self.announced = true;
+    }
+
     /// Stable little-endian encoding for the CAS backend.
     pub fn encode(self: Lifecycle, buffer: []u8) Error![]const u8 {
         const size = 3 + 1 + 8 + 8 + 1 + @as(usize, self.winner_count) * 8;
@@ -100,7 +109,7 @@ pub const Lifecycle = struct {
         buffer[0] = 'G';
         buffer[1] = 'W';
         buffer[2] = '1';
-        buffer[3] = @backingInt(self.state);
+        buffer[3] = @as(u8, @backingInt(self.state)) | @as(u8, if (self.announced) 0x80 else 0);
         std.mem.writeInt(i64, buffer[4..12], self.ends_at_ms, .little);
         std.mem.writeInt(i64, buffer[12..20], self.paused_remaining_ms orelse -1, .little);
         buffer[20] = self.winner_count;
@@ -113,7 +122,8 @@ pub const Lifecycle = struct {
     pub fn decode(bytes: []const u8) Error!Lifecycle {
         if (bytes.len < 21) return error.InvalidEncoding;
         if (bytes[0] != 'G' or bytes[1] != 'W' or bytes[2] != '1') return error.InvalidEncoding;
-        const state = std.enums.fromInt(State, bytes[3]) orelse return error.InvalidEncoding;
+        const state_raw = bytes[3];
+        const state = std.enums.fromInt(State, state_raw & 0x7F) orelse return error.InvalidEncoding;
         const ends_at = std.mem.readInt(i64, bytes[4..12], .little);
         const paused_raw = std.mem.readInt(i64, bytes[12..20], .little);
         const count = bytes[20];
@@ -126,6 +136,7 @@ pub const Lifecycle = struct {
             .ends_at_ms = ends_at,
             .paused_remaining_ms = if (paused_raw < 0) null else paused_raw,
             .winner_count = count,
+            .announced = (state_raw & 0x80) != 0,
         };
         for (0..count) |index| {
             value.winners[index] = std.mem.readInt(u64, bytes[21 + index * 8 ..][0..8], .little);
@@ -157,6 +168,25 @@ pub fn persist(
     var buffer: [21 + max_winners * 8]u8 = undefined;
     const bytes = try lifecycle.encode(&buffer);
     return backend.compareAndSwap(key, expected, bytes);
+}
+
+pub const Recovery = struct {
+    lifecycle: Lifecycle,
+    revision: store.Revision,
+    /// True when the lifecycle ended but the result was not announced.
+    needs_announcement: bool,
+};
+
+/// Loads a persisted lifecycle for crash recovery. A caller that takes over a
+/// due or ended record must retry the announcement exactly once and then
+/// `markAnnounced`.
+pub fn recover(backend: store.Backend, allocator: std.mem.Allocator, key: []const u8) !?Recovery {
+    const loaded = (try load(backend, allocator, key)) orelse return null;
+    return .{
+        .lifecycle = loaded.lifecycle,
+        .revision = loaded.revision,
+        .needs_announcement = loaded.lifecycle.state == .ended and !loaded.lifecycle.announced,
+    };
 }
 
 const testing = std.testing;
@@ -232,4 +262,27 @@ test "CAS storage serializes competing transitions" {
     try paused.pause(500);
     _ = try persist(backend, "giveaway:1", paused, loaded.revision);
     try testing.expectError(error.Conflict, persist(backend, "giveaway:1", loaded.lifecycle, loaded.revision));
+}
+
+test "recovery reports exactly one pending announcement" {
+    var memory = try store.MemoryStore.init(testing.allocator, 4, 64, 512);
+    defer memory.deinit();
+    const backend = memory.backend();
+
+    var lifecycle = try Lifecycle.start(0, 1_000);
+    try lifecycle.end();
+    try lifecycle.addWinner(7);
+    _ = try persist(backend, "giveaway:2", lifecycle, null);
+
+    const first = (try recover(backend, testing.allocator, "giveaway:2")).?;
+    try testing.expect(first.needs_announcement);
+    try testing.expectEqual(@as(u8, 1), first.lifecycle.winner_count);
+
+    var announced = first.lifecycle;
+    try announced.markAnnounced();
+    _ = try persist(backend, "giveaway:2", announced, first.revision);
+
+    const second = (try recover(backend, testing.allocator, "giveaway:2")).?;
+    try testing.expect(!second.needs_announcement);
+    try testing.expectEqual(@as(u8, 1), second.lifecycle.winner_count);
 }

@@ -369,6 +369,11 @@ two workers cannot both apply the same transition; the loser gets
 `error.Conflict`. Monotonic time is never stored: only wall-clock milliseconds
 are durable.
 
+`recover` reloads a record for a restarted worker and reports whether an ended
+giveaway still needs its announcement. The caller announces once, then
+`markAnnounced` and persists with the recovered revision; a second recovery
+reports no pending announcement instead of announcing twice.
+
 ## Giveaway winner selection
 
 `client.giveaway.selectWinners` picks distinct winners with rejection sampling
