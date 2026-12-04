@@ -333,9 +333,10 @@ another user (`NotOwner`), a foreign custom-id prefix (`InvalidCustomId`) or a
 button from an older state (`StaleToken`) before moving anything.
 
 Control ids are `<prefix>:<owner>:<token-hex>:<action>` and cap at 100
-characters. The caller acknowledges exactly once after `handle` succeeds; the
-paginator never ACKs, edits a message or extends an expired interaction token by
-itself.
+characters. An optional wall-clock `expires_at_ms` makes `handle` return
+`error.ExpiredToken` once the interaction edit window has closed. The caller
+acknowledges exactly once after `handle` succeeds; the paginator never ACKs,
+edits a message or extends an expired interaction token by itself.
 
 ## Giveaway lifecycle
 
