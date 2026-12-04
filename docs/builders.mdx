@@ -61,6 +61,16 @@ fields, field name 256, field value 1024, footer text 2048 and author name 256.
 The combined character limit is checked at the message level. Timestamps are
 validated with the shared ISO8601 parser.
 
+## Formatting helpers
+
+`builders.format` writes caller-owned markdown without allocating:
+`writeEscaped` prefixes Discord's markdown punctuation with a backslash,
+`writeTimestamp` emits `<t:seconds:style>` for every documented style,
+`writeInlineCode`/`writeCodeBlock` reject backticks that would make the span
+ambiguous, and `writeUserMention`/`writeRoleMention`/`writeChannelMention`
+emit the documented mention forms. Invalid negative timestamps are an explicit
+error.
+
 ## Flags
 
 `builders.message.flags` exposes `suppress_embeds`, `ephemeral` and

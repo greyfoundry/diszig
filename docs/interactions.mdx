@@ -41,6 +41,20 @@ names are accepted if they are valid UTF-8; the letter/digit category itself is
 not verified locally. ASCII names are checked against the documented lowercase,
 digit, hyphen and underscore rule.
 
+## Command sync preview
+
+`interactions.sync.diff` compares desired commands with the current list by
+`(type, name)` and writes `create`, `update`, `unchanged` and optional `remove`
+changes into a caller buffer. It performs no network write. Comparison uses
+documented wire fields only: the local `handler` is ignored, localizations and
+integration/context sets are order-insensitive, and option order is significant
+because Discord displays it.
+
+Pruning is opt-in. With `prune = false`, existing commands missing from the
+desired list are untouched, so externally managed commands survive. A small
+output buffer returns `error.PreviewTooSmall` instead of truncating the plan.
+Applying the plan is a separate, explicitly authorized step.
+
 ## Contexts and permissions
 
 `integration_types` and `contexts` model installation and interaction contexts.

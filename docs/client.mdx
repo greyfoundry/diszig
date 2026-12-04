@@ -236,6 +236,12 @@ SDK does not know stay `.unknown`; they are never coerced into text channels.
 `isTextLike()` groups the message-bearing kinds. Thread archive/lock and forum
 tag behavior remain explicit endpoint calls rather than implicit side effects.
 
+Forum and media channels keep their documented `available_tags` as
+`Managers.ForumTag` rows (`id`, `name`, `moderated`, optional emoji).
+`setForumTags` sends the `available_tags` edit body, validates the returned
+channel and caches the tags. Thread creation with `applied_tags` uses the
+existing `startThread` JSON body; the SDK does not invent a default tag.
+
 ## Threads
 
 `startThread` and `createThreadFromMessage` create the documented thread forms,
@@ -263,10 +269,51 @@ run a thread, send messages or acknowledge interactions; the owner pumps events
 and consumes the retained payloads.
 
 `collector.decodeEntry` decodes a retained entry through the same typed gateway
-decoder the dispatcher uses. `decodeMessage` and `decodeReaction` return null
-for other event names, so a message collector can skip unrelated entries
-without re-checking names. The returned event borrows an arena you pass in, so
-decode after the collector closes and reset the arena afterwards.
+decoder the dispatcher uses. `decodeMessage`, `decodeReaction` and
+`decodeInteraction` return null for other event names, so a scoped collector
+can skip unrelated entries without re-checking names. The returned event
+borrows an arena you pass in, so decode after the collector closes and reset
+the arena afterwards.
+
+## Durable storage contract
+
+`client.store.Backend` is the compare-and-swap boundary for durable features
+such as giveaways. `load` returns an owned record with its revision,
+`compareAndSwap(key, expected, value)` succeeds only when the stored revision
+matches and returns the new revision (a null expectation means create-only),
+and `erase` takes the same expectation. Conflicts are explicit
+`error.Conflict`; missing keys are `error.NotFound`.
+
+`client.store.MemoryStore` is a bounded, single-process implementation for
+tests and single-worker use. It is not a distributed lock and does not pretend
+file or memory storage provides cross-process transactions; production callers
+provide their own backend.
+
+## Pagination
+
+`client.pagination.Paginator` is the state half of paginated message controls.
+It stores the page, page count, owner id and a caller-supplied token. Page
+movement clamps at both ends without wrapping, and `handle` rejects a click from
+another user (`NotOwner`), a foreign custom-id prefix (`InvalidCustomId`) or a
+button from an older state (`StaleToken`) before moving anything.
+
+Control ids are `<prefix>:<owner>:<token-hex>:<action>` and cap at 100
+characters. The caller acknowledges exactly once after `handle` succeeds; the
+paginator never ACKs, edits a message or extends an expired interaction token by
+itself.
+
+## Giveaway winner selection
+
+`client.giveaway.selectWinners` picks distinct winners with rejection sampling
+over the u64 weight range, so the result is unbiased. Zero weights and weight
+sum overflow are explicit errors. Asking for more winners than entrants returns
+all entrants in random order.
+
+Production callers build the source from `std.Random.IoSource{ .io = io }` and
+pass `.interface()`; tests inject `std.Random.DefaultPrng` for a deterministic
+sequence. Eligibility, role/account-age rules, persistence and announcement
+ordering stay with the caller: this module performs no I/O and keeps no state,
+and a transient collector is not durable storage.
 
 ## Running the facade
 
@@ -304,6 +351,12 @@ Only application-command interactions dispatch by name. Components and modal
 submits return `error.NotACommand` instead of being silently coerced. Handlers
 receive the parsed interaction plus an invocation view; contexts and allocators
 stay caller-owned. The registry performs no I/O.
+
+`Invocation` carries the documented `type = 2`/`type = 1` subcommand chain:
+`subcommand_group`, `subcommand`, and `kind` (`command` or `autocomplete`).
+Autocomplete interactions (`type = 4`) dispatch by the same top-level name and
+must include a focused option; without one the registry returns
+`error.MissingData`. The focused option name is in `focused`.
 
 ## Compiled examples
 
