@@ -398,6 +398,27 @@ pub fn main(init: std.process.Init) !void {
         if (facade.managers().memberStatus(guild, user, 0) != diszig.client.cache.Lookup.miss) return error.MemberNotDropped;
         if (facade.managers().channelStatus(channel, 0) != diszig.client.cache.Lookup.miss) return error.ChannelNotDropped;
         try stdout.interface.print("guild=managed\n", .{});
+    } else if (std.mem.eql(u8, mode, "forum")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        const tag_id = try diszig.Snowflake.parse("21");
+        var updated = try facade.setForumTags(channel, &.{.{
+            .id = tag_id,
+            .name = @constCast("bug"),
+            .moderated = true,
+        }});
+        defer updated.deinit(init.gpa);
+        const tags = facade.managers().channel(channel).?.tags orelse return error.MissingTags;
+        if (tags.len != 1 or tags[0].id.toU64() != tag_id.toU64()) return error.WrongTags;
+        if (!std.mem.eql(u8, tags[0].name.?, "bug")) return error.WrongTagName;
+        try stdout.interface.print("forum={s}\n", .{tags[0].name.?});
     } else if (std.mem.eql(u8, mode, "threads")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

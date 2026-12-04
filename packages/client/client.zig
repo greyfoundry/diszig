@@ -699,14 +699,7 @@ pub const Client = struct {
     }
 
     fn channelFromWire(self: *Client, wire: protocol.events.channels.Channel) !managers_mod.Channel {
-        var value = managers_mod.Channel{
-            .id = wire.id,
-            .guild_id = wire.guild_id,
-            .type = if (wire.type.known()) |channel_type| @backingInt(channel_type) else null,
-        };
-        errdefer value.deinit(self.allocator);
-        if (wire.name.get()) |name| value.name = try self.allocator.dupe(u8, name);
-        return value;
+        return managers_mod.channelFromWire(wire, self.allocator);
     }
 
     /// Fetches a channel over REST and caches the authoritative result.
@@ -1374,6 +1367,34 @@ pub const Client = struct {
         value.description = try self.allocator.dupe(u8, parsed.value.description);
         if (parsed.value.bot) |bot| value.bot_id = bot.id;
         return value;
+    }
+
+    /// Replaces a forum/media channel's tag list through the documented
+    /// `available_tags` edit body and caches the returned channel.
+    pub fn setForumTags(
+        self: *Client,
+        channel_id: Snowflake,
+        tags: []const managers_mod.ForumTag,
+    ) !managers_mod.Channel {
+        var body_buffer: [8192]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&body_buffer);
+        try writer.writeAll("{\"available_tags\":[");
+        for (tags, 0..) |tag, index| {
+            if (index != 0) try writer.writeByte(',');
+            try writer.print("{{\"id\":\"{d}\",\"name\":", .{tag.id.toU64()});
+            try std.json.Stringify.value(tag.name orelse "", .{}, &writer);
+            try writer.writeAll(",\"moderated\":");
+            try writer.writeAll(if (tag.moderated) "true" else "false");
+            if (tag.emoji_id) |emoji_id| {
+                try writer.print(",\"emoji_id\":\"{d}\"", .{emoji_id.toU64()});
+            } else if (tag.emoji_name) |emoji_name| {
+                try writer.writeAll(",\"emoji_name\":");
+                try std.json.Stringify.value(emoji_name, .{}, &writer);
+            }
+            try writer.writeByte('}');
+        }
+        try writer.writeAll("]}");
+        return self.editChannel(channel_id, writer.buffered(), .{});
     }
 
     /// Fetches a guild member over REST and caches the authoritative result.

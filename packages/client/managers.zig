@@ -314,12 +314,39 @@ pub const ChannelKind = enum(u16) {
     unknown = 0xffff,
 };
 
+pub const ForumTag = struct {
+    id: Snowflake,
+    name: ?[]u8 = null,
+    moderated: bool = false,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]u8 = null,
+
+    pub fn clone(self: ForumTag, allocator: std.mem.Allocator) !ForumTag {
+        var copy = ForumTag{
+            .id = self.id,
+            .moderated = self.moderated,
+            .emoji_id = self.emoji_id,
+        };
+        errdefer copy.deinit(allocator);
+        copy.name = try cloneText(allocator, self.name);
+        copy.emoji_name = try cloneText(allocator, self.emoji_name);
+        return copy;
+    }
+
+    pub fn deinit(self: *ForumTag, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        freeText(allocator, &self.emoji_name);
+        self.* = undefined;
+    }
+};
+
 pub const Channel = struct {
     id: Snowflake,
     guild_id: ?Snowflake = null,
     type: ?u16 = null,
     name: ?[]u8 = null,
     overwrites: ?[]Overwrite = null,
+    tags: ?[]ForumTag = null,
 
     /// Documented channel capability kind. Unknown inbound numbers stay
     /// `.unknown` rather than being coerced into a text channel.
@@ -353,12 +380,29 @@ pub const Channel = struct {
         };
         errdefer copy.deinit(allocator);
         if (self.overwrites) |overwrites| copy.overwrites = try allocator.dupe(Overwrite, overwrites);
+        if (self.tags) |tags| {
+            const copies = try allocator.alloc(ForumTag, tags.len);
+            var filled: usize = 0;
+            errdefer {
+                for (copies[0..filled]) |*tag| tag.deinit(allocator);
+                allocator.free(copies);
+            }
+            for (tags, 0..) |tag, index| {
+                copies[index] = try tag.clone(allocator);
+                filled += 1;
+            }
+            copy.tags = copies;
+        }
         return copy;
     }
 
     pub fn deinit(self: *Channel, allocator: std.mem.Allocator) void {
         freeText(allocator, &self.name);
         if (self.overwrites) |overwrites| allocator.free(overwrites);
+        if (self.tags) |tags| {
+            for (tags) |*tag| tag.deinit(allocator);
+            allocator.free(tags);
+        }
         self.* = undefined;
     }
 };
@@ -937,6 +981,12 @@ fn guildFrom(guild: protocol.events.guilds.Guild, allocator: std.mem.Allocator) 
     return value;
 }
 
+/// Public wrapper used by the REST facade so authoritative channel responses
+/// keep overwrites, tags and kind data.
+pub fn channelFromWire(channel: protocol.events.channels.Channel, allocator: std.mem.Allocator) !Channel {
+    return channelFrom(channel, allocator);
+}
+
 fn channelFrom(channel: protocol.events.channels.Channel, allocator: std.mem.Allocator) !Channel {
     var value = Channel{
         .id = channel.id,
@@ -954,6 +1004,27 @@ fn channelFrom(channel: protocol.events.channels.Channel, allocator: std.mem.All
                 .allow = overwrite.allow.bits,
                 .deny = overwrite.deny.bits,
             };
+        }
+    }
+    if (channel.available_tags) |tags| {
+        value.tags = try allocator.alloc(ForumTag, tags.len);
+        var filled: usize = 0;
+        errdefer {
+            for (value.tags.?[0..filled]) |*tag| tag.deinit(allocator);
+            allocator.free(value.tags.?);
+            value.tags = null;
+        }
+        for (tags, 0..) |tag, index| {
+            var copy = ForumTag{
+                .id = tag.id,
+                .moderated = tag.moderated,
+                .emoji_id = tag.emoji_id,
+            };
+            errdefer copy.deinit(allocator);
+            copy.name = try allocator.dupe(u8, tag.name);
+            if (tag.emoji_name) |name| copy.emoji_name = try allocator.dupe(u8, name);
+            value.tags.?[index] = copy;
+            filled += 1;
         }
     }
     return value;

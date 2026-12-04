@@ -152,7 +152,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/channels/2/messages/3":
             self._send(200, EDITED_MESSAGE_JSON)
         elif self.path == "/channels/2":
-            self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"renamed"}')
+            self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"renamed","available_tags":[{"id":"21","name":"bug","moderated":true,"emoji_id":null,"emoji_name":null}]}')
         elif self.path == "/channels/6":
             self._send(200, b'{"id":"6","type":11,"guild_id":"1","name":"thread","parent_id":"5"}')
         elif self.path == "/guilds/1/members/1":
@@ -550,6 +550,14 @@ def main():
             failures.append("guild-manage")
         if records[p1] != [("/guilds/1", "Bearer abc"), ("/users/@me/guilds/1", "Bearer abc")]:
             failures.append("guild-manage-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("forum", p1)
+        if result.returncode != 0 or "forum=bug" not in result.stdout:
+            failures.append("forum")
+        if records[p1] != [("/channels/2", "Bearer abc")]:
+            failures.append("forum-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []

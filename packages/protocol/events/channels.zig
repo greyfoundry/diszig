@@ -40,6 +40,21 @@ pub const Overwrite = struct {
     deny: PermissionBits,
 };
 
+/// Forum/media tag attached to a channel and selected on thread creation.
+pub const ForumTag = struct {
+    id: Snowflake,
+    name: []const u8,
+    moderated: bool,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+};
+
+/// Default reaction shown on forum posts.
+pub const DefaultReaction = struct {
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]const u8 = null,
+};
+
 pub const ThreadMetadata = struct {
     archived: bool,
     auto_archive_duration: i64,
@@ -69,6 +84,13 @@ pub const Channel = struct {
     member_count: ?i64 = null,
     default_auto_archive_duration: ?i64 = null,
     thread_metadata: ?ThreadMetadata = null,
+    available_tags: ?[]ForumTag = null,
+    applied_tags: ?[]Snowflake = null,
+    default_forum_layout: ?i64 = null,
+    default_sort_order: ?i64 = null,
+    default_reaction_emoji: ?DefaultReaction = null,
+    default_thread_rate_limit_per_user: ?i64 = null,
+    template: json.Presence([]const u8) = .absent,
 };
 
 pub const ChannelInfoEntry = struct {
