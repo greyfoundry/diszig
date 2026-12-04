@@ -312,6 +312,19 @@ name, description, start/end timestamps, status/entity kinds, external location
 and user count. `recurrence_rule` stays raw in the protocol model; the facade
 does not invent recurrence semantics.
 
+## Guild snapshots
+
+`client.snapshot.Snapshot` is a bounded, versioned copy of reconstructible guild
+metadata: role names, positions, colours and permission bits, plus channel
+kind/name, overwrites and forum tags. Messages, assets and secrets are excluded.
+
+Encoding is a `DSZ1` little-endian format with an explicit schema version,
+item/name bounds and an `incomplete` flag for a source cache that was missing
+data. Decoding rejects unknown versions, oversized counts, malformed lengths
+and trailing bytes. `contentHash` returns the SHA-256 hex of encoded bytes for
+restore plans. Building copies cache rows; the caller owns and deinitializes the
+snapshot.
+
 ## Transcripts
 
 `client.transcript.writeText` and `writeJson` render a bounded transcript from
