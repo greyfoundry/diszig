@@ -316,6 +316,20 @@ pub const ApplicationIncomingWebhookResponse = struct {
 
 const shared_models = @import("shared.zig");
 
+/// One member of an application team. The nested user object is the shared
+/// user model; `membership_state` keeps unknown inbound integers recoverable.
+pub const TeamMemberResponse = users.TeamMemberResponse;
+
+/// Application team object. `members` is a typed list so callers do not have to
+/// re-parse raw maps; the wire shape is identical to `shared.TeamResponse`.
+pub const TeamResponse = struct {
+    id: Snowflake,
+    icon: ?[]const u8,
+    name: []const u8,
+    owner_user_id: Snowflake,
+    members: []const TeamMemberResponse,
+};
+
 pub const ApplicationResponse = struct {
     id: Snowflake,
     name: []const u8,
@@ -341,6 +355,7 @@ pub const ApplicationResponse = struct {
     rpc_origins: ?[]const []const u8 = null,
     slug: ?[]const u8 = null,
     tags: ?[]const []const u8 = null,
+    team: ?TeamResponse = null,
     terms_of_service_url: ?[]const u8 = null,
     vibegrations_project_id: ?[]const u8 = null,
 };
@@ -389,7 +404,7 @@ pub const PrivateApplicationResponse = struct {
     approximate_user_install_count: i32,
     approximate_user_authorization_count: i32,
     explicit_content_filter: InboundApplicationExplicitContentFilterTypes,
-    team: ?shared_models.TeamResponse,
+    team: ?TeamResponse,
     eligible_oauth2_scopes: []const []const u8,
     bot: ?users.UserResponse = null,
     bot_public: ?bool = null,
@@ -413,3 +428,25 @@ pub const PrivateApplicationResponse = struct {
     terms_of_service_url: ?[]const u8 = null,
     vibegrations_project_id: ?[]const u8 = null,
 };
+
+test "application response keeps typed team details" {
+    var parsed = try std.json.parseFromSlice(ApplicationResponse, std.testing.allocator,
+        \\{"id":"10","name":"app","icon":null,"description":"desc","type":4,
+        \\"flags":0,"flags_new":0,"verify_key":"k","team":{"id":"40","icon":null,
+        \\"name":"team","owner_user_id":"41","members":[{"user":{"id":"41",
+        \\"username":"owner","avatar":null,"discriminator":"0","public_flags":0,
+        \\"flags":0,"global_name":null},"team_id":"40","membership_state":2,
+        \\"role":"admin","permissions":["administrator"]}]}}
+    , .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+
+    const team = parsed.value.team.?;
+    try std.testing.expectEqual(@as(u64, 40), team.id.toU64());
+    try std.testing.expectEqualStrings("team", team.name);
+    try std.testing.expectEqual(@as(usize, 1), team.members.len);
+    try std.testing.expectEqual(@as(u64, 41), team.members[0].user.id.toU64());
+    try std.testing.expectEqual(
+        users.TeamMembershipStates.accepted,
+        team.members[0].membership_state.known().?,
+    );
+}

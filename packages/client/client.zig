@@ -2254,18 +2254,170 @@ pub const Client = struct {
             .{ .ignore_unknown_fields = true },
         );
         defer parsed.deinit();
+        return self.applicationFromWire(parsed.value);
+    }
 
+    /// Fetches one application by id, including team details when present. A
+    /// missing application returns null.
+    pub fn fetchApplication(self: *Client, application_id: Snowflake) !?managers_mod.Application {
+        var path_buffer: [96]u8 = undefined;
+        var response = try rest.endpoints.applications.getApplication(&self.rest, &path_buffer, application_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.applications.ApplicationResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != application_id.toU64()) return error.MismatchedApplication;
+        return try self.applicationFromWire(parsed.value);
+    }
+
+    fn applicationFromWire(
+        self: *Client,
+        wire: protocol.models.applications.ApplicationResponse,
+    ) !managers_mod.Application {
         var value = managers_mod.Application{
-            .id = parsed.value.id,
-            .flags = parsed.value.flags,
-            .bot_public = parsed.value.bot_public,
-            .bot_require_code_grant = parsed.value.bot_require_code_grant,
+            .id = wire.id,
+            .flags = wire.flags,
+            .bot_public = wire.bot_public,
+            .bot_require_code_grant = wire.bot_require_code_grant,
         };
         errdefer value.deinit(self.allocator);
-        value.name = try self.allocator.dupe(u8, parsed.value.name);
-        value.description = try self.allocator.dupe(u8, parsed.value.description);
-        if (parsed.value.bot) |bot| value.bot_id = bot.id;
+        value.name = try self.allocator.dupe(u8, wire.name);
+        value.description = try self.allocator.dupe(u8, wire.description);
+        if (wire.bot) |bot| value.bot_id = bot.id;
+        if (wire.team) |team| value.team = try managers_mod.teamFromWire(team, self.allocator);
         return value;
+    }
+
+    /// Lists a guild's auto-moderation rules as owned snapshots. A 404 is an
+    /// error: the guild is unknown or not accessible to the caller.
+    pub fn listAutomodRules(self: *Client, guild_id: Snowflake) !managers_mod.AutomodRules {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.automod.listRules(&self.rest, &path_buffer, guild_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            []const protocol.models.automod.AutoModerationRuleResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.AutomodRule, parsed.value.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value, 0..) |wire, index| {
+            items[index] = try managers_mod.automodRuleFromWire(wire, self.allocator);
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    /// Fetches one auto-moderation rule. A missing rule returns null.
+    pub fn fetchAutomodRule(
+        self: *Client,
+        guild_id: Snowflake,
+        rule_id: Snowflake,
+    ) !?managers_mod.AutomodRule {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.automod.getRule(&self.rest, &path_buffer, guild_id, rule_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.automod.AutoModerationRuleResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != rule_id.toU64()) return error.MismatchedAutomodRule;
+        return try managers_mod.automodRuleFromWire(parsed.value, self.allocator);
+    }
+
+    /// Creates a rule from the caller's JSON body and returns the authoritative
+    /// snapshot. The write is non-idempotent and is never retried automatically.
+    pub fn createAutomodRule(
+        self: *Client,
+        guild_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.AutomodRule {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.automod.createRule(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.automod.AutoModerationRuleResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        return try managers_mod.automodRuleFromWire(parsed.value, self.allocator);
+    }
+
+    /// Edits a rule and returns the authoritative snapshot.
+    pub fn editAutomodRule(
+        self: *Client,
+        guild_id: Snowflake,
+        rule_id: Snowflake,
+        json_body: []const u8,
+        reason: ?[]const u8,
+    ) !managers_mod.AutomodRule {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.automod.modifyRule(
+            &self.rest,
+            &path_buffer,
+            guild_id,
+            rule_id,
+            json_body,
+            reason,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.automod.AutoModerationRuleResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != rule_id.toU64()) return error.MismatchedAutomodRule;
+        return try managers_mod.automodRuleFromWire(parsed.value, self.allocator);
+    }
+
+    /// Deletes a rule. A 404 is an error because the mutation did not apply.
+    pub fn deleteAutomodRule(
+        self: *Client,
+        guild_id: Snowflake,
+        rule_id: Snowflake,
+        reason: ?[]const u8,
+    ) !void {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.automod.deleteRule(&self.rest, &path_buffer, guild_id, rule_id, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
     }
 
     /// Replaces a forum/media channel's tag list through the documented

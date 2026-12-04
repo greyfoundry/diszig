@@ -323,7 +323,54 @@ pub fn main(init: std.process.Init) !void {
         defer app.deinit(init.gpa);
         if (!std.mem.eql(u8, app.name.?, "app")) return error.WrongApplication;
         if (app.bot_id == null or app.bot_id.?.toU64() != 11) return error.WrongBotId;
-        try stdout.interface.print("application={s}\n", .{app.name.?});
+
+        const application_id = try diszig.Snowflake.parse("10");
+        var fetched = (try facade.fetchApplication(application_id)) orelse return error.MissingApplication;
+        defer fetched.deinit(init.gpa);
+        const team = fetched.team orelse return error.MissingTeam;
+        if (!std.mem.eql(u8, team.name, "team")) return error.WrongTeamName;
+        if (team.members.len != 1) return error.WrongTeamMemberCount;
+        if (!std.mem.eql(u8, team.members[0].role, "admin")) return error.WrongTeamRole;
+        if (try facade.fetchApplication(try diszig.Snowflake.parse("11")) != null) return error.UnexpectedApplication;
+        try stdout.interface.print("application={s} team={s}\n", .{ app.name.?, team.name });
+    } else if (std.mem.eql(u8, mode, "automod")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 8192,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const rule_id = try diszig.Snowflake.parse("20");
+
+        var list = try facade.listAutomodRules(guild);
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongAutomodRuleCount;
+        const listed = list.items[0];
+        if (listed.id.toU64() != 20) return error.WrongAutomodRuleId;
+        if (listed.creator_id.toU64() != 2) return error.WrongAutomodCreator;
+        if (!listed.enabled) return error.WrongAutomodEnabled;
+        if (listed.event_kind == null or listed.event_kind.? != 1) return error.WrongAutomodEvent;
+        if (listed.trigger_kind == null or listed.trigger_kind.? != 1) return error.WrongAutomodTrigger;
+        const metadata = listed.trigger_metadata_json orelse return error.MissingAutomodMetadata;
+        if (std.mem.indexOf(u8, metadata, "keyword_filter") == null) return error.WrongAutomodMetadata;
+        if (std.mem.indexOf(u8, listed.actions_json, "\"type\":1") == null) return error.WrongAutomodActions;
+
+        var one = (try facade.fetchAutomodRule(guild, rule_id)) orelse return error.MissingAutomodRule;
+        defer one.deinit(init.gpa);
+        if (!std.mem.eql(u8, one.name, "spam")) return error.WrongAutomodName;
+        if (try facade.fetchAutomodRule(guild, try diszig.Snowflake.parse("21")) != null) {
+            return error.UnexpectedAutomodRule;
+        }
+
+        var created = try facade.createAutomodRule(guild, "{\"name\":\"spam\"}", "create");
+        defer created.deinit(init.gpa);
+        var edited = try facade.editAutomodRule(guild, rule_id, "{\"enabled\":false}", null);
+        defer edited.deinit(init.gpa);
+        try facade.deleteAutomodRule(guild, rule_id, "done");
+        try stdout.interface.print("automod={d} rule={s}\n", .{ list.items.len, one.name });
     } else if (std.mem.eql(u8, mode, "template")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

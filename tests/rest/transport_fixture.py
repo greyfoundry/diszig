@@ -99,6 +99,26 @@ APP_JSON = (
     b'"discriminator":"0","public_flags":0,"flags":0,"global_name":null}}'
 )
 
+APP_TEAM_JSON = (
+    b'{"id":"10","name":"app","icon":null,"description":"desc","type":4,'
+    b'"flags":0,"flags_new":0,"verify_key":"k","bot_public":true,'
+    b'"bot_require_code_grant":false,"bot":{"id":"11","username":"bot",'
+    b'"discriminator":"0","public_flags":0,"flags":0,"global_name":null},'
+    b'"team":{"id":"40","icon":null,"name":"team","owner_user_id":"41",'
+    b'"members":[{"user":{"id":"41","username":"owner","discriminator":"0",'
+    b'"public_flags":0,"flags":0,"global_name":null},"team_id":"40",'
+    b'"membership_state":2,"role":"admin","permissions":["administrator"]}]}}'
+)
+
+AUTOMOD_RULE_JSON = (
+    b'{"id":"20","guild_id":"1","name":"spam","creator_id":"2","event_type":1,'
+    b'"trigger_type":1,"trigger_metadata":{"keyword_filter":["badword"]},'
+    b'"actions":[{"type":1,"metadata":{"custom_message":null}}],"enabled":true,'
+    b'"exempt_roles":["3"],"exempt_channels":["4"]}'
+)
+
+AUTOMOD_RULES_JSON = b"[" + AUTOMOD_RULE_JSON + b"]"
+
 ENTITLEMENT_JSON = (
     b'{"id":"12","sku_id":"13","application_id":"10","type":8,"deleted":false,'
     b'"starts_at":null,"ends_at":null,"user_id":"1","guild_id":null}'
@@ -252,6 +272,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(204)
         elif self.path == "/guilds/1/templates":
             self._send(200, TEMPLATE_JSON)
+        elif self.path == "/guilds/1/auto-moderation/rules":
+            self._send(200, AUTOMOD_RULE_JSON)
         elif self.path == "/guilds/templates/abc":
             self._send(200, CREATED_GUILD_JSON)
         elif self.path == "/applications/10/entitlements/12/consume":
@@ -312,6 +334,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, EDITED_MESSAGE_JSON)
         elif self.path == "/guilds/1/scheduled-events/15":
             self._send(200, SCHEDULED_JSON)
+        elif self.path == "/guilds/1/auto-moderation/rules/20":
+            self._send(200, AUTOMOD_RULE_JSON)
         elif self.path == "/guilds/1/channels":
             self._send(204)
         else:
@@ -334,6 +358,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/guilds/1/soundboard-sounds/8",
             "/guilds/1/templates/abc",
             "/guilds/1/scheduled-events/15",
+            "/guilds/1/auto-moderation/rules/20",
             "/invites/abc",
             "/stage-instances/2",
             "/webhooks/16",
@@ -408,6 +433,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, BANS_JSON)
         elif self.path == "/guilds/1/vanity-url":
             self._send(200, VANITY_JSON)
+        elif self.path == "/guilds/1/auto-moderation/rules":
+            self._send(200, AUTOMOD_RULES_JSON)
+        elif self.path == "/guilds/1/auto-moderation/rules/20":
+            self._send(200, AUTOMOD_RULE_JSON)
         elif self.path == "/guilds/1/audit-logs?limit=10":
             self._send(200, AUDIT_JSON)
         elif self.path == "/soundboard-default-sounds":
@@ -438,6 +467,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, TEMPLATE_JSON)
         elif self.path == "/oauth2/applications/@me":
             self._send(200, APP_JSON)
+        elif self.path == "/applications/10":
+            self._send(200, APP_TEAM_JSON)
         elif self.path == "/applications/10/entitlements/12":
             self._send(200, ENTITLEMENT_JSON)
         elif self.path == "/applications/10/emojis":
@@ -717,10 +748,29 @@ def main():
         records.pop("bulk_ids", None)
         records[p1] = []
         result = run("application", p1)
-        if result.returncode != 0 or "application=app" not in result.stdout:
+        if result.returncode != 0 or "application=app team=team" not in result.stdout:
             failures.append("application")
-        if records[p1] != [("/oauth2/applications/@me", "Bearer abc")]:
+        if records[p1] != [
+            ("/oauth2/applications/@me", "Bearer abc"),
+            ("/applications/10", "Bearer abc"),
+            ("/applications/11", "Bearer abc"),
+        ]:
             failures.append("application-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("automod", p1)
+        if result.returncode != 0 or "automod=1 rule=spam" not in result.stdout:
+            failures.append("automod")
+        if records[p1] != [
+            ("/guilds/1/auto-moderation/rules", "Bearer abc"),
+            ("/guilds/1/auto-moderation/rules/20", "Bearer abc"),
+            ("/guilds/1/auto-moderation/rules/21", "Bearer abc"),
+            ("/guilds/1/auto-moderation/rules", "Bearer abc"),
+            ("/guilds/1/auto-moderation/rules/20", "Bearer abc"),
+            ("/guilds/1/auto-moderation/rules/20", "Bearer abc"),
+        ]:
+            failures.append("automod-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

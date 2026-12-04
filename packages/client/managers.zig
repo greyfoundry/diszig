@@ -214,11 +214,81 @@ pub const Application = struct {
     bot_public: ?bool = null,
     bot_require_code_grant: ?bool = null,
     bot_id: ?Snowflake = null,
+    /// Present when the application belongs to a team. Owned by this snapshot.
+    team: ?Team = null,
 
     pub fn deinit(self: *Application, allocator: std.mem.Allocator) void {
         freeText(allocator, &self.name);
         freeText(allocator, &self.description);
+        if (self.team) |*team| team.deinit(allocator);
         self.* = undefined;
+    }
+};
+
+/// One application team member. `membership_state` is the raw known value;
+/// unknown inbound integers leave it null instead of inventing a state.
+pub const TeamMember = struct {
+    user_id: Snowflake,
+    team_id: Snowflake,
+    membership_state: ?u8 = null,
+    role: []u8,
+    permissions: [][]u8,
+
+    pub fn deinit(self: *TeamMember, allocator: std.mem.Allocator) void {
+        allocator.free(self.role);
+        for (self.permissions) |permission| allocator.free(permission);
+        allocator.free(self.permissions);
+        self.* = undefined;
+    }
+};
+
+/// Owned application team snapshot. Callers release it with `deinit`.
+pub const Team = struct {
+    id: Snowflake,
+    name: []u8,
+    owner_user_id: Snowflake,
+    icon: ?[]u8 = null,
+    members: []TeamMember,
+
+    pub fn deinit(self: *Team, allocator: std.mem.Allocator) void {
+        allocator.free(self.name);
+        freeText(allocator, &self.icon);
+        for (self.members) |*member| member.deinit(allocator);
+        allocator.free(self.members);
+        self.* = undefined;
+    }
+};
+
+/// Owned auto-moderation rule snapshot. `event_kind` and `trigger_kind` keep
+/// the raw wire integers so unknown future values survive the projection.
+/// `trigger_metadata_json` and `actions_json` are owned serialized JSON: the
+/// wire shape is a documented one-of selected by trigger/action type, so a
+/// typed union would have to guess a branch.
+pub const AutomodRule = struct {
+    id: Snowflake,
+    guild_id: Snowflake,
+    creator_id: Snowflake,
+    name: []u8,
+    enabled: bool,
+    event_kind: ?i32 = null,
+    trigger_kind: ?i32 = null,
+    trigger_metadata_json: ?[]u8 = null,
+    actions_json: []u8,
+
+    pub fn deinit(self: *AutomodRule, allocator: std.mem.Allocator) void {
+        allocator.free(self.name);
+        if (self.trigger_metadata_json) |text| allocator.free(text);
+        allocator.free(self.actions_json);
+        self.* = undefined;
+    }
+};
+
+pub const AutomodRules = struct {
+    items: []AutomodRule,
+
+    pub fn deinit(self: AutomodRules, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
     }
 };
 
@@ -1350,6 +1420,85 @@ fn channelFrom(channel: protocol.events.channels.Channel, allocator: std.mem.All
     return value;
 }
 
+/// Public wrapper used by the REST facade to build an owned rule snapshot.
+pub fn automodRuleFromWire(
+    wire: protocol.models.automod.AutoModerationRuleResponse,
+    allocator: std.mem.Allocator,
+) !AutomodRule {
+    const name = try allocator.dupe(u8, wire.name);
+    errdefer allocator.free(name);
+    const actions_json = try std.json.Stringify.valueAlloc(allocator, wire.actions, .{});
+    errdefer allocator.free(actions_json);
+    var trigger_metadata_json: ?[]u8 = null;
+    errdefer if (trigger_metadata_json) |text| allocator.free(text);
+    if (wire.trigger_metadata) |metadata| {
+        trigger_metadata_json = try std.json.Stringify.valueAlloc(allocator, metadata, .{});
+    }
+    return .{
+        .id = wire.id,
+        .guild_id = wire.guild_id,
+        .creator_id = wire.creator_id,
+        .name = name,
+        .enabled = wire.enabled,
+        .event_kind = if (wire.event_type.known()) |kind| @backingInt(kind) else null,
+        .trigger_kind = if (wire.trigger_type.known()) |kind| @backingInt(kind) else null,
+        .trigger_metadata_json = trigger_metadata_json,
+        .actions_json = actions_json,
+    };
+}
+
+/// Public wrapper used by the REST facade to build an owned team snapshot.
+pub fn teamFromWire(wire: protocol.models.applications.TeamResponse, allocator: std.mem.Allocator) !Team {
+    const name = try allocator.dupe(u8, wire.name);
+    errdefer allocator.free(name);
+    var icon = try cloneText(allocator, wire.icon);
+    errdefer freeText(allocator, &icon);
+
+    const members = try allocator.alloc(TeamMember, wire.members.len);
+    var filled: usize = 0;
+    errdefer {
+        for (members[0..filled]) |*member| member.deinit(allocator);
+        allocator.free(members);
+    }
+    for (wire.members, 0..) |member, index| {
+        members[index] = try teamMemberFromWire(member, allocator);
+        filled += 1;
+    }
+
+    return .{
+        .id = wire.id,
+        .name = name,
+        .owner_user_id = wire.owner_user_id,
+        .icon = icon,
+        .members = members,
+    };
+}
+
+fn teamMemberFromWire(
+    wire: protocol.models.applications.TeamMemberResponse,
+    allocator: std.mem.Allocator,
+) !TeamMember {
+    const role = try allocator.dupe(u8, wire.role);
+    errdefer allocator.free(role);
+    const permissions = try allocator.alloc([]u8, wire.permissions.len);
+    var filled: usize = 0;
+    errdefer {
+        for (permissions[0..filled]) |permission| allocator.free(permission);
+        allocator.free(permissions);
+    }
+    for (wire.permissions, 0..) |permission, index| {
+        permissions[index] = try allocator.dupe(u8, permission);
+        filled += 1;
+    }
+    return .{
+        .user_id = wire.user.id,
+        .team_id = wire.team_id,
+        .membership_state = if (wire.membership_state.known()) |state| @backingInt(state) else null,
+        .role = role,
+        .permissions = permissions,
+    };
+}
+
 fn messageFrom(event_message: protocol.events.messages.Message, allocator: std.mem.Allocator) !Message {
     var value = Message{
         .id = event_message.id,
@@ -1545,6 +1694,81 @@ test "clone and conversion allocations roll back on failure" {
     try std.testing.checkAllAllocationFailures(std.testing.allocator, Fixture.messageClone, .{});
     try std.testing.checkAllAllocationFailures(std.testing.allocator, Fixture.userConvert, .{});
     try std.testing.checkAllAllocationFailures(std.testing.allocator, Fixture.messageConvert, .{});
+}
+
+test "rule and team conversions own ids, raw kinds and serialized branches" {
+    var rule_wire = try std.json.parseFromSlice(
+        protocol.models.automod.AutoModerationRuleResponse,
+        std.testing.allocator,
+        \\{"id":"20","guild_id":"1","name":"spam","creator_id":"2","event_type":99,
+        \\"trigger_type":1,"trigger_metadata":{"keyword_filter":["bad"]},
+        \\"actions":[{"type":1}],"enabled":true,"exempt_roles":[],"exempt_channels":[]}
+    ,
+        .{ .ignore_unknown_fields = true },
+    );
+    defer rule_wire.deinit();
+    var rule = try automodRuleFromWire(rule_wire.value, std.testing.allocator);
+    defer rule.deinit(std.testing.allocator);
+    try std.testing.expectEqual(@as(u64, 20), rule.id.toU64());
+    try std.testing.expectEqual(@as(?i32, null), rule.event_kind);
+    try std.testing.expectEqual(@as(?i32, 1), rule.trigger_kind);
+    try std.testing.expectEqualStrings("{\"keyword_filter\":[\"bad\"]}", rule.trigger_metadata_json.?);
+    try std.testing.expectEqualStrings("[{\"type\":1}]", rule.actions_json);
+
+    var team_wire = try std.json.parseFromSlice(
+        protocol.models.applications.TeamResponse,
+        std.testing.allocator,
+        \\{"id":"40","icon":null,"name":"team","owner_user_id":"41","members":[
+        \\{"user":{"id":"41","username":"owner","avatar":null,"discriminator":"0",
+        \\"public_flags":0,"flags":0,"global_name":null},"team_id":"40",
+        \\"membership_state":2,"role":"admin","permissions":["administrator"]}]}
+    ,
+        .{ .ignore_unknown_fields = true },
+    );
+    defer team_wire.deinit();
+    var team = try teamFromWire(team_wire.value, std.testing.allocator);
+    defer team.deinit(std.testing.allocator);
+    try std.testing.expectEqualStrings("team", team.name);
+    try std.testing.expectEqual(@as(usize, 1), team.members.len);
+    try std.testing.expectEqual(@as(?u8, 2), team.members[0].membership_state);
+    try std.testing.expectEqualStrings("administrator", team.members[0].permissions[0]);
+}
+
+test "rule and team conversion allocation failure is leak free" {
+    const Fixture = struct {
+        fn rule(allocator: std.mem.Allocator) !void {
+            var parsed = try std.json.parseFromSlice(
+                protocol.models.automod.AutoModerationRuleResponse,
+                allocator,
+                \\{"id":"20","guild_id":"1","name":"spam","creator_id":"2",
+                \\"event_type":1,"trigger_type":1,"trigger_metadata":{"keyword_filter":["bad"]},
+                \\"actions":[{"type":1}],"enabled":true,"exempt_roles":[],"exempt_channels":[]}
+            ,
+                .{ .ignore_unknown_fields = true },
+            );
+            defer parsed.deinit();
+            var value = try automodRuleFromWire(parsed.value, allocator);
+            value.deinit(allocator);
+        }
+
+        fn team(allocator: std.mem.Allocator) !void {
+            var parsed = try std.json.parseFromSlice(
+                protocol.models.applications.TeamResponse,
+                allocator,
+                \\{"id":"40","icon":null,"name":"team","owner_user_id":"41","members":[
+                \\{"user":{"id":"41","username":"owner","avatar":null,"discriminator":"0",
+                \\"public_flags":0,"flags":0,"global_name":null},"team_id":"40",
+                \\"membership_state":2,"role":"admin","permissions":["administrator"]}]}
+            ,
+                .{ .ignore_unknown_fields = true },
+            );
+            defer parsed.deinit();
+            var value = try teamFromWire(parsed.value, allocator);
+            value.deinit(allocator);
+        }
+    };
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, Fixture.rule, .{});
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, Fixture.team, .{});
 }
 
 test "partial messages remain partial until an authoritative create" {
