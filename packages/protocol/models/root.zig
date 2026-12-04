@@ -15,6 +15,7 @@ pub const monetization = @import("monetization.zig");
 pub const resources = @import("resources.zig");
 pub const social = @import("social.zig");
 pub const voice_control = @import("voice_control.zig");
+pub const webhooks = @import("webhooks.zig");
 
 test {
     std.testing.refAllDecls(@This());

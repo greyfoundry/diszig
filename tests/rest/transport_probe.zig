@@ -398,6 +398,42 @@ pub fn main(init: std.process.Init) !void {
         if (facade.managers().memberStatus(guild, user, 0) != diszig.client.cache.Lookup.miss) return error.MemberNotDropped;
         if (facade.managers().channelStatus(channel, 0) != diszig.client.cache.Lookup.miss) return error.ChannelNotDropped;
         try stdout.interface.print("guild=managed\n", .{});
+    } else if (std.mem.eql(u8, mode, "webhooks")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const webhook_id = try diszig.Snowflake.parse("16");
+        const token = "tok";
+
+        var plain = (try facade.fetchWebhook(webhook_id)) orelse return error.MissingWebhook;
+        defer plain.deinit(init.gpa);
+        if (plain.has_token) return error.UnexpectedToken;
+
+        var with_token = (try facade.fetchWebhookWithToken(webhook_id, token)) orelse return error.MissingWebhook;
+        defer with_token.deinit(init.gpa);
+        if (!with_token.has_token) return error.ExpectedTokenFlag;
+
+        const created = try facade.executeWebhook(
+            webhook_id,
+            token,
+            "{\"content\":\"hello\"}",
+            true,
+            null,
+        );
+        if (created) |raw| {
+            var message = raw;
+            defer message.deinit(init.gpa);
+            if (!std.mem.eql(u8, message.content.get().?, "hello")) return error.WrongWebhookMessage;
+        } else return error.MissingWebhookMessage;
+
+        try facade.deleteWebhook(webhook_id, "cleanup");
+        try facade.deleteWebhookWithToken(webhook_id, token);
+        try stdout.interface.print("webhook={s}\n", .{plain.name.?});
     } else if (std.mem.eql(u8, mode, "scheduled")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

@@ -270,6 +270,21 @@ pub const SoundboardSounds = struct {
     }
 };
 
+pub const Webhook = struct {
+    id: Snowflake,
+    guild_id: ?Snowflake = null,
+    channel_id: ?Snowflake = null,
+    name: ?[]u8 = null,
+    kind: ?u8 = null,
+    application_id: ?Snowflake = null,
+    has_token: bool = false,
+
+    pub fn deinit(self: *Webhook, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.name);
+        self.* = undefined;
+    }
+};
+
 pub const Emoji = struct {
     id: Snowflake,
     name: ?[]u8 = null,

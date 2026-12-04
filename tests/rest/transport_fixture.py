@@ -83,6 +83,16 @@ SCHEDULED_JSON = (
     b'"user_count":5,"image":null,"recurrence_rule":null}'
 )
 
+WEBHOOK_JSON = (
+    b'{"id":"16","type":1,"guild_id":null,"channel_id":"2","name":"hook",'
+    b'"avatar":null}'
+)
+
+WEBHOOK_TOKEN_JSON = (
+    b'{"id":"16","type":1,"guild_id":null,"channel_id":"2","name":"hook",'
+    b'"avatar":null,"token":"tok"}'
+)
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -139,6 +149,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(204)
         elif self.path == "/guilds/1/scheduled-events":
             self._send(200, SCHEDULED_JSON)
+        elif self.path == "/webhooks/16/tok?wait=true":
+            self._send(200, MESSAGE_JSON)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
@@ -199,6 +211,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/guilds/1/emojis/8",
             "/guilds/1/templates/abc",
             "/guilds/1/scheduled-events/15",
+            "/webhooks/16",
+            "/webhooks/16/tok",
         ):
             self._send(204)
         else:
@@ -280,6 +294,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, SUBSCRIPTION_JSON)
         elif self.path == "/guilds/1/scheduled-events/15?with_user_count=true":
             self._send(200, SCHEDULED_JSON)
+        elif self.path == "/webhooks/16":
+            self._send(200, WEBHOOK_JSON)
+        elif self.path == "/webhooks/16/tok":
+            self._send(200, WEBHOOK_TOKEN_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -565,6 +583,20 @@ def main():
             failures.append("guild-manage")
         if records[p1] != [("/guilds/1", "Bearer abc"), ("/users/@me/guilds/1", "Bearer abc")]:
             failures.append("guild-manage-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("webhooks", p1)
+        if result.returncode != 0 or "webhook=hook" not in result.stdout:
+            failures.append("webhooks")
+        if records[p1] != [
+            ("/webhooks/16", "Bearer abc"),
+            ("/webhooks/16/tok", "Bearer abc"),
+            ("/webhooks/16/tok?wait=true", "Bearer abc"),
+            ("/webhooks/16", "Bearer abc"),
+            ("/webhooks/16/tok", "Bearer abc"),
+        ]:
+            failures.append("webhooks-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

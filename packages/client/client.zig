@@ -1512,6 +1512,121 @@ pub const Client = struct {
         return value;
     }
 
+    /// Fetches a webhook by id. The token, when present in the response, is not
+    /// retained; `has_token` reports it instead.
+    pub fn fetchWebhook(self: *Client, webhook_id: Snowflake) !?managers_mod.Webhook {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.webhooks.getWebhook(&self.rest, &path_buffer, webhook_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.webhookFromBody(response.body, webhook_id);
+    }
+
+    /// Fetches a webhook with its token. The token is never stored or logged.
+    pub fn fetchWebhookWithToken(
+        self: *Client,
+        webhook_id: Snowflake,
+        token: []const u8,
+    ) !?managers_mod.Webhook {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.webhooks.getWebhookWithToken(
+            &self.rest,
+            &path_buffer,
+            webhook_id,
+            token,
+        );
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.webhookFromBody(response.body, webhook_id);
+    }
+
+    /// Executes a webhook. With `wait = true` Discord returns the created
+    /// message and it is decoded here; with `wait = false` the call returns
+    /// null. The write is never retried automatically after a transport error.
+    pub fn executeWebhook(
+        self: *Client,
+        webhook_id: Snowflake,
+        token: []const u8,
+        json_body: []const u8,
+        wait: bool,
+        thread_id: ?Snowflake,
+    ) !?managers_mod.Message {
+        var path_buffer: [256]u8 = undefined;
+        var response = try rest.endpoints.interactions.execute(
+            &self.rest,
+            &path_buffer,
+            webhook_id,
+            token,
+            json_body,
+            "application/json",
+            .{ .wait = if (wait) true else null, .thread_id = thread_id },
+        );
+        defer response.deinit();
+        if (response.status == 204) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        if (!wait) return null;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.messages.MessageResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        return try self.messageFromWire(parsed.value);
+    }
+
+    /// Deletes a webhook by id with an optional audit-log reason.
+    pub fn deleteWebhook(self: *Client, webhook_id: Snowflake, reason: ?[]const u8) !void {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.webhooks.deleteWebhook(&self.rest, &path_buffer, webhook_id, reason);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Deletes a webhook using its token. The token is used only as the path
+    /// credential and is never stored.
+    pub fn deleteWebhookWithToken(
+        self: *Client,
+        webhook_id: Snowflake,
+        token: []const u8,
+    ) !void {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.webhooks.deleteWebhookWithToken(
+            &self.rest,
+            &path_buffer,
+            webhook_id,
+            token,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    fn webhookFromBody(self: *Client, body: []const u8, expected: Snowflake) !managers_mod.Webhook {
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.webhooks.WebhookResponse,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != expected.toU64()) return error.MismatchedWebhook;
+
+        var value = managers_mod.Webhook{
+            .id = parsed.value.id,
+            .guild_id = parsed.value.guild_id,
+            .channel_id = parsed.value.channel_id,
+            .application_id = parsed.value.application_id,
+            .has_token = parsed.value.token != null,
+        };
+        errdefer value.deinit(self.allocator);
+        if (parsed.value.name) |name| value.name = try self.allocator.dupe(u8, name);
+        if (parsed.value.type.known()) |kind| value.kind = @backingInt(kind);
+        return value;
+    }
+
     /// Fetches a guild member over REST and caches the authoritative result.
     pub fn fetchMember(
         self: *Client,
