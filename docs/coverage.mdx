@@ -66,8 +66,13 @@ Implemented and tested surfaces:
 - A client facade that composes the REST client, Gateway session, dispatch and
   sharding ownership rules without starting hidden services. The facade owns a
   bounded resource cache fed by typed Gateway events and offers typed fetch
-  helpers with explicit cache/force policy for users, members, guilds, channels
-  and messages; raw endpoint wrappers remain the lower-level path.
+  helpers with explicit cache/force policy for users, members, guilds, channels,
+  messages, roles, emoji, soundboard sounds, templates, scheduled events and
+  webhooks; raw endpoint wrappers remain the lower-level path.
+- Bounded dispatch collectors with typed message/reaction/interaction decoders,
+  a scoped paginator, permission-scoped text/JSON transcripts, compare-and-swap
+  storage contracts, unbiased distinct giveaway selection, forum-tag cache
+  support and command normalize/diff preview.
 - Native and hybrid sharding topology contracts, including identify budgets,
   REST coordination and the versioned bounded control IPC.
 - Signed interaction verification, callback lifecycle handling and typed
