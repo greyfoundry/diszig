@@ -251,6 +251,27 @@ pub fn main(init: std.process.Init) !void {
         if (value.sku_id == null or value.sku_id.?.toU64() != 13) return error.WrongSku;
         try facade.consumeEntitlement(app, entitlement_id);
         try stdout.interface.print("entitlement={d}\n", .{value.id.toU64()});
+    } else if (std.mem.eql(u8, mode, "application-emoji")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const app = try diszig.Snowflake.parse("10");
+        const emoji_id = try diszig.Snowflake.parse("8");
+        var list = try facade.listApplicationEmojis(app);
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongApplicationEmojiCount;
+        var one = (try facade.fetchApplicationEmoji(app, emoji_id)) orelse return error.MissingApplicationEmoji;
+        defer one.deinit(init.gpa);
+        if (!std.mem.eql(u8, one.name.?, "wave")) return error.WrongApplicationEmoji;
+        try stdout.interface.print("application-emojis={d} application-emoji={s}\n", .{
+            list.items.len,
+            one.name.?,
+        });
     } else if (std.mem.eql(u8, mode, "application")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
@@ -664,6 +685,118 @@ pub fn main(init: std.process.Init) !void {
         var value = (try facade.fetchMember(guild, user, .{})) orelse return error.MissingMember;
         defer value.deinit(init.gpa);
         try stdout.interface.print("member={s}\n", .{value.nick.get().?});
+    } else if (std.mem.eql(u8, mode, "ban-list")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        var list = try facade.listBans(guild, .{ .limit = 10 });
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongBanCount;
+        if (!std.mem.eql(u8, list.items[0].username.?, "tester")) return error.WrongBanUsername;
+        if (!std.mem.eql(u8, list.items[0].reason.?, "spam")) return error.WrongBanReason;
+        try stdout.interface.print("bans={d} ban-user={s}\n", .{ list.items.len, list.items[0].username.? });
+    } else if (std.mem.eql(u8, mode, "audit-log")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 8192,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        var log = try facade.fetchAuditLog(guild, .{ .limit = 10 });
+        defer log.deinit();
+        if (log.value.audit_log_entries.len != 1) return error.WrongAuditCount;
+        if (log.value.users.len != 1) return error.WrongAuditUsers;
+        try stdout.interface.print("audit={d} audit-user={d}\n", .{
+            log.value.audit_log_entries.len,
+            log.value.users[0].id.toU64(),
+        });
+    } else if (std.mem.eql(u8, mode, "thread-members")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const thread = try diszig.Snowflake.parse("6");
+        var list = try facade.listThreadMembers(thread, .{ .with_member = false, .limit = 10 });
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongThreadMemberCount;
+        if (list.items[0].user_id.toU64() != 1) return error.WrongThreadMember;
+        if (!std.mem.eql(u8, list.items[0].join_timestamp, "2026-01-01T00:00:00Z")) return error.WrongJoinTimestamp;
+        try stdout.interface.print("thread-members={d} member-user={d}\n", .{
+            list.items.len,
+            list.items[0].user_id.toU64(),
+        });
+    } else if (std.mem.eql(u8, mode, "default-sounds")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        var list = try facade.listDefaultSounds();
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongDefaultSoundCount;
+        if (!std.mem.eql(u8, list.items[0].name.?, "bell")) return error.WrongDefaultSound;
+        try stdout.interface.print("default-sounds={d}\n", .{list.items.len});
+    } else if (std.mem.eql(u8, mode, "current-guilds")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        var list = try facade.listCurrentUserGuilds(.{ .limit = 10 });
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongGuildCount;
+        const item = list.items[0];
+        if (!item.owner) return error.WrongOwnership;
+        if (item.permissions != 2048) return error.WrongPermissions;
+        const features = item.features orelse return error.MissingFeatures;
+        if (features.len != 1 or !std.mem.eql(u8, features[0], "COMMUNITY")) return error.WrongFeatures;
+        try stdout.interface.print("guilds={d} owner={} perms={d} feature={s}\n", .{
+            list.items.len,
+            item.owner,
+            item.permissions,
+            features[0],
+        });
+    } else if (std.mem.eql(u8, mode, "poll-end")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        var poll = try facade.endPoll(try diszig.Snowflake.parse("2"), try diszig.Snowflake.parse("3"));
+        defer poll.deinit(init.gpa);
+        if (!poll.is_finalized) return error.PollNotFinalized;
+        if (poll.answers.len != 2) return error.WrongPollAnswers;
+        var votes: i32 = 0;
+        for (poll.answers) |answer| votes += answer.count;
+        if (votes != 3) return error.WrongPollVotes;
+        if (!poll.answers[0].me_voted) return error.MissingVoteFlag;
+        try stdout.interface.print("poll={s} answers={d} votes={d}\n", .{
+            poll.question.?,
+            poll.answers.len,
+            votes,
+        });
     } else if (std.mem.eql(u8, mode, "empty")) {
         var response = try client.send(.GET, "/empty", .{});
         defer response.deinit();

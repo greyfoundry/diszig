@@ -1039,6 +1039,228 @@ pub const Client = struct {
         return value;
     }
 
+    /// Lists guild bans as an owned snapshot. The guild ban cache is not
+    /// touched; callers own and release every returned entry.
+    pub fn listBans(
+        self: *Client,
+        guild_id: Snowflake,
+        query: rest.endpoints.bans.ListQuery,
+    ) !managers_mod.Bans {
+        var path_buffer: [256]u8 = undefined;
+        var response = try rest.endpoints.bans.listBans(&self.rest, &path_buffer, guild_id, query);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            []const protocol.models.guilds.GuildBanResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.Ban, parsed.value.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value, 0..) |wire, index| {
+            items[index] = .{ .user_id = wire.user.id };
+            filled += 1;
+            items[index].username = try self.allocator.dupe(u8, wire.user.username);
+            if (wire.reason) |reason| items[index].reason = try self.allocator.dupe(u8, reason);
+        }
+        return .{ .items = items };
+    }
+
+    /// Fetches a guild audit-log page. The returned `Result` owns an arena and
+    /// keeps the protocol response values valid until `deinit`.
+    pub fn fetchAuditLog(
+        self: *Client,
+        guild_id: Snowflake,
+        query: rest.endpoints.audit.Query,
+    ) !rest.endpoints.audit.Result {
+        var path_buffer: [256]u8 = undefined;
+        return rest.endpoints.audit.getAuditLog(&self.rest, self.allocator, &path_buffer, guild_id, query);
+    }
+
+    /// Lists thread members as an owned snapshot.
+    pub fn listThreadMembers(
+        self: *Client,
+        channel_id: Snowflake,
+        query: rest.endpoints.threads.MembersQuery,
+    ) !managers_mod.ThreadMembers {
+        var path_buffer: [256]u8 = undefined;
+        var response = try rest.endpoints.threads.listMembers(&self.rest, &path_buffer, channel_id, query);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            []const protocol.models.channels.ThreadMemberResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.ThreadMember, parsed.value.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value, 0..) |wire, index| {
+            items[index] = .{
+                .thread_id = wire.id,
+                .user_id = wire.user_id,
+                .join_timestamp = try self.allocator.dupe(u8, wire.join_timestamp),
+                .flags = wire.flags,
+            };
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    /// Lists the Discord-provided default soundboard sounds.
+    pub fn listDefaultSounds(self: *Client) !managers_mod.SoundboardSounds {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.soundboard.getDefaultSounds(&self.rest, &path_buffer);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.ListGuildSoundboardSoundsResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.SoundboardSound, parsed.value.items.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value.items, 0..) |wire, index| {
+            items[index] = try self.soundFromWire(wire);
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    /// Lists the guilds the current user is a member of, as an owned snapshot.
+    pub fn listCurrentUserGuilds(
+        self: *Client,
+        query: rest.endpoints.users.GuildQuery,
+    ) !managers_mod.MyGuilds {
+        var path_buffer: [256]u8 = undefined;
+        var response = try rest.endpoints.users.getGuilds(&self.rest, &path_buffer, query);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            []const protocol.models.guilds.MyGuildResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.MyGuild, parsed.value.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value, 0..) |wire, index| {
+            items[index] = try self.myGuildFromWire(wire);
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    fn myGuildFromWire(
+        self: *Client,
+        wire: protocol.models.guilds.MyGuildResponse,
+    ) !managers_mod.MyGuild {
+        const permissions = std.fmt.parseInt(u64, wire.permissions, 10) catch return error.InvalidResponse;
+        var value = managers_mod.MyGuild{
+            .id = wire.id,
+            .name = try self.allocator.dupe(u8, wire.name),
+            .owner = wire.owner,
+            .permissions = permissions,
+        };
+        errdefer value.deinit(self.allocator);
+
+        const features = try self.allocator.alloc([]u8, wire.features.len);
+        var filled: usize = 0;
+        errdefer {
+            for (features[0..filled]) |feature| self.allocator.free(feature);
+            self.allocator.free(features);
+        }
+        for (wire.features, 0..) |feature, index| {
+            features[index] = try self.allocator.dupe(u8, feature.raw);
+            filled += 1;
+        }
+        value.features = features;
+        return value;
+    }
+
+    /// Ends a poll and returns an owned snapshot with joined vote counts.
+    pub fn endPoll(
+        self: *Client,
+        channel_id: Snowflake,
+        message_id: Snowflake,
+    ) !managers_mod.Poll {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.polls.expirePoll(&self.rest, &path_buffer, channel_id, message_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.messages.PollResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        var value = managers_mod.Poll{
+            .allow_multiselect = parsed.value.allow_multiselect,
+            .is_finalized = parsed.value.results.is_finalized,
+            .answers = try self.allocator.alloc(managers_mod.PollAnswer, parsed.value.answers.len),
+        };
+        var filled: usize = 0;
+        errdefer {
+            for (value.answers[0..filled]) |*answer| answer.deinit(self.allocator);
+            self.allocator.free(value.answers);
+            if (value.question) |question| self.allocator.free(question);
+            if (value.expiry) |expiry| self.allocator.free(expiry);
+        }
+
+        if (parsed.value.layout_type.known()) |layout| value.layout_type = @backingInt(layout);
+        if (parsed.value.question.text) |text| value.question = try self.allocator.dupe(u8, text);
+        value.expiry = try self.allocator.dupe(u8, parsed.value.expiry);
+
+        for (parsed.value.answers, 0..) |wire, index| {
+            value.answers[index] = .{ .answer_id = wire.answer_id };
+            filled += 1;
+            if (wire.poll_media.text) |text| value.answers[index].text = try self.allocator.dupe(u8, text);
+            if (wire.poll_media.emoji) |emoji| {
+                value.answers[index].emoji_id = emoji.id;
+                if (emoji.name) |name| value.answers[index].emoji_name = try self.allocator.dupe(u8, name);
+            }
+            for (parsed.value.results.answer_counts) |entry| {
+                if (entry.id != wire.answer_id) continue;
+                value.answers[index].count = entry.count;
+                value.answers[index].me_voted = entry.me_voted;
+            }
+        }
+        return value;
+    }
+
     /// Fetches a guild emoji as an owned snapshot. A missing emoji returns null.
     pub fn fetchGuildEmoji(
         self: *Client,
@@ -1071,6 +1293,53 @@ pub const Client = struct {
         if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
     }
 
+    /// Lists the application's own emojis as an owned snapshot.
+    pub fn listApplicationEmojis(self: *Client, application_id: Snowflake) !managers_mod.Emojis {
+        var path_buffer: [128]u8 = undefined;
+        var response = try rest.endpoints.emoji.listApplicationEmojis(&self.rest, &path_buffer, application_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.applications.ListApplicationEmojisResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.Emoji, parsed.value.items.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value.items, 0..) |wire, index| {
+            items[index] = try self.emojiFromWire(wire);
+            filled += 1;
+        }
+        return .{ .items = items };
+    }
+
+    /// Fetches one application emoji. A missing emoji returns null.
+    pub fn fetchApplicationEmoji(
+        self: *Client,
+        application_id: Snowflake,
+        emoji_id: Snowflake,
+    ) !?managers_mod.Emoji {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.emoji.getApplicationEmoji(
+            &self.rest,
+            &path_buffer,
+            application_id,
+            emoji_id,
+        );
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.emojiFromBody(response.body, emoji_id);
+    }
+
     fn emojiFromBody(self: *Client, body: []const u8, expected: ?Snowflake) !managers_mod.Emoji {
         var parsed = try std.json.parseFromSlice(
             protocol.models.resources.EmojiResponse,
@@ -1082,16 +1351,20 @@ pub const Client = struct {
         if (expected) |id| {
             if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedEmoji;
         }
+        return self.emojiFromWire(parsed.value);
+    }
+
+    fn emojiFromWire(self: *Client, wire: protocol.models.resources.EmojiResponse) !managers_mod.Emoji {
         var value = managers_mod.Emoji{
-            .id = parsed.value.id,
-            .animated = parsed.value.animated,
-            .managed = parsed.value.managed,
-            .require_colons = parsed.value.require_colons,
-            .available = parsed.value.available,
+            .id = wire.id,
+            .animated = wire.animated,
+            .managed = wire.managed,
+            .require_colons = wire.require_colons,
+            .available = wire.available,
         };
         errdefer value.deinit(self.allocator);
-        value.name = try self.allocator.dupe(u8, parsed.value.name);
-        if (parsed.value.roles.len != 0) value.roles = try self.allocator.dupe(Snowflake, parsed.value.roles);
+        value.name = try self.allocator.dupe(u8, wire.name);
+        if (wire.roles.len != 0) value.roles = try self.allocator.dupe(Snowflake, wire.roles);
         return value;
     }
 

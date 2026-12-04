@@ -101,6 +101,42 @@ WEBHOOK_TOKEN_JSON = (
 
 WEBHOOK_EDITED_JSON = WEBHOOK_JSON.replace(b'"name":"hook"', b'"name":"hook2"')
 
+USER_JSON = (
+    b'{"id":"1","username":"tester","discriminator":"0","public_flags":0,'
+    b'"flags":0,"global_name":null}'
+)
+
+AUDIT_JSON = (
+    b'{"audit_log_entries":[{"id":"20","action_type":10,"user_id":"1",'
+    b'"target_id":"2","changes":[],"options":null,"reason":"why"}],'
+    b'"users":[' + USER_JSON + b'],"integrations":[],"webhooks":[],'
+    b'"guild_scheduled_events":[],"threads":[],"application_commands":[],'
+    b'"auto_moderation_rules":[]}'
+)
+
+BANS_JSON = (
+    b'[{"user":' + USER_JSON + b',"reason":"spam"}]'
+)
+
+THREAD_MEMBERS_JSON = (
+    b'[{"id":"6","user_id":"1","join_timestamp":"2026-01-01T00:00:00Z","flags":0}]'
+)
+
+MY_GUILDS_JSON = (
+    b'[{"id":"1","name":"testguild","icon":null,"banner":null,"owner":true,'
+    b'"permissions":"2048","features":["COMMUNITY"],"approximate_member_count":5}]'
+)
+
+POLL_JSON = (
+    b'{"question":{"text":"best?","emoji":null},'
+    b'"answers":[{"answer_id":1,"poll_media":{"text":"a","emoji":null}},'
+    b'{"answer_id":2,"poll_media":{"text":"b","emoji":{"id":null,"name":"x"}}}],'
+    b'"expiry":"2026-01-01T00:00:00Z","allow_multiselect":false,"layout_type":1,'
+    b'"results":{"is_finalized":true,"answer_counts":[{"id":1,"count":3,'
+    b'"me_voted":true}]}}'
+)
+
+
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -161,6 +197,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(204)
         elif self.path == "/guilds/1/scheduled-events":
             self._send(200, SCHEDULED_JSON)
+        elif self.path == "/channels/2/polls/3/expire":
+            self._send(200, POLL_JSON)
         elif self.path == "/webhooks/16/tok?wait=true":
             self._send(200, MESSAGE_JSON)
         else:
@@ -295,6 +333,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 200,
                 b'{"user":{"id":"1","username":"tester","discriminator":"0","public_flags":0,"flags":0,"global_name":null},"reason":"spam"}',
             )
+        elif self.path == "/guilds/1/bans?limit=10":
+            self._send(200, BANS_JSON)
+        elif self.path == "/guilds/1/audit-logs?limit=10":
+            self._send(200, AUDIT_JSON)
+        elif self.path == "/soundboard-default-sounds":
+            self._send(200, b'{"items":[' + SOUND_JSON + b"]}")
+        elif self.path == "/users/@me/guilds?limit=10":
+            self._send(200, MY_GUILDS_JSON)
+        elif self.path == "/channels/6/thread-members?with_member=false&limit=10":
+            self._send(200, THREAD_MEMBERS_JSON)
         elif self.path == "/guilds/1/emojis/8":
             self._send(200, EMOJI_JSON)
         elif self.path == "/guilds/1/soundboard-sounds":
@@ -311,6 +359,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, APP_JSON)
         elif self.path == "/applications/10/entitlements/12":
             self._send(200, ENTITLEMENT_JSON)
+        elif self.path == "/applications/10/emojis":
+            self._send(200, b'{"items":[' + EMOJI_JSON + b"]}")
+        elif self.path == "/applications/10/emojis/8":
+            self._send(200, EMOJI_JSON)
         elif self.path == "/skus/13/subscriptions/14":
             self._send(200, SUBSCRIPTION_JSON)
         elif self.path == "/guilds/1/scheduled-events/15?with_user_count=true":
@@ -492,11 +544,27 @@ def main():
 
         records.pop("bulk_ids", None)
         records[p1] = []
+        result = run("poll-end", p1)
+        if result.returncode != 0 or "poll=best? answers=2 votes=3" not in result.stdout:
+            failures.append("poll-end")
+        if records[p1] != [("/channels/2/polls/3/expire", "Bearer abc")]:
+            failures.append("poll-end-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
         result = run("current-user", p1)
         if result.returncode != 0 or "me=owner dm=9" not in result.stdout:
             failures.append("current-user")
         if records[p1] != [("/users/@me", "Bearer abc"), ("/users/@me/channels", "Bearer abc")]:
             failures.append("current-user-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("current-guilds", p1)
+        if result.returncode != 0 or "guilds=1 owner=true perms=2048 feature=COMMUNITY" not in result.stdout:
+            failures.append("current-guilds")
+        if records[p1] != [("/users/@me/guilds?limit=10", "Bearer abc")]:
+            failures.append("current-guilds-path")
 
         records.pop("sent_body", None)
         records[p1] = []
@@ -526,11 +594,19 @@ def main():
         result = run("entitlement", p1)
         if result.returncode != 0 or "entitlement=12" not in result.stdout:
             failures.append("entitlement")
-        if records[p1] != [
-            ("/applications/10/entitlements/12", "Bearer abc"),
-            ("/applications/10/entitlements/12/consume", "Bearer abc"),
-        ]:
+        if records[p1] != [("/applications/10/entitlements/12", "Bearer abc"), ("/applications/10/entitlements/12/consume", "Bearer abc")]:
             failures.append("entitlement-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("application-emoji", p1)
+        if result.returncode != 0 or "application-emojis=1 application-emoji=wave" not in result.stdout:
+            failures.append("application-emoji")
+        if records[p1] != [
+            ("/applications/10/emojis", "Bearer abc"),
+            ("/applications/10/emojis/8", "Bearer abc"),
+        ]:
+            failures.append("application-emoji-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []
@@ -563,6 +639,14 @@ def main():
             ("/channels/2/send-soundboard-sound", "Bearer abc"),
         ]:
             failures.append("soundboard-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("default-sounds", p1)
+        if result.returncode != 0 or "default-sounds=1" not in result.stdout:
+            failures.append("default-sounds")
+        if records[p1] != [("/soundboard-default-sounds", "Bearer abc")]:
+            failures.append("default-sounds-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []
@@ -607,6 +691,22 @@ def main():
             failures.append("ban-lookup")
         if records[p1] != [("/guilds/1/bans/1", "Bearer abc"), ("/guilds/1/bans/2", "Bearer abc")]:
             failures.append("ban-lookup-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("ban-list", p1)
+        if result.returncode != 0 or "bans=1 ban-user=tester" not in result.stdout:
+            failures.append("ban-list")
+        if records[p1] != [("/guilds/1/bans?limit=10", "Bearer abc")]:
+            failures.append("ban-list-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("audit-log", p1)
+        if result.returncode != 0 or "audit=1 audit-user=1" not in result.stdout:
+            failures.append("audit-log")
+        if records[p1] != [("/guilds/1/audit-logs?limit=10", "Bearer abc")]:
+            failures.append("audit-log-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []
@@ -688,6 +788,14 @@ def main():
             ("/channels/6", "Bearer abc"),
         ]:
             failures.append("threads-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("thread-members", p1)
+        if result.returncode != 0 or "thread-members=1 member-user=1" not in result.stdout:
+            failures.append("thread-members")
+        if records[p1] != [("/channels/6/thread-members?with_member=false&limit=10", "Bearer abc")]:
+            failures.append("thread-members-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []

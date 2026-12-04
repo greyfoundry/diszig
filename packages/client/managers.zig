@@ -270,6 +270,102 @@ pub const SoundboardSounds = struct {
     }
 };
 
+/// A guild the current user belongs to, as returned by `GET /users/@me/guilds`.
+/// `permissions` is the decimal permission bitfield parsed from the string.
+/// Optional icon/banner/count fields remain available on `MyGuildResponse`.
+pub const MyGuild = struct {
+    id: Snowflake,
+    name: []u8,
+    owner: bool,
+    permissions: u64,
+    features: ?[][]u8 = null,
+
+    pub fn deinit(self: *MyGuild, allocator: std.mem.Allocator) void {
+        allocator.free(self.name);
+        if (self.features) |features| {
+            for (features) |feature| allocator.free(feature);
+            allocator.free(features);
+        }
+        self.* = undefined;
+    }
+};
+
+pub const MyGuilds = struct {
+    items: []MyGuild,
+
+    pub fn deinit(self: MyGuilds, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
+    }
+};
+
+/// One member of a thread. The nested guild-member object documented by
+/// Discord is not flattened into this snapshot; callers that need it can use
+/// the protocol model directly.
+pub const ThreadMember = struct {
+    thread_id: Snowflake,
+    user_id: Snowflake,
+    join_timestamp: []u8,
+    flags: i32,
+
+    pub fn deinit(self: *ThreadMember, allocator: std.mem.Allocator) void {
+        allocator.free(self.join_timestamp);
+        self.* = undefined;
+    }
+};
+
+pub const ThreadMembers = struct {
+    items: []ThreadMember,
+
+    pub fn deinit(self: ThreadMembers, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
+    }
+};
+
+pub const Bans = struct {
+    items: []Ban,
+
+    pub fn deinit(self: Bans, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
+    }
+};
+
+pub const PollAnswer = struct {
+    answer_id: i32,
+    text: ?[]u8 = null,
+    emoji_id: ?Snowflake = null,
+    emoji_name: ?[]u8 = null,
+    count: i32 = 0,
+    me_voted: bool = false,
+
+    pub fn deinit(self: *PollAnswer, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.text);
+        freeText(allocator, &self.emoji_name);
+        self.* = undefined;
+    }
+};
+
+/// Owned snapshot returned after ending a poll. `answers` follows the wire
+/// order; vote counts are joined from the poll results by answer id.
+pub const Poll = struct {
+    question: ?[]u8 = null,
+    expiry: ?[]u8 = null,
+    allow_multiselect: bool = false,
+    is_finalized: bool = false,
+    layout_type: ?u8 = null,
+    answers: []PollAnswer,
+
+    pub fn deinit(self: *Poll, allocator: std.mem.Allocator) void {
+        freeText(allocator, &self.question);
+        freeText(allocator, &self.expiry);
+        for (self.answers) |*answer| answer.deinit(allocator);
+        allocator.free(self.answers);
+        self.* = undefined;
+    }
+};
+
 pub const Webhook = struct {
     id: Snowflake,
     guild_id: ?Snowflake = null,
@@ -312,6 +408,15 @@ pub const Emoji = struct {
         freeText(allocator, &self.name);
         if (self.roles) |roles| allocator.free(roles);
         self.* = undefined;
+    }
+};
+
+pub const Emojis = struct {
+    items: []Emoji,
+
+    pub fn deinit(self: Emojis, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
     }
 };
 
