@@ -337,6 +337,18 @@ characters. The caller acknowledges exactly once after `handle` succeeds; the
 paginator never ACKs, edits a message or extends an expired interaction token by
 itself.
 
+## Giveaway lifecycle
+
+`client.giveaway_lifecycle.Lifecycle` persists the durable half of a giveaway:
+state (`scheduled`, `running`, `paused`, `ended`, `canceled`), a wall-clock
+deadline, paused remaining time and distinct winners. `start/pause/unpause/cancel/end` reject invalid transitions without changing state, `isDue` checks
+the durable deadline, and `encode/decode` use a versioned little-endian format.
+
+`persist` writes through the CAS backend with the revision the caller loaded, so
+two workers cannot both apply the same transition; the loser gets
+`error.Conflict`. Monotonic time is never stored: only wall-clock milliseconds
+are durable.
+
 ## Giveaway winner selection
 
 `client.giveaway.selectWinners` picks distinct winners with rejection sampling
