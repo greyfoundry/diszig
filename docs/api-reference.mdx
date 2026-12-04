@@ -97,6 +97,8 @@ Fetch helpers that return a cached row or a REST result:
 | `listDefaultSounds`, `listApplicationEmojis`, `fetchApplicationEmoji` | Owned sound/emoji snapshots and lists |
 | `listSkus`, `fetchGuildVanity` | Owned SKU list and `Vanity{ code, uses }` (404 -> null) |
 | `fetchWebhookMessage` | One owned message or null; the token is a path-only credential |
+| `fetchInvite`, `fetchStageInstance` | One owned snapshot or null |
+| `listStickerPacks`, `listVoiceRegions` | One owned list; free with `deinit` |
 
 Mutating helpers, grouped by resource:
 
@@ -110,7 +112,10 @@ Mutating helpers, grouped by resource:
 | Templates | `createGuildTemplate`, `deleteGuildTemplate`, `createGuildFromTemplate` |
 | Entitlements and scheduled events | `consumeEntitlement`, `createScheduledEvent`, `editScheduledEvent`, `deleteScheduledEvent` |
 | Webhooks | `createWebhook`, `editWebhook`, `executeWebhook`, `editWebhookMessage`, `deleteWebhook`, `deleteWebhookWithToken` |
+| Invites and stages | `createChannelInvite`, `deleteInvite`, `createStageInstance`, `editStageInstance`, `deleteStageInstance` |
+| Stickers | `createGuildSticker`, `editGuildSticker`, `deleteGuildSticker` |
 | Polls | `endPoll` |
+| Attachments | `uploads.writeBody`, `uploads.bodyLen`, `uploads.send` with bounded `Upload` values |
 
 A delete tombstones a cached row where the facade owns one. Writes that Discord
 does not define as idempotent are not retried automatically after an ambiguous
@@ -149,6 +154,7 @@ apply.
 | `Collector.setFilter`, `collector.Filter` | Caller filter over name and payload, with an optional context |
 | `Collector.push(name, sequence, payload, now_ms)` | Returns `collected`, `filtered`, `full` or `closed`; an oversized payload is `error.PayloadTooLarge`, never truncated |
 | `Collector.entries`, `Collector.clear`, `Collector.deinit` | Borrowed entry view; owned copies are released by `clear`/`deinit` |
+| `Collector.drain(out)`, `remaining`, `expiredBy` | Moves owned entries to a caller buffer (short buffer changes nothing), reports count and a deadline poll predicate |
 | `Collector.stop`, `isStopped`, `isFull`, `isExpired` | Explicit lifecycle and capacity state |
 | `collector.decodeEntry` | Typed `gateway.events.Event` through the dispatcher decoder |
 | `collector.decodeMessage`, `decodeReaction`, `decodeInteraction` | Scoped decode or null for another event name |
@@ -225,6 +231,7 @@ caller buffer; this module deletes nothing.
 | `Backend.erase(key, expected)` | Same optimistic expectation |
 | `store.MemoryStore.init`, `deinit`, `backend` | Bounded, single-process test/single-worker backend |
 | `store.FileStore.init`, `deinit`, `backend`, `Options`, `FsyncPolicy` | CRC-framed append-only journal for one worker per path; replays, truncates a torn tail, rejects a corrupt middle, bounds the journal |
+| `FileStore.compact`, `Options.auto_compact_after_bytes` | Atomic live-record rewrite; threshold-triggered compaction before a write |
 
 Conflicts are `error.Conflict` and missing keys are `error.NotFound`. A memory or
 file backend is not a distributed lock; production callers supply their own and

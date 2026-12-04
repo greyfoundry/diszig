@@ -187,9 +187,11 @@ and permission checks.
 ## Stickers
 
 `fetchGuildSticker` returns an owned `Managers.Sticker` snapshot or null and
-`listGuildStickers` returns an owned `Managers.Stickers` list. Names, tags,
-description, kind/format, availability, guild and uploader id are retained;
-sticker create/delete are not exposed by the facade.
+`listGuildStickers` returns an owned `Managers.Stickers` list. `createGuildSticker`,
+`editGuildSticker` and `deleteGuildSticker` cover the documented management
+writes, and `listStickerPacks` returns owned packs with their stickers. Names,
+tags, description, kind/format, availability, guild and uploader id are
+retained.
 
 ## Emoji
 
@@ -273,9 +275,12 @@ instead of truncating it. A filter decides which envelopes are retained, and
 `push` returns `collected`, `filtered`, `full` or `closed`, so overflow and
 expiry are visible rather than silently dropped. Entries own their name and
 payload copies, so the dispatch arena can be released immediately. Call
-`clear` to release entries early and `deinit` when done. The collector does not
-run a thread, send messages or acknowledge interactions; the owner pumps events
-and consumes the retained payloads.
+`clear` to release entries early and `deinit` when done. `drain(out)` moves
+owned entries to the caller's buffer and resets the collector (a short buffer
+changes nothing); `remaining()` reports the retained count and `expiredBy`
+combines the collector deadline with a caller deadline as a non-blocking poll
+predicate. The collector does not run a thread, send messages or acknowledge
+interactions; the owner pumps events and consumes the retained payloads.
 
 `collector.decodeEntry` decodes a retained entry through the same typed gateway
 decoder the dispatcher uses. `decodeMessage`, `decodeReaction` and
@@ -316,10 +321,11 @@ and `erase` takes the same expectation. Conflicts are explicit
 `client.store.MemoryStore` is a bounded, single-process implementation for
 tests and single-worker use. `client.store.FileStore` is a CRC-framed,
 append-only journal backend (`DSZJ`) for one worker per path: it replays on
-open, truncates a torn final record, rejects a corrupt middle record, and
-enforces key/value/journal bounds. It has no file lock or compaction, so it is
-not a distributed lock or cross-process CAS; production multi-worker callers
-provide their own backend.
+open, truncates a torn final record, rejects a corrupt middle record, enforces
+key/value/journal bounds, and can compact live records into an atomically
+renamed file. `Options.auto_compact_after_bytes` triggers compaction before a
+write once the threshold is exceeded; the uncompacted journal has no file lock,
+so multiple writers per path are not supported.
 
 ## Webhooks
 
@@ -335,6 +341,33 @@ snapshot (the token is not retained), `deleteWebhook` takes an optional
 audit-log reason and `deleteWebhookWithToken` deletes with the token credential.
 Execute is non-idempotent and is never retried automatically after a transport
 error.
+
+## Invites
+
+`fetchInvite(code)` returns an owned `Managers.Invite` snapshot or null;
+`createChannelInvite(channel, json_body)` creates one and
+`deleteInvite(code, reason)` removes it with an optional audit-log reason.
+Invite codes are opaque path segments and are encoded, never reinterpreted.
+Guild, group-DM and friend invite shapes are tolerated where the pinned model
+allows them; missing optional sections stay absent.
+
+## Stages and voice regions
+
+`fetchStageInstance(channel)` returns an owned snapshot or null;
+`createStageInstance(channel, json_body)` injects `channel_id` and rejects a
+duplicate in the body; `editStageInstance` and `deleteStageInstance` complete the
+lifecycle. `listVoiceRegions()` returns an owned `Managers.VoiceRegions` list
+with id, name, optimal/custom/deprecated flags.
+
+## Attachments
+
+`client.uploads` builds bounded multipart message bodies from in-memory files:
+`Upload{ filename, content_type, bytes, description, id }`, with count,
+per-file, total, filename and boundary-collision checks performed before any
+bytes are written. `writeBody`/`bodyLen`/`contentType` are usable without I/O;
+`send` forwards to the existing create-message endpoint with
+`multipart/form-data`. Retained attachments carry an id and no bytes. The module
+never reads files from disk.
 
 ## Scheduled events
 
