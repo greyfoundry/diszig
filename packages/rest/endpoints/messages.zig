@@ -110,6 +110,10 @@ pub fn searchPath(buffer: []u8, guild_id: Snowflake, query: SearchQuery) ![]cons
     if (query.before) |value| try q.add("before", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     if (query.after) |value| try q.add("after", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     if (query.around) |value| try q.add("around", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.slop) |value| try q.add("slop", std.fmt.bufPrint(&id_buffer, "{d}", .{value}) catch return error.PathTooLong);
+    if (query.mentions_role_id) |value| try q.add("mentions_role_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.replied_to_user_id) |value| try q.add("replied_to_user_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
+    if (query.replied_to_message_id) |value| try q.add("replied_to_message_id", std.fmt.bufPrint(&id_buffer, "{d}", .{value.toU64()}) catch return error.PathTooLong);
     return path.done();
 }
 
@@ -144,6 +148,10 @@ pub const SearchQuery = struct {
     before: ?Snowflake = null,
     after: ?Snowflake = null,
     around: ?Snowflake = null,
+    slop: ?u16 = null,
+    mentions_role_id: ?Snowflake = null,
+    replied_to_user_id: ?Snowflake = null,
+    replied_to_message_id: ?Snowflake = null,
 };
 
 pub fn listMessages(
