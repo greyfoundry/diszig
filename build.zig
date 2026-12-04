@@ -1665,6 +1665,7 @@ pub fn build(b: *std.Build) void {
     inline for (.{
         .{ "commands_example", "examples/commands.zig" },
         .{ "rest_only_example", "examples/rest_only.zig" },
+        .{ "modules_example", "examples/modules.zig" },
         .{ "components_v2_example", "examples/components_v2.zig" },
         .{ "docs_installation_example", "examples/docs_installation.zig" },
         .{ "docs_quickstart_example", "examples/docs_quickstart.zig" },
