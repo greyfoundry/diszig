@@ -110,6 +110,13 @@ The frame contract and both endpoints are tested; supervisor and worker process
 loops still need to dispatch these kinds, and route keys are caller-supplied
 rather than derived from REST metadata yet.
 
+`supervisor.Worker.pumpOnce` reads exactly one bounded frame and answers a
+`rest_request` through a caller-supplied `rest_sync.CoordinatorLink`; other kinds
+are returned untouched. `worker.serve` accepts an optional `rest_admission`
+callback and answers `rest_request` frames, failing closed with an `error_frame`
+when the handler is missing, errors or sees a stale generation. A peer treats
+an error frame or expiry as denial; there is no fabricated admission.
+
 ## Typed broadcast, health and drain
 
 `sharding.cluster.Cluster` registers up to a caller-sized worker set for multiple

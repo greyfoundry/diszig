@@ -365,7 +365,9 @@ self-contained document: the same permission scope and bounds, every message
 and the title HTML-escaped, a `default-src 'none'; style-src 'unsafe-inline'`
 CSP, and no external assets or scripts. It does not download or embed
 attachments. Message content is capped by `max_message_chars` and truncated on a
-UTF-8 boundary.
+UTF-8 boundary. By default `allow_media_urls = false` defangs `http://` and
+`https://` sequences in text and HTML so exports cannot auto-link; no `<a>` or
+`href` is emitted even when enabled. JSON keeps literal text.
 
 ## Pagination
 
@@ -400,6 +402,12 @@ current track, bounded history/up-next, loop `off`/`one`/`all`, shuffle driven
 by an injected `std.Random`, seek bounded by track duration, and `applyCommand`
 with duplicate/stale command-id rejection. It does not open audio I/O or talk to
 Discord; loop-all only replays tracks still retained by the bounded history.
+
+`client.player_audio.Adapter` maps player commands to a caller-supplied sink
+vtable (`start`/`stop`/`seek`) with no allocations, threads or Opus/UDP calls.
+The player transition is applied first, then the sink call; failed sink calls
+are typed, leave the state consistent, and `resync` is the explicit recovery
+path. The sink context stays caller-owned.
 
 ## Giveaway lifecycle
 
@@ -439,8 +447,9 @@ before the unbiased draw, and an all-excluded entrant list returns
 
 `encodeButtonEntry`/`parseButtonEntry` produce and validate a bounded
 `<prefix>:enter:<token>` custom id so a stale giveaway button cannot enter a
-newer draw. Reaction entries use the message id and the documented emoji set;
-the caller checks those before calling selection.
+newer draw. Reaction entries use `parseReactionEntry(message_id, emoji_name,
+allowed)` with a bounded allowlist (max 32) and exact emoji match; the caller
+validates and then calls selection.
 
 ## Running the facade
 
