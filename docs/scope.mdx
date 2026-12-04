@@ -188,6 +188,25 @@ must have linked their account first.
   `SET_CERTIFIED_DEVICES` and the certified-device HTTP/WebSocket handshake.
   Both require a user client and stay external.
 
+## REST proxy and core exports
+
+Diszig ships independent REST, Gateway, sharding, interaction and client
+libraries rather than a broker or hosted proxy. A bot can use REST without a
+Gateway session, handle signed HTTP interactions without a Gateway, or run
+sharding ownership without a hosted coordination service.
+
+No arbitrary-URL forwarding proxy is implemented or planned by default: it
+would require an explicit tenant/authentication model, a fixed Discord origin,
+shared rate-limit scheduling, bounded forwarding and a token-ownership story.
+Without that approved scope, a proxy would be a security and abuse boundary the
+SDK cannot promise, so the capability is classified as not shipped rather than
+stubbed. Applications that need a proxy must build one around the REST package
+and keep those invariants themselves.
+
+The core exports (`protocol`, `rest`, `gateway`, `sharding`, `interactions`,
+`client`, `builders`, `voice`) are independently importable; the client facade
+composes them but does not hide services or start network work at import time.
+
 ## Refused
 
 - User-account automation, self-bots and undocumented user-client routes.
