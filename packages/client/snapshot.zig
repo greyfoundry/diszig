@@ -719,3 +719,123 @@ test "merge plans are zero-write and never delete live rows" {
     var channels: [1]ChannelPlan = undefined;
     try testing.expectEqual(@as(usize, 0), try planChannels(snapshot, &.{}, &channels));
 }
+
+fn putLeInt(comptime T: type, dest: []u8, value: T) void {
+    var buffer: [@sizeOf(T)]u8 = undefined;
+    std.mem.writeInt(T, &buffer, value, .little);
+    @memcpy(dest[0..@sizeOf(T)], &buffer);
+}
+
+/// Writes the fixed 28-byte snapshot header used by hostile decode fixtures.
+fn writeHeader(out: []u8, role_count: u16, channel_count: u16) void {
+    @memcpy(out[0..4], "DSZ1");
+    putLeInt(u16, out[4..6], schema_version);
+    out[6] = 0;
+    out[7] = 0;
+    putLeInt(u64, out[8..16], 1);
+    putLeInt(i64, out[16..24], 0);
+    putLeInt(u16, out[24..26], role_count);
+    putLeInt(u16, out[26..28], channel_count);
+}
+
+test "decode rejects header counts above the limits" {
+    const allocator = testing.allocator;
+    var header: [28]u8 = undefined;
+
+    writeHeader(&header, @intCast(limits.roles + 1), 0);
+    try testing.expectError(error.TooManyItems, Snapshot.decode(allocator, &header));
+
+    writeHeader(&header, 0, @intCast(limits.channels + 1));
+    try testing.expectError(error.TooManyItems, Snapshot.decode(allocator, &header));
+}
+
+test "decode rejects names above the length limit" {
+    const allocator = testing.allocator;
+    var bytes: [28 + 8 + 8 + 8 + 2 + limits.name_bytes + 1]u8 = undefined;
+    writeHeader(bytes[0..28], 1, 0);
+    var offset: usize = 28;
+    putLeInt(i64, bytes[offset..], 0);
+    offset += 8;
+    putLeInt(u64, bytes[offset..], 0);
+    offset += 8;
+    putLeInt(i64, bytes[offset..], 0);
+    offset += 8;
+    putLeInt(u16, bytes[offset..], @intCast(limits.name_bytes + 1));
+    offset += 2;
+    @memset(bytes[offset..][0 .. limits.name_bytes + 1], 'a');
+    offset += limits.name_bytes + 1;
+
+    try testing.expectError(error.InvalidEncoding, Snapshot.decode(allocator, bytes[0..offset]));
+}
+
+test "decode rejects overwrite counts above the limit" {
+    const allocator = testing.allocator;
+    var bytes: [28 + 8 + 8 + 2 + 2 + 2]u8 = undefined;
+    writeHeader(bytes[0..28], 0, 1);
+    var offset: usize = 28;
+    putLeInt(u64, bytes[offset..], 4);
+    offset += 8;
+    putLeInt(u64, bytes[offset..], 1);
+    offset += 8;
+    putLeInt(u16, bytes[offset..], 0);
+    offset += 2;
+    putLeInt(u16, bytes[offset..], 0xFFFF); // no channel name
+    offset += 2;
+    putLeInt(u16, bytes[offset..], @intCast(limits.overwrites + 1));
+    offset += 2;
+
+    try testing.expectError(error.TooManyItems, Snapshot.decode(allocator, bytes[0..offset]));
+}
+
+test "decode rejects tag counts above the limit" {
+    const allocator = testing.allocator;
+    var bytes: [28 + 8 + 8 + 2 + 2 + 2 + 2]u8 = undefined;
+    writeHeader(bytes[0..28], 0, 1);
+    var offset: usize = 28;
+    putLeInt(u64, bytes[offset..], 4);
+    offset += 8;
+    putLeInt(u64, bytes[offset..], 1);
+    offset += 8;
+    putLeInt(u16, bytes[offset..], 0);
+    offset += 2;
+    putLeInt(u16, bytes[offset..], 0xFFFF); // no channel name
+    offset += 2;
+    putLeInt(u16, bytes[offset..], 0); // no overwrites
+    offset += 2;
+    putLeInt(u16, bytes[offset..], @intCast(limits.tags + 1));
+    offset += 2;
+
+    try testing.expectError(error.TooManyItems, Snapshot.decode(allocator, bytes[0..offset]));
+}
+
+test "decode rejects every truncated prefix and large trailing data" {
+    const allocator = testing.allocator;
+    const roles = try sampleRoles(allocator);
+    defer {
+        for (roles) |*role| role.deinit(allocator);
+        allocator.free(roles);
+    }
+    const channels = try sampleChannels(allocator);
+    defer {
+        for (channels) |*channel| channel.deinit(allocator);
+        allocator.free(channels);
+    }
+
+    var snapshot = try Snapshot.build(allocator, 1, 1000, false, roles, channels);
+    defer snapshot.deinit(allocator);
+
+    var buffer: [4096]u8 = undefined;
+    const bytes = try snapshot.encode(&buffer);
+
+    var length: usize = 0;
+    while (length < bytes.len) : (length += 1) {
+        try testing.expectError(error.InvalidEncoding, Snapshot.decode(allocator, bytes[0..length]));
+    }
+
+    var trailing: [8192]u8 = undefined;
+    @memcpy(trailing[0..bytes.len], bytes);
+    const extra: usize = 512;
+    std.debug.assert(bytes.len + extra <= trailing.len);
+    @memset(trailing[bytes.len..][0..extra], 0xA5);
+    try testing.expectError(error.InvalidEncoding, Snapshot.decode(allocator, trailing[0 .. bytes.len + extra]));
+}

@@ -8,6 +8,8 @@
 //! The caller owns eligibility: build the entrant list from the roles, account
 //! age or other rules the giveaway documents, and persist the returned winners
 //! before announcing them. This module performs no I/O and keeps no state.
+//! Reaction entries are validated against an explicit emoji allowlist; button
+//! entries are validated by custom-id shape.
 
 const std = @import("std");
 const protocol = @import("protocol");
@@ -57,6 +59,34 @@ pub const Entrant = struct {
     /// Relative weight. Every entrant must be at least 1.
     weight: u64 = 1,
 };
+
+/// Maximum number of allowed reaction emoji names. Discord caps distinct
+/// reactions per message at 20; this leaves headroom for aliases while keeping
+/// the linear scan bounded. A longer allowlist is a caller bug and is rejected
+/// rather than silently truncated.
+pub const max_reaction_allowlist: usize = 32;
+
+/// True when `emoji_name` exactly matches one entry of `allowed`. A null or
+/// empty emoji name never matches, and an allowlist longer than
+/// `max_reaction_allowlist` is treated as invalid (returns false).
+pub fn reactionAllowed(emoji_name: ?[]const u8, allowed: []const []const u8) bool {
+    const name = emoji_name orelse return false;
+    if (name.len == 0) return false;
+    if (allowed.len > max_reaction_allowlist) return false;
+    for (allowed) |candidate| {
+        if (std.mem.eql(u8, candidate, name)) return true;
+    }
+    return false;
+}
+
+/// Validates a reaction entry and returns the giveaway message id. The message
+/// id must be non-zero and the reaction must pass `reactionAllowed`; anything
+/// else returns `error.InvalidEntryId`.
+pub fn parseReactionEntry(message_id: u64, emoji_name: ?[]const u8, allowed: []const []const u8) Error!u64 {
+    if (message_id == 0) return error.InvalidEntryId;
+    if (!reactionAllowed(emoji_name, allowed)) return error.InvalidEntryId;
+    return message_id;
+}
 
 /// Selects up to `out.len` distinct winners. Returns the number written;
 /// asking for more winners than entrants returns all entrants in random order.
@@ -233,4 +263,28 @@ test "button entry ids round-trip and reject foreign prefixes" {
     try testing.expectError(error.InvalidEntryId, parseButtonEntry(id, "other"));
     try testing.expectError(error.InvalidEntryId, parseButtonEntry("give:enter:zz", "give"));
     try testing.expectError(error.InvalidEntryId, parseButtonEntry("give:wrong:2a", "give"));
+}
+
+test "reaction entry requires an exact allowlisted emoji" {
+    const allowed = [_][]const u8{ "🎉", "ok" };
+    try testing.expect(reactionAllowed("🎉", &allowed));
+    try testing.expect(reactionAllowed("ok", &allowed));
+    try testing.expect(!reactionAllowed("okay", &allowed));
+    try testing.expect(!reactionAllowed("OK", &allowed));
+    try testing.expect(!reactionAllowed("", &allowed));
+    try testing.expect(!reactionAllowed(null, &allowed));
+    try testing.expect(!reactionAllowed("ok", &.{}));
+
+    try testing.expectEqual(@as(u64, 500), try parseReactionEntry(500, "ok", &allowed));
+    try testing.expectError(error.InvalidEntryId, parseReactionEntry(500, "nope", &allowed));
+    try testing.expectError(error.InvalidEntryId, parseReactionEntry(500, null, &allowed));
+    try testing.expectError(error.InvalidEntryId, parseReactionEntry(500, "", &allowed));
+    try testing.expectError(error.InvalidEntryId, parseReactionEntry(0, "ok", &allowed));
+}
+
+test "oversized reaction allowlists are rejected" {
+    var oversized: [max_reaction_allowlist + 1][]const u8 = undefined;
+    for (&oversized) |*entry| entry.* = "ok";
+    try testing.expect(!reactionAllowed("ok", &oversized));
+    try testing.expectError(error.InvalidEntryId, parseReactionEntry(7, "ok", &oversized));
 }
