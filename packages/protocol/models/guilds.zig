@@ -1133,6 +1133,13 @@ pub const GuildBanResponse = struct {
     reason: ?[]const u8,
 };
 
+/// A guild's vanity URL invitation. Discord returns 404 when the guild has no
+/// vanity URL or the bot cannot view it; an empty `code` is not fabricated.
+pub const VanityURLResponse = struct {
+    code: []const u8,
+    uses: i32,
+};
+
 pub const GuildIncomingWebhookResponse = struct {
     application_id: ?Snowflake,
     avatar: ?[]const u8,

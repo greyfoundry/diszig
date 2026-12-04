@@ -21,6 +21,11 @@ pub const get_public_template = routes.Route{
     .major = .none,
     .auth = .none,
 };
+pub const create_guild_from_template = routes.Route{
+    .method = .POST,
+    .template = "/guilds/templates/{}",
+    .major = .none,
+};
 pub const list_templates = routes.Route{
     .method = .GET,
     .template = "/guilds/{}/templates",
@@ -82,6 +87,20 @@ pub fn list(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !clie
 
 pub fn getPublic(client: *client_mod.Client, buffer: []u8, code: []const u8) !client_mod.Response {
     return client.sendRetry(.GET, try publicTemplatePath(buffer, code), .{}, .safe, .{});
+}
+
+/// Creates a guild from a public template. Discord treats this as a create:
+/// the request is never replayed after an ambiguous transport failure.
+pub fn createGuildFromTemplate(
+    client: *client_mod.Client,
+    buffer: []u8,
+    code: []const u8,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.POST, try publicTemplatePath(buffer, code), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .non_idempotent, .{});
 }
 
 pub fn create(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake, json_body: []const u8) !client_mod.Response {

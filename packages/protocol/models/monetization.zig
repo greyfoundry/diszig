@@ -48,6 +48,17 @@ pub const SKUIneligibilityReason = enum(u8) {
 
 pub const InboundSKUIneligibilityReason = json.InboundEnum(SKUIneligibilityReason);
 
+/// Discord SKU types. Unknown inbound numbers are retained by
+/// `InboundSKUTypes` instead of failing the whole list.
+pub const SKUTypes = enum(u8) {
+    durable = 1,
+    consumable = 2,
+    subscription = 3,
+    subscription_group = 4,
+};
+
+pub const InboundSKUTypes = json.InboundEnum(SKUTypes);
+
 pub const SubscriptionResponseStatusType = enum(u8) {
     active = 0,
     inactive = 1,
@@ -62,7 +73,16 @@ test "monetization enum values" {
     try std.testing.expectEqual(@as(u8, 10), @backingInt(EntitlementTypes.quest_reward));
     try std.testing.expectEqual(@as(u8, 3), @backingInt(PremiumTypes.tier_0));
     try std.testing.expectEqual(@as(u8, 2), @backingInt(SKUIneligibilityReason.platform_restriction));
+    try std.testing.expectEqual(@as(u8, 3), @backingInt(SKUTypes.subscription));
+    try std.testing.expectEqual(@as(u8, 4), @backingInt(SKUTypes.subscription_group));
     try std.testing.expectEqual(@as(u8, 2), @backingInt(SubscriptionResponseStatusType.ending));
+}
+
+test "unknown inbound SKU type is retained" {
+    var parsed = try std.json.parseFromSlice(InboundSKUTypes, std.testing.allocator, "99", .{});
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(?SKUTypes, null), parsed.value.known());
+    try std.testing.expectEqual(@as(i64, 99), parsed.value.raw.integer);
 }
 
 test "unknown inbound monetization enum is retained" {
@@ -106,4 +126,16 @@ pub const SubscriptionResponse = struct {
     status: InboundSubscriptionResponseStatusType,
     canceled_at: ?[]const u8,
     country: ?[]const u8 = null,
+};
+
+/// One application SKU as returned by `GET /applications/{application_id}/skus`.
+/// `type` is an inbound enum wrapper so a newer SKU type cannot break an older
+/// reader; callers inspect `type.known()` and keep the raw integer otherwise.
+pub const SkuResponse = struct {
+    id: Snowflake,
+    type: InboundSKUTypes,
+    application_id: Snowflake,
+    name: []const u8,
+    slug: []const u8,
+    flags: u64,
 };

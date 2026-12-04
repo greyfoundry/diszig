@@ -136,6 +136,29 @@ POLL_JSON = (
     b'"me_voted":true}]}}'
 )
 
+SKU_JSON = (
+    b'{"id":"13","type":3,"application_id":"10","name":"Premium","slug":"premium","flags":0}'
+)
+
+SKUS_JSON = b"[" + SKU_JSON + b"]"
+
+VANITY_JSON = b'{"code":"vanity","uses":42}'
+
+CREATED_GUILD_JSON = (
+    b'{"id":"30","name":"createdguild","icon":null,"description":null,"home_header":null,'
+    b'"splash":null,"discovery_splash":null,"features":[],"banner":null,"owner_id":"1",'
+    b'"application_id":null,"region":null,"afk_channel_id":null,"afk_timeout":300,'
+    b'"system_channel_id":null,"system_channel_flags":0,"widget_enabled":false,'
+    b'"widget_channel_id":null,"verification_level":0,"roles":[],'
+    b'"default_message_notifications":0,"mfa_level":0,"explicit_content_filter":0,'
+    b'"max_presences":null,"max_members":null,"max_stage_video_channel_users":null,'
+    b'"max_video_channel_users":null,"vanity_url_code":null,"premium_tier":0,'
+    b'"premium_subscription_count":0,"preferred_locale":"en-US","rules_channel_id":null,'
+    b'"safety_alerts_channel_id":null,"public_updates_channel_id":null,'
+    b'"premium_progress_bar_enabled":false,"nsfw":false,"nsfw_level":0,'
+    b'"emojis":[],"stickers":[],"incidents_data":null}'
+)
+
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -193,6 +216,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(204)
         elif self.path == "/guilds/1/templates":
             self._send(200, TEMPLATE_JSON)
+        elif self.path == "/guilds/templates/abc":
+            self._send(200, CREATED_GUILD_JSON)
         elif self.path == "/applications/10/entitlements/12/consume":
             self._send(204)
         elif self.path == "/guilds/1/scheduled-events":
@@ -243,6 +268,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, EDITED_SOUND_JSON)
         elif self.path == "/webhooks/16":
             self._send(200, WEBHOOK_EDITED_JSON)
+        elif self.path == "/webhooks/16/tok/messages/3":
+            self._send(200, EDITED_MESSAGE_JSON)
         elif self.path == "/guilds/1/scheduled-events/15":
             self._send(200, SCHEDULED_JSON)
         elif self.path == "/guilds/1/channels":
@@ -268,6 +295,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/guilds/1/scheduled-events/15",
             "/webhooks/16",
             "/webhooks/16/tok",
+            "/guilds/1",
         ):
             self._send(204)
         else:
@@ -335,6 +363,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             )
         elif self.path == "/guilds/1/bans?limit=10":
             self._send(200, BANS_JSON)
+        elif self.path == "/guilds/1/vanity-url":
+            self._send(200, VANITY_JSON)
         elif self.path == "/guilds/1/audit-logs?limit=10":
             self._send(200, AUDIT_JSON)
         elif self.path == "/soundboard-default-sounds":
@@ -363,6 +393,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, b'{"items":[' + EMOJI_JSON + b"]}")
         elif self.path == "/applications/10/emojis/8":
             self._send(200, EMOJI_JSON)
+        elif self.path == "/applications/10/skus":
+            self._send(200, SKUS_JSON)
         elif self.path == "/skus/13/subscriptions/14":
             self._send(200, SUBSCRIPTION_JSON)
         elif self.path == "/guilds/1/scheduled-events/15?with_user_count=true":
@@ -371,6 +403,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, WEBHOOK_JSON)
         elif self.path == "/webhooks/16/tok":
             self._send(200, WEBHOOK_TOKEN_JSON)
+        elif self.path == "/webhooks/16/tok/messages/3":
+            self._send(200, MESSAGE_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
         elif self.path == "/global-429":
@@ -494,6 +528,16 @@ def main():
             failures.append("guild-cache")
 
         records[p1] = []
+        result = run("guild-vanity", p1)
+        if result.returncode != 0 or "vanity=vanity uses=42" not in result.stdout:
+            failures.append("guild-vanity")
+        if records[p1] != [
+            ("/guilds/1/vanity-url", "Bearer abc"),
+            ("/guilds/2/vanity-url", "Bearer abc"),
+        ]:
+            failures.append("guild-vanity-paths")
+
+        records[p1] = []
         result = run("send-message", p1)
         if result.returncode != 0 or "sent=hello edited=edited" not in result.stdout:
             failures.append("message-write")
@@ -599,6 +643,17 @@ def main():
 
         records.pop("bulk_ids", None)
         records[p1] = []
+        result = run("skus", p1)
+        if result.returncode != 0 or "skus=1 sku=Premium" not in result.stdout:
+            failures.append("skus")
+        if records[p1] != [
+            ("/applications/10/skus", "Bearer abc"),
+            ("/applications/11/skus", "Bearer abc"),
+        ]:
+            failures.append("skus-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
         result = run("application-emoji", p1)
         if result.returncode != 0 or "application-emojis=1 application-emoji=wave" not in result.stdout:
             failures.append("application-emoji")
@@ -627,6 +682,14 @@ def main():
             ("/guilds/1/templates/abc", "Bearer abc"),
         ]:
             failures.append("template-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("template-create-guild", p1)
+        if result.returncode != 0 or "created-guild=createdguild" not in result.stdout:
+            failures.append("template-create-guild")
+        if records[p1] != [("/guilds/templates/abc", "Bearer abc")]:
+            failures.append("template-create-guild-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []
@@ -731,6 +794,14 @@ def main():
 
         records.pop("bulk_ids", None)
         records[p1] = []
+        result = run("guild-delete", p1)
+        if result.returncode != 0 or "guild-delete=ok" not in result.stdout:
+            failures.append("guild-delete")
+        if records[p1] != [("/guilds/1", "Bearer abc")]:
+            failures.append("guild-delete-path")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
         result = run("webhooks", p1)
         if result.returncode != 0 or "webhook=hook" not in result.stdout:
             failures.append("webhooks")
@@ -742,6 +813,18 @@ def main():
             ("/webhooks/16/tok", "Bearer abc"),
         ]:
             failures.append("webhooks-paths")
+
+        records.pop("bulk_ids", None)
+        records[p1] = []
+        result = run("webhook-message", p1)
+        if result.returncode != 0 or "webhook-message=edited" not in result.stdout:
+            failures.append("webhook-message")
+        if records[p1] != [
+            ("/webhooks/16/tok/messages/3", "Bearer abc"),
+            ("/webhooks/16/tok/messages/3", "Bearer abc"),
+            ("/webhooks/16/tok/messages/4", "Bearer abc"),
+        ]:
+            failures.append("webhook-message-paths")
 
         records.pop("bulk_ids", None)
         records[p1] = []

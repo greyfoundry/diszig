@@ -30,5 +30,7 @@ pub fn listSkus(
     application_id: Snowflake,
 ) !client_mod.Response {
     const path = try listSkusPath(buffer, application_id);
+    // The response is a raw SKU array. `Client.listSkus` owns typed projection
+    // and treats 404 as an error rather than an empty list.
     return client.sendRetry(.GET, path, .{}, .safe, .{});
 }

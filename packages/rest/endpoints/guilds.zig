@@ -8,6 +8,7 @@ const protocol = @import("protocol");
 
 const Snowflake = protocol.Snowflake;
 
+pub const delete_guild = routes.Route{ .method = .DELETE, .template = "/guilds/{}", .major = .guild };
 pub const delete_integration = routes.Route{
     .method = .DELETE,
     .template = "/guilds/{}/integrations/{}",
@@ -148,6 +149,13 @@ pub fn deleteIntegration(
     integration_id: Snowflake,
 ) !client_mod.Response {
     return client.sendRetry(.DELETE, try integrationPath(buffer, guild_id, integration_id), .{}, .idempotent, .{});
+}
+
+/// Deletes a guild. Discord restricts this to guilds owned by the bot. The
+/// operation is not replayed after an ambiguous transport failure even though
+/// a repeated delete normally settles at 404.
+pub fn deleteGuild(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {
+    return client.sendRetry(.DELETE, try guildPath(buffer, guild_id), .{}, .non_idempotent, .{});
 }
 
 pub fn getWelcome(client: *client_mod.Client, buffer: []u8, guild_id: Snowflake) !client_mod.Response {

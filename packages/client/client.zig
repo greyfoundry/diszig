@@ -909,6 +909,40 @@ pub const Client = struct {
         self.resources.forgetGuild(guild_id);
     }
 
+    /// Deletes a guild owned by the bot. Discord rejects this for any guild the
+    /// bot does not own. On success the cached guild is tombstoned and its
+    /// dependent rows are dropped. The request is not replayed after an
+    /// ambiguous transport failure.
+    pub fn deleteGuild(self: *Client, guild_id: Snowflake) !void {
+        var path_buffer: [64]u8 = undefined;
+        var response = try rest.endpoints.guilds.deleteGuild(&self.rest, &path_buffer, guild_id);
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        self.resources.forgetGuild(guild_id);
+    }
+
+    /// Fetches a guild's vanity URL as an owned snapshot. A guild without a
+    /// vanity URL (or one the bot cannot view) returns null.
+    pub fn fetchGuildVanity(self: *Client, guild_id: Snowflake) !?managers_mod.Vanity {
+        var path_buffer: [96]u8 = undefined;
+        var response = try rest.endpoints.guilds.getVanity(&self.rest, &path_buffer, guild_id);
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.VanityURLResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        return .{
+            .code = try self.allocator.dupe(u8, parsed.value.code),
+            .uses = parsed.value.uses,
+        };
+    }
+
     /// Fetches a role over REST and caches the authoritative result.
     pub fn fetchRole(
         self: *Client,
@@ -1633,6 +1667,26 @@ pub const Client = struct {
         return try self.templateFromBody(response.body);
     }
 
+    /// Creates a guild from a public template. Discord treats this as a create,
+    /// so the request is never replayed after an ambiguous transport failure.
+    /// The returned guild is cached and the caller owns a snapshot.
+    pub fn createGuildFromTemplate(
+        self: *Client,
+        code: []const u8,
+        json_body: []const u8,
+    ) !managers_mod.Guild {
+        var path_buffer: [160]u8 = undefined;
+        var response = try rest.endpoints.templates.createGuildFromTemplate(
+            &self.rest,
+            &path_buffer,
+            code,
+            json_body,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+        return try self.cacheGuildFromBody(response.body, null);
+    }
+
     /// Deletes a guild template by code.
     pub fn deleteGuildTemplate(self: *Client, guild_id: Snowflake, code: []const u8) !void {
         var path_buffer: [160]u8 = undefined;
@@ -1663,6 +1717,72 @@ pub const Client = struct {
             value.description = try self.allocator.dupe(u8, description);
         }
         return value;
+    }
+
+    fn cacheGuildFromBody(self: *Client, body: []const u8, expected: ?Snowflake) !managers_mod.Guild {
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.guilds.GuildResponse,
+            self.allocator,
+            body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (expected) |id| {
+            if (parsed.value.id.toU64() != id.toU64()) return error.MismatchedGuild;
+        }
+
+        var value = managers_mod.Guild{ .id = parsed.value.id, .owner_id = parsed.value.owner_id };
+        errdefer value.deinit(self.allocator);
+        value.name = try self.allocator.dupe(u8, parsed.value.name);
+
+        var snapshot = try value.clone(self.allocator);
+        errdefer snapshot.deinit(self.allocator);
+        self.resources.guilds.put(value.id.toU64(), value, .present, self.nowMs());
+        return snapshot;
+    }
+
+    /// Lists an application's SKUs as an owned snapshot. A 404 is treated as an
+    /// error because it means the application is unknown or not owned by the
+    /// caller; a successful empty array yields an empty `Skus` list rather than
+    /// a synthetic placeholder.
+    pub fn listSkus(self: *Client, application_id: Snowflake) !managers_mod.Skus {
+        var path_buffer: [96]u8 = undefined;
+        var response = try rest.endpoints.skus.listSkus(&self.rest, &path_buffer, application_id);
+        defer response.deinit();
+        if (response.status == 404) return error.UnexpectedStatus;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            []const protocol.models.monetization.SkuResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+
+        const items = try self.allocator.alloc(managers_mod.Sku, parsed.value.len);
+        var filled: usize = 0;
+        errdefer {
+            for (items[0..filled]) |*item| item.deinit(self.allocator);
+            self.allocator.free(items);
+        }
+        for (parsed.value, 0..) |wire, index| {
+            const name = try self.allocator.dupe(u8, wire.name);
+            const slug = self.allocator.dupe(u8, wire.slug) catch |err| {
+                self.allocator.free(name);
+                return err;
+            };
+            items[index] = .{
+                .id = wire.id,
+                .application_id = wire.application_id,
+                .name = name,
+                .slug = slug,
+                .flags = wire.flags,
+            };
+            filled += 1;
+            if (wire.type.known()) |kind| items[index].kind = @backingInt(kind);
+        }
+        return .{ .items = items };
     }
 
     /// Fetches one subscription for a SKU. A missing subscription returns null.
@@ -2028,6 +2148,71 @@ pub const Client = struct {
         );
         defer response.deinit();
         if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+    }
+
+    /// Fetches one message previously posted by a webhook. A missing message
+    /// returns null. The token is used only as an opaque path credential; it is
+    /// never stored, logged or copied into the returned snapshot.
+    pub fn fetchWebhookMessage(
+        self: *Client,
+        webhook_id: Snowflake,
+        token: []const u8,
+        message_id: Snowflake,
+    ) !?managers_mod.Message {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.webhooks.getWebhookMessage(
+            &self.rest,
+            &path_buffer,
+            webhook_id,
+            token,
+            message_id,
+        );
+        defer response.deinit();
+        if (response.status == 404) return null;
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.messages.MessageResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != message_id.toU64()) return error.MismatchedMessage;
+        return try self.messageFromWire(parsed.value);
+    }
+
+    /// Edits one message previously posted by a webhook. The token is used only
+    /// as an opaque path credential; it is never stored or logged. The result
+    /// is owned by the caller and is not written into the message cache.
+    pub fn editWebhookMessage(
+        self: *Client,
+        webhook_id: Snowflake,
+        token: []const u8,
+        message_id: Snowflake,
+        json_body: []const u8,
+    ) !managers_mod.Message {
+        var path_buffer: [192]u8 = undefined;
+        var response = try rest.endpoints.webhooks.updateWebhookMessage(
+            &self.rest,
+            &path_buffer,
+            webhook_id,
+            token,
+            message_id,
+            json_body,
+        );
+        defer response.deinit();
+        if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+
+        var parsed = try std.json.parseFromSlice(
+            protocol.models.messages.MessageResponse,
+            self.allocator,
+            response.body,
+            .{ .ignore_unknown_fields = true },
+        );
+        defer parsed.deinit();
+        if (parsed.value.id.toU64() != message_id.toU64()) return error.MismatchedMessage;
+        return try self.messageFromWire(parsed.value);
     }
 
     /// Creates a channel webhook from the caller's JSON body. A token in the

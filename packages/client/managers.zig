@@ -180,6 +180,32 @@ pub const Entitlement = struct {
     }
 };
 
+/// Owned application SKU snapshot. `kind` is the raw SKU type integer so an
+/// unknown wire type survives the projection.
+pub const Sku = struct {
+    id: Snowflake,
+    application_id: Snowflake,
+    name: []u8,
+    slug: []u8,
+    kind: ?u8 = null,
+    flags: u64 = 0,
+
+    pub fn deinit(self: *Sku, allocator: std.mem.Allocator) void {
+        allocator.free(self.name);
+        allocator.free(self.slug);
+        self.* = undefined;
+    }
+};
+
+pub const Skus = struct {
+    items: []Sku,
+
+    pub fn deinit(self: Skus, allocator: std.mem.Allocator) void {
+        for (self.items) |*item| item.deinit(allocator);
+        allocator.free(self.items);
+    }
+};
+
 pub const Application = struct {
     id: Snowflake,
     name: ?[]u8 = null,
@@ -227,6 +253,19 @@ pub const GuildTemplate = struct {
         freeText(allocator, &self.description);
         freeText(allocator, &self.created_at);
         freeText(allocator, &self.updated_at);
+        self.* = undefined;
+    }
+};
+
+/// Owned guild vanity URL data. Callers own `code` and release it with
+/// `deinit`; a guild without a vanity URL returns null rather than an empty
+/// placeholder.
+pub const Vanity = struct {
+    code: []u8,
+    uses: i32,
+
+    pub fn deinit(self: *Vanity, allocator: std.mem.Allocator) void {
+        allocator.free(self.code);
         self.* = undefined;
     }
 };

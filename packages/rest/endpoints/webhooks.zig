@@ -48,6 +48,18 @@ pub const get_webhook_with_token = routes.Route{
     .major = .webhook,
     .auth = .webhook,
 };
+pub const get_webhook_message = routes.Route{
+    .method = .GET,
+    .template = "/webhooks/{}/{}/messages/{}",
+    .major = .webhook,
+    .auth = .webhook,
+};
+pub const patch_webhook_message = routes.Route{
+    .method = .PATCH,
+    .template = "/webhooks/{}/{}/messages/{}",
+    .major = .webhook,
+    .auth = .webhook,
+};
 pub const patch_webhook = routes.Route{
     .method = .PATCH,
     .template = "/webhooks/{}",
@@ -81,6 +93,25 @@ pub fn webhookTokenPath(buffer: []u8, webhook_id: Snowflake, token: []const u8) 
     try path.segment("webhooks");
     try appendId(&path, &id_buffer, webhook_id);
     try path.segment(token);
+    return path.done();
+}
+
+/// Builds a token-authenticated webhook message path. The token is an opaque
+/// path segment and is never placed in a route template or diagnostic.
+pub fn webhookMessagePath(
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    message_id: Snowflake,
+) ![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    var path = request.PathBuilder{ .writer = &writer };
+    var id_buffer: [20]u8 = undefined;
+    try path.segment("webhooks");
+    try appendId(&path, &id_buffer, webhook_id);
+    try path.segment(token);
+    try path.segment("messages");
+    try appendId(&path, &id_buffer, message_id);
     return path.done();
 }
 
@@ -122,6 +153,33 @@ pub fn getWebhookWithToken(
     token: []const u8,
 ) !client_mod.Response {
     return client.sendRetry(.GET, try webhookTokenPath(buffer, webhook_id, token), .{}, .safe, .{});
+}
+
+/// Fetches one message previously posted by a webhook. The token is used only
+/// as an opaque path segment.
+pub fn getWebhookMessage(
+    client: *client_mod.Client,
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    message_id: Snowflake,
+) !client_mod.Response {
+    return client.sendRetry(.GET, try webhookMessagePath(buffer, webhook_id, token, message_id), .{}, .safe, .{});
+}
+
+/// Edits one message previously posted by a webhook.
+pub fn updateWebhookMessage(
+    client: *client_mod.Client,
+    buffer: []u8,
+    webhook_id: Snowflake,
+    token: []const u8,
+    message_id: Snowflake,
+    json_body: []const u8,
+) !client_mod.Response {
+    return client.sendRetry(.PATCH, try webhookMessagePath(buffer, webhook_id, token, message_id), .{
+        .body = json_body,
+        .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }},
+    }, .idempotent, .{});
 }
 
 pub fn getChannelWebhooks(

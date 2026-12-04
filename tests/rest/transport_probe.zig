@@ -111,6 +111,22 @@ pub fn main(init: std.process.Init) !void {
         var value = (try facade.fetchGuild(guild, .{})) orelse return error.MissingGuild;
         defer value.deinit(init.gpa);
         try stdout.interface.print("guild={s}\n", .{value.name.?});
+    } else if (std.mem.eql(u8, mode, "guild-vanity")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        var vanity = (try facade.fetchGuildVanity(guild)) orelse return error.MissingVanity;
+        defer vanity.deinit(init.gpa);
+        if (!std.mem.eql(u8, vanity.code, "vanity")) return error.WrongVanityCode;
+        if (vanity.uses != 42) return error.WrongVanityUses;
+        if (try facade.fetchGuildVanity(try diszig.Snowflake.parse("2")) != null) return error.UnexpectedVanity;
+        try stdout.interface.print("vanity={s} uses={d}\n", .{ vanity.code, vanity.uses });
     } else if (std.mem.eql(u8, mode, "send-message")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
@@ -251,6 +267,28 @@ pub fn main(init: std.process.Init) !void {
         if (value.sku_id == null or value.sku_id.?.toU64() != 13) return error.WrongSku;
         try facade.consumeEntitlement(app, entitlement_id);
         try stdout.interface.print("entitlement={d}\n", .{value.id.toU64()});
+    } else if (std.mem.eql(u8, mode, "skus")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const app = try diszig.Snowflake.parse("10");
+        var list = try facade.listSkus(app);
+        defer list.deinit(init.gpa);
+        if (list.items.len != 1) return error.WrongSkuCount;
+        const sku = list.items[0];
+        if (sku.id.toU64() != 13) return error.WrongSkuId;
+        if (sku.application_id.toU64() != 10) return error.WrongSkuApplication;
+        if (sku.kind == null or sku.kind.? != 3) return error.WrongSkuType;
+        if (!std.mem.eql(u8, sku.name, "Premium")) return error.WrongSkuName;
+        if (!std.mem.eql(u8, sku.slug, "premium")) return error.WrongSkuSlug;
+        if (sku.flags != 0) return error.WrongSkuFlags;
+        try std.testing.expectError(error.UnexpectedStatus, facade.listSkus(try diszig.Snowflake.parse("11")));
+        try stdout.interface.print("skus={d} sku={s}\n", .{ list.items.len, sku.name });
     } else if (std.mem.eql(u8, mode, "application-emoji")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
@@ -303,6 +341,20 @@ pub fn main(init: std.process.Init) !void {
         defer created.deinit(init.gpa);
         try facade.deleteGuildTemplate(guild, "abc");
         try stdout.interface.print("template={s}\n", .{public_template.code.?});
+    } else if (std.mem.eql(u8, mode, "template-create-guild")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 8192,
+            },
+        });
+        defer facade.deinit();
+        var created = try facade.createGuildFromTemplate("abc", "{\"name\":\"createdguild\"}");
+        defer created.deinit(init.gpa);
+        if (!std.mem.eql(u8, created.name.?, "createdguild")) return error.WrongCreatedGuild;
+        if (facade.managers().guild(created.id) == null) return error.CreatedGuildNotCached;
+        try stdout.interface.print("created-guild={s}\n", .{created.name.?});
     } else if (std.mem.eql(u8, mode, "soundboard")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
@@ -462,6 +514,36 @@ pub fn main(init: std.process.Init) !void {
         if (facade.managers().memberStatus(guild, user, 0) != diszig.client.cache.Lookup.miss) return error.MemberNotDropped;
         if (facade.managers().channelStatus(channel, 0) != diszig.client.cache.Lookup.miss) return error.ChannelNotDropped;
         try stdout.interface.print("guild=managed\n", .{});
+    } else if (std.mem.eql(u8, mode, "guild-delete")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const guild = try diszig.Snowflake.parse("1");
+        const user = try diszig.Snowflake.parse("2");
+        const channel = try diszig.Snowflake.parse("4");
+
+        const payload =
+            "{\"op\":0,\"t\":\"GUILD_CREATE\",\"s\":1,\"d\":{\"id\":\"1\",\"owner_id\":\"9\"," ++
+            "\"roles\":[{\"id\":\"1\",\"name\":\"@everyone\",\"color\":0,\"colors\":{\"primary_color\":0},\"hoist\":false,\"position\":0,\"permissions\":\"1024\",\"managed\":false,\"mentionable\":false,\"flags\":0}]," ++
+            "\"channels\":[{\"id\":\"4\",\"type\":0,\"guild_id\":\"1\",\"name\":\"general\"}]," ++
+            "\"members\":[{\"user\":{\"id\":\"2\",\"username\":\"member\"},\"roles\":[],\"joined_at\":\"2026-01-01T00:00:00Z\"}]}}";
+        _ = try facade.dispatch(init.gpa, .{
+            .name = "GUILD_CREATE",
+            .sequence = 1,
+            .payload = payload,
+        });
+        if (facade.managers().guildStatus(guild, 0) != diszig.client.cache.Lookup.present) return error.GuildNotSeeded;
+
+        try facade.deleteGuild(guild);
+        if (facade.managers().guildStatus(guild, 0) != diszig.client.cache.Lookup.deleted) return error.GuildNotDeleted;
+        if (facade.managers().memberStatus(guild, user, 0) != diszig.client.cache.Lookup.miss) return error.MemberNotDropped;
+        if (facade.managers().channelStatus(channel, 0) != diszig.client.cache.Lookup.miss) return error.ChannelNotDropped;
+        try stdout.interface.print("guild-delete=ok\n", .{});
     } else if (std.mem.eql(u8, mode, "webhooks")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
@@ -498,6 +580,35 @@ pub fn main(init: std.process.Init) !void {
         try facade.deleteWebhook(webhook_id, "cleanup");
         try facade.deleteWebhookWithToken(webhook_id, token);
         try stdout.interface.print("webhook={s}\n", .{plain.name.?});
+    } else if (std.mem.eql(u8, mode, "webhook-message")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const webhook_id = try diszig.Snowflake.parse("16");
+        const message_id = try diszig.Snowflake.parse("3");
+        const token = "tok";
+
+        var fetched = (try facade.fetchWebhookMessage(webhook_id, token, message_id)) orelse return error.MissingWebhookMessage;
+        defer fetched.deinit(init.gpa);
+        if (!std.mem.eql(u8, fetched.content.get().?, "hello")) return error.WrongWebhookMessage;
+
+        var edited = try facade.editWebhookMessage(
+            webhook_id,
+            token,
+            message_id,
+            "{\"content\":\"edited\"}",
+        );
+        defer edited.deinit(init.gpa);
+        if (!std.mem.eql(u8, edited.content.get().?, "edited")) return error.WebhookMessageNotEdited;
+
+        const missing = try diszig.Snowflake.parse("4");
+        if (try facade.fetchWebhookMessage(webhook_id, token, missing) != null) return error.UnexpectedWebhookMessage;
+        try stdout.interface.print("webhook-message={s}\n", .{edited.content.get().?});
     } else if (std.mem.eql(u8, mode, "webhook-manage")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
