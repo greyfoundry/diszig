@@ -275,6 +275,21 @@ can skip unrelated entries without re-checking names. The returned event
 borrows an arena you pass in, so decode after the collector closes and reset
 the arena afterwards.
 
+## Journaled apply
+
+`client.apply` is the bounded journal for ordered apply steps. A `Plan` holds up
+to 128 steps with opaque ids/keys and dependency references to earlier steps;
+`nextRunnable` returns the first pending step whose dependencies are done.
+`beginStep`/`finishStep` transition status and persist through the CAS backend
+with the revision the caller loaded, so two workers cannot both run one step.
+`resumePlan` reloads a journal and reports the next runnable step, a failed
+step or completion; a step left `running` after a crash is reported implicitly
+for the caller to retry or fail.
+
+Journal encoding is versioned (`APJ1`), dependency-checked, bounded and rejects
+trailing bytes. The module performs no REST calls and does not remap ids; a
+REST-facing apply layer remains unshipped.
+
 ## Durable storage contract
 
 `client.store.Backend` is the compare-and-swap boundary for durable features
@@ -344,7 +359,8 @@ Output is JSON or plain text, not HTML, by default. `writeHtml` produces a
 self-contained document: the same permission scope and bounds, every message
 and the title HTML-escaped, a `default-src 'none'; style-src 'unsafe-inline'`
 CSP, and no external assets or scripts. It does not download or embed
-attachments.
+attachments. Message content is capped by `max_message_chars` and truncated on a
+UTF-8 boundary.
 
 ## Pagination
 
@@ -360,7 +376,7 @@ characters. An optional wall-clock `expires_at_ms` makes `handle` return
 acknowledges exactly once after `handle` succeeds; the paginator never ACKs,
 edits a message or extends an expired interaction token by itself.
 
-`pagination.Lazy` adds a bounded page cache over a caller-supplied loader. The
+`invalidate()` rotates the token and closes the window immediately so stale controls cannot edit a message the application no longer owns. `pagination.Lazy` adds a bounded page cache over a caller-supplied loader. The
 loader returns owned bytes; cached pages are reused, the oldest slot is evicted
 when full, and `get` rejects out-of-range pages. Callers serialize rapid clicks;
 the cache does not spawn work or ACK interactions.
@@ -373,6 +389,12 @@ instead of dropping, `pop` returns caller-owned tracks, `remove(id)` preserves
 the remaining order, and `ids` copies the order without mutation. The queue
 performs no media download, URL fetching, playback or shell execution; callers
 keep the number of per-guild queues bounded.
+
+`client.queue.Player` is the bounded player state machine over that queue:
+current track, bounded history/up-next, loop `off`/`one`/`all`, shuffle driven
+by an injected `std.Random`, seek bounded by track duration, and `applyCommand`
+with duplicate/stale command-id rejection. It does not open audio I/O or talk to
+Discord; loop-all only replays tracks still retained by the bounded history.
 
 ## Giveaway lifecycle
 
@@ -389,7 +411,9 @@ are durable.
 `recover` reloads a record for a restarted worker and reports whether an ended
 giveaway still needs its announcement. The caller announces once, then
 `markAnnounced` and persists with the recovered revision; a second recovery
-reports no pending announcement instead of announcing twice.
+reports no pending announcement instead of announcing twice. Two workers that
+both load and try to end the same record race on CAS: one commits and the other
+gets `error.Conflict`.
 
 ## Giveaway winner selection
 
@@ -407,6 +431,11 @@ and a transient collector is not durable storage.
 `selectWinnersExcluding` is the reroll path: previous winner ids are excluded
 before the unbiased draw, and an all-excluded entrant list returns
 `error.NoEntrants` instead of picking a repeat.
+
+`encodeButtonEntry`/`parseButtonEntry` produce and validate a bounded
+`<prefix>:enter:<token>` custom id so a stale giveaway button cannot enter a
+newer draw. Reaction entries use the message id and the documented emoji set;
+the caller checks those before calling selection.
 
 ## Running the facade
 

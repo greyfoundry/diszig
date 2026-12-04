@@ -36,6 +36,38 @@ below; it does not establish receive, move or platform support.
 - Deterministic allocation-failure, parser/IPC fuzz, dispatch/coordinator soak
   and local microbenchmarks.
 
+### Current client extensions
+
+The `diszig.client` package also contains bounded, component-level extensions on top of
+the core transport and facade. They are implemented in `packages/client/`; the modules
+declare inline tests, but this page does not restate a test-run result or live result
+for them.
+
+- Typed facade fetch and mutation helpers for users, members, guilds, channels,
+  messages, roles, emoji, soundboard, templates, scheduled events, webhooks,
+  entitlements, subscriptions and the current application, with explicit cache/force
+  policy.
+- A bounded resource cache with partial/deleted states, cascade invalidation and
+  effective permission calculation.
+- Bounded dispatch collectors with message, reaction and interaction decoders.
+- A scoped paginator with control-token validation, expiry and a bounded lazy page
+  cache.
+- Permission-scoped text, JSON and escaped self-contained HTML transcript export.
+- Bounded versioned guild snapshots with zero-write role/channel merge plans.
+- A compare-and-swap storage contract with a bounded in-memory backend.
+- A bounded journaled apply core with dependency ordering, CAS transitions and
+  crash-resume; it does not perform REST creates or remap ids yet.
+- Giveaway winner selection and a compare-and-swap-backed lifecycle with recovery and
+  single-announcement bookkeeping.
+- A bounded music queue core with a player state machine (loop, seeded shuffle, seek,
+  duplicate/stale command ids) for owned track metadata; it performs no media
+  download, audio I/O or playback wiring.
+
+A web/REST proxy, music playback wiring to the native voice/audio pipeline, and
+REST-facing snapshot apply/remap are not shipped. The snapshot module produces
+zero-write plans only. No live Discord verification is recorded for these extensions;
+the boundary below still applies.
+
 ## Verification boundary
 
 | Area | Status |
