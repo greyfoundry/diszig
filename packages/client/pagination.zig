@@ -18,6 +18,7 @@ pub const Error = error{
     StaleToken,
     InvalidCustomId,
     BufferTooSmall,
+    ExpiredToken,
 };
 
 pub const Action = enum {
@@ -32,11 +33,25 @@ pub const Paginator = struct {
     page_count: usize,
     owner_id: Snowflake,
     token: u64,
+    /// Optional wall-clock expiry for the interaction-edit window.
+    expires_at_ms: ?i64 = null,
 
     pub fn init(owner_id: Snowflake, token: u64, page_count: usize, page: usize) Error!Paginator {
         if (page_count == 0) return error.InvalidPageCount;
         if (page >= page_count) return error.OutOfRange;
         return .{ .page = page, .page_count = page_count, .owner_id = owner_id, .token = token };
+    }
+
+    pub fn withExpiry(self: Paginator, expires_at_ms: ?i64) Paginator {
+        var copy = self;
+        copy.expires_at_ms = expires_at_ms;
+        return copy;
+    }
+
+    /// True once the interaction edit window has closed.
+    pub fn isExpired(self: Paginator, now_ms: i64) bool {
+        const expiry = self.expires_at_ms orelse return false;
+        return now_ms >= expiry;
     }
 
     pub fn isFirst(self: Paginator) bool {
@@ -83,8 +98,9 @@ pub const Paginator = struct {
     /// the returned action and acknowledge the interaction once. Wrong owners,
     /// stale tokens, foreign prefixes and malformed ids are explicit errors;
     /// nothing moves.
-    pub fn handle(self: *Paginator, prefix: []const u8, custom_id: []const u8, actor_id: Snowflake) Error!Action {
+    pub fn handle(self: *Paginator, prefix: []const u8, custom_id: []const u8, actor_id: Snowflake, now_ms: i64) Error!Action {
         if (actor_id.toU64() != self.owner_id.toU64()) return error.NotOwner;
+        if (self.isExpired(now_ms)) return error.ExpiredToken;
         if (!std.mem.startsWith(u8, custom_id, prefix) or
             custom_id.len <= prefix.len or
             custom_id[prefix.len] != ':')
@@ -165,13 +181,13 @@ test "control ids round-trip and reject stale or foreign clicks" {
     var buffer: [100]u8 = undefined;
     const id = try paginator.encodeId(&buffer, "pages", .next);
 
-    try testing.expectEqual(.next, try paginator.handle("pages", id, try owner()));
+    try testing.expectEqual(.next, try paginator.handle("pages", id, try owner(), 0));
     try testing.expectEqual(@as(usize, 3), paginator.page);
-    try testing.expectError(error.NotOwner, paginator.handle("pages", id, try Snowflake.parse("43")));
-    try testing.expectError(error.InvalidCustomId, paginator.handle("other", id, try owner()));
+    try testing.expectError(error.NotOwner, paginator.handle("pages", id, try Snowflake.parse("43"), 0));
+    try testing.expectError(error.InvalidCustomId, paginator.handle("other", id, try owner(), 0));
 
     var stale = try Paginator.init(try owner(), 0x1234, 5, 2);
-    try testing.expectError(error.StaleToken, stale.handle("pages", id, try owner()));
+    try testing.expectError(error.StaleToken, stale.handle("pages", id, try owner(), 0));
 }
 
 test "malformed ids and invalid page counts are explicit" {
@@ -180,4 +196,16 @@ test "malformed ids and invalid page counts are explicit" {
     try testing.expectError(error.InvalidCustomId, parseId("pages:42:zz:next"));
     try testing.expectError(error.InvalidCustomId, parseId("pages:42:1:jump"));
     try testing.expectError(error.InvalidCustomId, parseId("pages:42:1"));
+}
+
+test "expired controls cannot move the paginator" {
+    var paginator = try Paginator.init(try owner(), 5, 3, 1);
+    paginator = paginator.withExpiry(2_000);
+    var buffer: [100]u8 = undefined;
+    const id = try paginator.encodeId(&buffer, "pages", .next);
+
+    try testing.expect(!paginator.isExpired(1_999));
+    try testing.expect(paginator.isExpired(2_000));
+    try testing.expectError(error.ExpiredToken, paginator.handle("pages", id, try owner(), 2_000));
+    try testing.expectEqual(@as(usize, 1), paginator.page);
 }
