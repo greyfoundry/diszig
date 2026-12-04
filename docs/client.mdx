@@ -435,8 +435,8 @@ gets `error.Conflict`.
 
 ## Giveaway winner selection
 
-`client.giveaway.selectWinners` picks distinct winners with rejection sampling
-over the u64 weight range, so the result is unbiased. Zero weights and weight
+`client.giveaway.selectWinners` picks distinct winners with unbiased weighted
+selection without replacement over the u64 weight range. Zero weights and weight
 sum overflow are explicit errors. Asking for more winners than entrants returns
 all entrants in random order.
 

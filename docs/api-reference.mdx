@@ -1,9 +1,19 @@
 ---
 title: 'REST API reference'
-description: 'Reviewed Discord v10 route inventory, grouped by resource.'
+description: 'Reviewed Discord v10 route inventory plus the client member surface present in the source tree.'
 ---
 
-Diszig exposes route metadata, encoded path/query builders and thin request wrappers for every reviewed Discord v10 operation. The pages below list the exact methods and paths; they are an inventory, not a live-support claim.
+This page has two parts: the reviewed REST route inventory and a member reference
+for the client modules in `packages/client/`. Both are source-tree inventories,
+not a live-support claim. Names and paths below match the current code. The
+verification boundary is recorded on [Project status](/status); no member on
+this page is live Discord verified unless a dated report says so.
+
+## REST route inventory
+
+Diszig exposes route metadata, encoded path/query builders and thin request
+wrappers for every reviewed Discord v10 operation. The pages below list the
+exact methods and paths; they are an inventory, not a live-support claim.
 
 - All wrappers use the shared scheduler, auth domain and retry policy.
 - Path segments and query values are percent-encoded by the shared builders.
@@ -46,3 +56,289 @@ Diszig exposes route metadata, encoded path/query builders and thin request wrap
 - [Users](/rest/users)
 - [Voice](/rest/voice)
 - [Webhooks](/rest/webhooks)
+
+## Client member reference
+
+The modules below are reachable through `@import("diszig").client`. The public
+module map remains [API reference](/api); [Client](/client) explains ownership,
+cache semantics and the longer design notes. Every owned return value must be
+released with the client allocator unless the entry says it borrows.
+
+### Facade fetch and mutations
+
+`diszig.client.Client` is the thin facade. `init` always creates REST; a null
+`Options.gateway` keeps the client REST-only and opens no WebSocket.
+
+| Member | Contract |
+| --- | --- |
+| `Client.init`, `Client.initFromConfig` | Validates options/config, opens REST, and optionally one Gateway session; `deinit` joins owned work |
+| `Client.run`, `Client.stop`, `Client.pump` | Blocking pump loop, one-way stop flag, and one caller-driven frame read |
+| `Client.startDispatch`, `Client.stopDispatch`, `Client.enqueueEvent` | Optional owned dispatch worker over the bounded queue |
+| `Client.subscribe`, `Client.on`, `Client.once`, `Client.off`, `Client.dispatch` | Listener registration and dispatch of an already-received event |
+| `Client.managers` | Borrowed `*Managers` owned by the client |
+| `Client.shardId`, `Client.ownsGuild` | Shard identity and documented guild routing without opening a connection |
+| `Client.effectivePermissions` | Fail-closed permission computation over cached rows |
+| `Client.notifyGatewayReconnect` | Surfaces a recovery decision; the facade does not reconnect silently |
+
+Fetch helpers that return a cached row or a REST result:
+
+| Member | Notes |
+| --- | --- |
+| `fetchUser`, `fetchCurrentUser`, `fetchMember`, `fetchGuild`, `fetchChannel`, `fetchMessage` | Take `diszig.client.client.FetchOptions{ cache: bool = true, force: bool = false }`; a `404` returns null |
+| `createDm` | Opens and caches a DM channel; it never sends a message |
+| `fetchRole`, `fetchBan` | One owned row or null |
+| `fetchGuildEmoji`, `fetchGuildSound` | One owned snapshot or null |
+| `getPublicTemplate`, `fetchScheduledEvent` | One owned snapshot or null |
+| `fetchWebhook`, `fetchWebhookWithToken` | One owned snapshot or null; the token is a path-only credential and is not retained |
+| `fetchSubscription`, `fetchEntitlement` | One owned snapshot or null; unknown status/kind stays null instead of failing the whole parse |
+| `fetchCurrentApplication` | One owned application snapshot for `/oauth2/applications/@me` |
+
+Mutating helpers, grouped by resource:
+
+| Area | Members |
+| --- | --- |
+| Messages | `sendMessage`, `editMessage`, `deleteMessage`, `react`, `removeReaction`, `pinMessage`, `unpinMessage`, `crosspostMessage`, `bulkDeleteMessages` |
+| Channels and threads | `editChannel`, `deleteChannel`, `moveChannels`, `startThread`, `createThreadFromMessage`, `joinThread`, `leaveThread`, `setThreadArchived`, `setForumTags` |
+| Members | `addMemberRole`, `removeMemberRole`, `kickMember`, `banMember`, `unbanMember`, `timeoutMember` |
+| Guilds and roles | `editGuild`, `leaveGuild`, `createRole`, `editRole`, `deleteRole` |
+| Emoji and soundboard | `createGuildEmoji`, `deleteGuildEmoji`, `sendSound` |
+| Templates | `createGuildTemplate`, `deleteGuildTemplate` |
+| Entitlements and scheduled events | `consumeEntitlement`, `createScheduledEvent`, `editScheduledEvent`, `deleteScheduledEvent` |
+| Webhooks | `executeWebhook`, `deleteWebhook`, `deleteWebhookWithToken` |
+
+A delete tombstones a cached row where the facade owns one. Writes that Discord
+does not define as idempotent are not retried automatically after an ambiguous
+transport error. `bulkDeleteMessages` rejects fewer than two ids, more than 100
+ids, duplicates and messages older than two weeks before sending.
+
+### Cache and permissions
+
+| Member | Contract |
+| --- | --- |
+| `diszig.client.cache.Lookup` | `miss`, `present`, `partial`, `deleted`, `unavailable`, `stale` |
+| `diszig.client.cache.State` | Stored row state: `present`, `partial`, `deleted`, `unavailable` |
+| `diszig.client.Managers.init`, `Managers.deinit` | Fixed capacities from `managers.Options`; a zero capacity is rejected |
+| `diszig.client.managers.Options` | `users`, `guilds`, `channels`, `members`, `messages`, `roles`, `ttl_ms`, `cache_enabled` |
+| `Managers.userStatus`, `guildStatus`, `channelStatus`, `memberStatus`, `messageStatus`, `roleStatus` | Explicit lookup state at a caller-supplied `now_ms`; never fetches |
+| `Managers.user`, `guild`, `channel`, `member`, `message`, `role` | Borrowed row or null; valid until the next cache mutation or `deinit` |
+| `Managers.effectivePermissions(guild, channel, user, now_ms)` | `@everyone`, member roles, role overwrites, `@everyone` overwrite and member overwrite; owners get `permissions.known_mask` |
+| `Managers.applyGatewayEvent`, `Managers.applyMessagePatch` | Typed event application and explicit absent/null/value message patches |
+| `Managers.forgetGuild`, `storeMember`, `addCachedRole`, `removeCachedRole` | Explicit cache maintenance; no implicit REST refresh |
+
+Permission computation fails closed. Missing rows return `error.MissingGuild`,
+`error.MissingMember` or `error.MissingChannel`; an unresolved member role id
+returns `error.IncompleteMember`; more than 256 role overwrites return
+`error.TooManyOverwrites`. Server-side role hierarchy, 2FA and enforcement still
+apply.
+
+### Collectors
+
+`diszig.client.Collector` is the same type as
+`diszig.client.collector.Collector`.
+
+| Member | Contract |
+| --- | --- |
+| `Collector.init(allocator, Options, now_ms)` | Bounded retained slots; `max_items = 0` returns `error.InvalidOptions` |
+| `collector.Options` | `max_items`, `max_payload_bytes`, `timeout_ms`, `idle_ms` |
+| `Collector.setFilter`, `collector.Filter` | Caller filter over name and payload, with an optional context |
+| `Collector.push(name, sequence, payload, now_ms)` | Returns `collected`, `filtered`, `full` or `closed`; an oversized payload is `error.PayloadTooLarge`, never truncated |
+| `Collector.entries`, `Collector.clear`, `Collector.deinit` | Borrowed entry view; owned copies are released by `clear`/`deinit` |
+| `Collector.stop`, `isStopped`, `isFull`, `isExpired` | Explicit lifecycle and capacity state |
+| `collector.decodeEntry` | Typed `gateway.events.Event` through the dispatcher decoder |
+| `collector.decodeMessage`, `decodeReaction`, `decodeInteraction` | Scoped decode or null for another event name |
+
+Entries own copies of the name and payload, so the dispatch arena can be freed
+after `push`. Decoded values borrow the allocator passed to the decode helper.
+There is no `await` helper: the owner pumps events and consumes retained entries.
+
+### Paginator and lazy pages
+
+| Member | Contract |
+| --- | --- |
+| `diszig.client.pagination.Paginator.init(owner, token, page_count, page)` | Scoped message-control state; zero pages or an out-of-range start is rejected |
+| `Paginator.withExpiry`, `isExpired` | Optional wall-clock interaction-edit deadline |
+| `Paginator.isFirst`, `isLast`, `next`, `previous`, `goto` | Page movement clamps instead of wrapping |
+| `Paginator.encodeId`, `pagination.parseId`, `pagination.Action` | `<prefix>:<owner>:<token-hex>:<action>` with `first`, `previous`, `next`, `last`; ids cap at 100 characters |
+| `Paginator.handle(prefix, custom_id, actor_id, now_ms)` | Rejects `NotOwner`, `InvalidCustomId`, `StaleToken` and expired tokens before moving |
+| `Paginator.invalidate` | Rotates the token and closes the window |
+| `pagination.Lazy.init`, `get`, `deinit` | Bounded page cache over `pagination.PageLoader`; returns owned bytes until eviction or deinit |
+
+The paginator never acknowledges an interaction, edits a message or extends an
+expired token. `Lazy` does not spawn work; callers serialize rapid clicks.
+
+### Transcripts
+
+`diszig.client.transcript` renders boundedly from `Managers.Message` rows.
+
+| Member | Output |
+| --- | --- |
+| `transcript.writeText(buffer, messages, scope, options)` | Newline-separated text |
+| `transcript.writeJson(buffer, messages, scope, options)` | Streaming JSON with escaped content; URLs stay literal |
+| `transcript.writeHtml(buffer, messages, scope, options, title)` | Self-contained HTML with escaped title/content and a restrictive CSP |
+
+`transcript.Scope{ can_read = true }` must only be passed after the caller has
+authorized the channel read; otherwise the function returns `error.Forbidden`
+before emitting output. `transcript.Options` bounds `max_messages`, `max_bytes`,
+`max_message_chars` and `include_deleted`, and `allow_media_urls` defaults to
+false so text and HTML defang `http://` and `https://`. HTML never emits links or
+external assets and does not download attachments. JSON keeps literal content.
+
+### Guild snapshots and merge plans
+
+`diszig.client.snapshot.Snapshot` is a bounded, versioned copy of reconstructible
+guild metadata (role names/positions/colours/permission bits and channel
+kind/name/overwrites/forum tags). Messages, assets and secrets are excluded.
+
+| Member | Contract |
+| --- | --- |
+| `Snapshot.build(allocator, guild_id, created_ms, incomplete, roles, channels)` | Owned copy; over-limit items or names are rejected, not truncated |
+| `Snapshot.deinit`, `Snapshot.encode`, `Snapshot.decode` | `DSZ1` little-endian format with `schema_version = 1`; decode rejects unknown versions, malformed lengths and trailing bytes |
+| `snapshot.contentHash(bytes, out)` | SHA-256 hex for restore plans |
+| `snapshot.planRoles(snapshot, current, out)` | Zero-write `create`/`update`/`unchanged` plan matched by role name |
+| `snapshot.planChannels(snapshot, current, out)` | Zero-write plan matched by channel name and kind |
+| `snapshot.planRoleRemovals`, `snapshot.planChannelRemovals` | Report removals only when `allow_destructive = true`; otherwise `error.DestructiveNotAuthorized` |
+
+Normal merge plans never report deletions: live rows absent from the snapshot
+are preserved. Plan rows carry `snapshot_index` and `current_index` so a later
+apply step can remap symbolic ids. The destructive functions still only fill a
+caller buffer; this module deletes nothing.
+
+### CAS store
+
+`diszig.client.store` is the compare-and-swap boundary used by durable features.
+
+| Member | Contract |
+| --- | --- |
+| `store.Revision` | `u64` record revision |
+| `store.Record{ revision, value }`, `Record.deinit` | `load` returns an owned value |
+| `store.Backend{ context, loadFn, compareAndSwapFn, eraseFn }` | Caller-supplied storage vtable |
+| `Backend.load(allocator, key)` | Owned record or null |
+| `Backend.compareAndSwap(key, expected, value)` | Succeeds only on a matching revision (null means create-only); returns the new revision |
+| `Backend.erase(key, expected)` | Same optimistic expectation |
+| `store.MemoryStore.init`, `deinit`, `backend` | Bounded, single-process test/single-worker backend |
+
+Conflicts are `error.Conflict` and missing keys are `error.NotFound`. A memory or
+file backend is not a distributed lock; production callers supply their own and
+keep one shared instance across workers.
+
+### Journaled apply
+
+`diszig.client.apply` is the bounded ordered-journal core. It performs no REST
+calls and does not remap ids.
+
+| Member | Contract |
+| --- | --- |
+| `apply.Plan.init`, `addStep(id, deps, key)`, `count`, `items` | Up to `max_steps = 128`; ids and keys are copied and bounded |
+| `apply.Step`, `Step.id`, `Step.key`, `apply.StepStatus` | `pending`, `running`, `done`, `failed`; `deps` is a bitmask over earlier steps |
+| `Plan.indexOf`, `isRunnable`, `nextRunnable`, `isComplete`, `firstFailure` | First pending step whose dependencies are done; failed steps block dependents |
+| `Plan.encode`, `Plan.decode`, `apply.preview` | Versioned `APJ1` encoding with dependency checks and no trailing bytes |
+| `apply.load(backend, allocator, key)` | Decoded plan plus the revision the caller must pass back |
+| `apply.persist`, `apply.beginStep`, `apply.finishStep` | CAS writes keyed on the loaded revision; in-memory status is restored on conflict or failure |
+| `apply.resumePlan(backend, allocator, key)` | `Resume{ plan, revision, next, failed, complete }`; a step left running is reported, not treated as success |
+
+A failed step blocks its dependents; retry policy belongs to the caller (start a
+new plan) rather than silent retry. A REST-facing apply/remap layer is not part
+of this module.
+
+### Giveaways
+
+Selection lives in `diszig.client.giveaway`; the durable lifecycle lives in
+`diszig.client.giveaway_lifecycle`.
+
+| Member | Contract |
+| --- | --- |
+| `giveaway.selectWinners(allocator, entrants, out, random)` | Distinct weighted winners drawn without replacement over the `u64` weight range; zero weight and weight overflow are explicit errors; more winners than entrants returns all entrants in random order |
+| `giveaway.selectWinnersExcluding(allocator, entrants, excluded, out, random)` | Reroll path; all entrants excluded returns `error.NoEntrants` |
+| `giveaway.Entrant{ user_id, weight }` | Relative weight, at least 1 |
+| `giveaway.encodeButtonEntry`, `giveaway.parseButtonEntry` | Bounded `<prefix>:enter:<token>` entry id so stale buttons cannot enter a newer draw |
+| `giveaway.reactionAllowed`, `giveaway.parseReactionEntry` | Exact emoji match over a bounded allowlist (`max_reaction_allowlist = 32`) |
+| `giveaway_lifecycle.Lifecycle.start`, `pause`, `unpause`, `cancel`, `end` | `scheduled`, `running`, `paused`, `ended`, `canceled`; invalid transitions change nothing |
+| `Lifecycle.isDue`, `remainingMs`, `addWinner`, `markAnnounced` | Wall-clock deadline, paused remainder, distinct winners and single-announcement bookkeeping |
+| `Lifecycle.encode`, `Lifecycle.decode`, `giveaway_lifecycle.max_winners` | Versioned little-endian record; at most 25 winners |
+| `giveaway_lifecycle.load`, `giveaway_lifecycle.persist`, `giveaway_lifecycle.recover` | CAS reads/writes and `Recovery{ lifecycle, revision, needs_announcement }` |
+
+`persist` writes with the revision the caller loaded, so two workers cannot both
+apply the same transition. `recover` reports a still-pending announcement; the
+caller announces once, calls `markAnnounced` and persists the recovered revision.
+The module does not send announcements, read reactions or run eligibility rules.
+
+### Music queue, player and audio adapter
+
+`diszig.client.queue` owns track metadata only. `diszig.client.player_audio`
+maps player transitions to a caller-supplied sink; neither module downloads
+media or talks to the voice gateway.
+
+| Member | Contract |
+| --- | --- |
+| `queue.Queue.init`, `deinit`, `capacity`, `isFull`, `isEmpty` | Bounded owned FIFO of `queue.Track{ id, title, source, duration_ms }` |
+| `Queue.push`, `pop`, `popAt`, `pushFront`, `remove`, `ids`, `clear` | `push` returns `error.QueueFull` instead of dropping; `remove(id)` preserves order |
+| `queue.Player.init`, `deinit` | Bounded up-next/history rings driven by an injected `std.Random` |
+| `Player.enqueue`, `setLoop`, `setShuffle`, `toggleShuffle` | Queue and mode controls; `queue.LoopMode` is `off`, `one`, `all` |
+| `Player.next`, `previous`, `seekTo`, `applyCommand` | State transitions return `queue.CommandOutcome`; `seekTo` rejects out-of-range positions instead of clamping |
+| `queue.Command` | `next`, `previous`, `set_loop`, `toggle_shuffle`, `seek` |
+| `queue.CommandOutcome` | `applied`, `no_track`, `seek_disabled`, `seek_out_of_range`, `queue_full`, `duplicate`, `stale` |
+| `queue.Options` | `max_up_next`, `max_history`, caller-owned `random`, initial `loop_mode` and `shuffle` |
+| `player_audio.Adapter.init`, `deinit` | One adapter per player on the same thread; the player and sink context stay caller-owned |
+| `Adapter.startCurrent`, `stop`, `resync` | Start/stop the current track and reconcile after a failed sink call |
+| `Adapter.applyCommand(id, command)` | Applies the deduplicated player command, then the sink call; returns `Result{ state, audio }` |
+| `player_audio.Sink{ context, startFn, stopFn, seekFn }` | Caller vtable; `stopFn` must be idempotent |
+| `player_audio.TrackView`, `Result`, `Error` | Borrowed start view, state/audio result and typed `SinkStartFailed`/`SinkStopFailed`/`SinkSeekFailed` |
+
+Loop-all only replays tracks still retained by bounded history. A failed sink
+call leaves the player state consistent where documented; `resync` is the
+explicit recovery path.
+
+### REST feedback frames
+
+`diszig.sharding.rest_sync` carries worker observations and admission decisions
+over the bounded IPC. It is a feedback contract, not a REST client.
+
+| Member | Contract |
+| --- | --- |
+| `rest_sync.version`, `rest_sync.Op`, `rest_sync.Message` | Payload version `1`; operations `report_global_429`, `report_bucket`, `admit`, `decision` |
+| `rest_sync.BucketObservation` | Caller-derived `key`, `limit`, `remaining`, `reset_after_ms` |
+| `rest_sync.encodeReportGlobal429`, `rest_sync.encodeReportBucket` | Fixed-size `.rest_report` payloads |
+| `rest_sync.encodeAdmit`, `rest_sync.encodeDecision` | Fixed-size `.rest_request`/`.rest_response` payloads |
+| `rest_sync.decode(payload)` | Exact lengths; unknown version/op, reserved bytes, bad decisions and trailing bytes are rejected before state changes |
+| `rest_sync.CoordinatorLink{ coordinator, generation }.handle(header, payload, now_ms)` | Applies observations or returns a decision; stale generation, expired deadline, wrong IPC kind and closed coordinator fail explicitly |
+| `rest_sync.WorkerLink.init(generation, pending_backing)`, `beginAdmission`, `resolveDecision`, `outstanding` | Bounded in-flight admission requests; stale generations, unknown correlations and expired requests fail explicitly |
+| `sharding.supervisor.Worker.pumpOnce(link, now_ms)` | Reads one frame and answers `.rest_request` through the optional coordinator link |
+| `sharding.worker.serve` with `worker.Config.rest_admission` | Optional `worker.RestAdmission` policy; a missing, failing or stale handler answers `.error_frame` instead of inventing a grant |
+
+Payloads carry no tokens, URLs, response bodies or identifiers beyond the
+caller-supplied numeric route key. Route keys are not derived from REST metadata
+yet, and independently deployed token consumers are not coordinated by this
+in-process state.
+
+### Interactions accessors and command diff
+
+| Member | Contract |
+| --- | --- |
+| `diszig.interactions.Arguments.init(data)` | Zero-allocation view over one interaction `data` object |
+| `Arguments.rootOptions`, `rootOption`, `subcommandGroup`, `subcommand`, `options`, `get` | Walks the documented `type = 2`/`type = 1` chain and active option scope |
+| `Arguments.string`, `integer`, `boolean`, `number` | Typed reads; a value of another type returns null rather than coercing |
+| `Arguments.focused`, `hasFocused`, `resolved(kind, id)` | Focused autocomplete option and `data.resolved` lookup without copying |
+| `interactions.access.commandName`, `access.customId`, `access.componentValues` | Common command, component and modal fields |
+| `diszig.interactions.sync.diff(allocator, existing, desired, out, options, scratch_a, scratch_b)` | Writes `create`/`update`/`unchanged` plus optional `remove` changes; performs no network write |
+| `sync.ChangeKind`, `sync.Change`, `sync.DiffOptions` | `prune` defaults to false, so externally managed commands survive; a small output buffer returns `error.PreviewTooSmall` |
+| `sync.equivalent(a, b, scratch_a, scratch_b)` | Compares documented wire fields; local `handler` is ignored, localizations and sets are order-insensitive, option order is significant |
+
+Accessor slices borrow the parsed JSON, so keep the parse alive while using them.
+`diff` is a preview only: selective apply, partial/ambiguous reconcile and
+normalization/apply helpers are not part of this module.
+
+## Not shipped
+
+The following are explicit gaps, not hidden fallbacks:
+
+- A web/REST proxy. The SDK does not relay Discord media or metadata through a
+  hosted proxy.
+- REST-facing snapshot apply or id remapping. Snapshots produce zero-write plans;
+  the journal applies caller-supplied steps and performs no REST creates.
+- Live voice receive/decrypt and music playback wiring to the native voice/audio
+  pipeline. Receive/decrypt is also unverified; the queue, player and audio
+  adapter operate on metadata and a caller-owned sink only.
+
+No release, live Discord run or parity claim follows from this page. See
+[Project status](/status) and [Coverage](/coverage) for the current evidence
+boundary.
