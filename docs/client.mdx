@@ -312,6 +312,18 @@ name, description, start/end timestamps, status/entity kinds, external location
 and user count. `recurrence_rule` stays raw in the protocol model; the facade
 does not invent recurrence semantics.
 
+## Transcripts
+
+`client.transcript.writeText` and `writeJson` render a bounded transcript from
+`Managers.Message` rows. The caller must pass `Scope{ .can_read = true }` only
+after verifying channel permissions; otherwise the function returns
+`error.Forbidden` before emitting anything. Count and byte bounds are explicit,
+`include_deleted` controls whether messages without content are rendered, and
+the module never fetches messages or bypasses permissions.
+
+Output is JSON or plain text, not HTML. Callers that embed it in a page must
+escape it themselves; the transcript does not claim HTML safety.
+
 ## Pagination
 
 `client.pagination.Paginator` is the state half of paginated message controls.
