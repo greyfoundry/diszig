@@ -29,7 +29,7 @@ pub const Options = struct {
     max_admission_wait_ms: u64 = 30_000,
     /// Discord rejects bot requests without a recognisable User-Agent (40333).
     /// The slice is borrowed for the client lifetime.
-    user_agent: []const u8 = "DiscordBot (https://github.com/greyfoundry/diszig, 0.0.0)",
+    user_agent: []const u8 = "DiscordBot (https://github.com/greyfoundry/diszig, 0.1.0-beta.1)",
 };
 
 pub const RequestOptions = struct {

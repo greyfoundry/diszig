@@ -1,6 +1,6 @@
 .{
     .name = .diszig,
-    .version = "0.0.0",
+    .version = "0.1.0-beta.1",
     .fingerprint = 0xf1803f32383d74e9,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{

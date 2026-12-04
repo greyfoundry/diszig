@@ -13,7 +13,7 @@
 
 Diszig is a native Discord SDK for Zig. We're building the kind of library Zig developers should be able to reach for when they want to write a Discord bot: a client that handles the connection, typed events, builders for the things you send to Discord, and direct access to the API when you need it.
 
-> **Candidate status (2026-12-02).** Diszig now has a native REST transport with documented endpoint wrappers, shared protocol models, Gateway transport/recovery, typed events, message/embed/component builders, signed interactions, a client facade, and native/hybrid sharding. Optional voice has a real WebSocket/UDP/DAVE send path with an authorized live join and encrypted Opus send; receive/decrypt, move/rejoin and non-Windows packaging remain unverified. There is still no published release: a source candidate exists, but publication needs human review and explicit authorization. See [Project status](docs/status.mdx) and [Coverage](docs/coverage.mdx) for the exact boundary.
+> **Beta 0.1.0.** Diszig now has a native REST transport with documented endpoint wrappers, shared protocol models, Gateway transport/recovery, typed events, message/embed/component builders, signed interactions, a client facade, and native/hybrid sharding. Optional voice has a real WebSocket/UDP/DAVE send path with an authorized live join and encrypted Opus send; receive/decrypt, move/rejoin and non-Windows packaging remain unverified. This beta is versioned `0.1.0-beta.1`; the source archive, checksums and release notes are attached to the tag. See [Project status](docs/status.mdx) and [Coverage](docs/coverage.mdx) for the exact boundary.
 
 ## Why Diszig?
 
