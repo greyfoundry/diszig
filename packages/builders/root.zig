@@ -3,6 +3,7 @@
 const std = @import("std");
 
 pub const embed = @import("embed.zig");
+pub const format = @import("format.zig");
 pub const legacy = @import("components/legacy.zig");
 pub const message = @import("message.zig");
 pub const modal = @import("components/modal.zig");
