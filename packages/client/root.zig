@@ -10,6 +10,7 @@ pub const giveaway_lifecycle = @import("giveaway_lifecycle.zig");
 pub const pagination = @import("pagination.zig");
 pub const store = @import("store.zig");
 pub const snapshot = @import("snapshot.zig");
+pub const queue = @import("queue.zig");
 pub const transcript = @import("transcript.zig");
 pub const commands = @import("commands.zig");
 pub const managers = @import("managers.zig");

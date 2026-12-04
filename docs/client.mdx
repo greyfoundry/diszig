@@ -360,6 +360,15 @@ characters. An optional wall-clock `expires_at_ms` makes `handle` return
 acknowledges exactly once after `handle` succeeds; the paginator never ACKs,
 edits a message or extends an expired interaction token by itself.
 
+## Music queue core
+
+`client.queue.Queue` is a bounded, owned FIFO of `Track` metadata
+(`id`, `title`, `source`, `duration_ms`). `push` returns `error.QueueFull`
+instead of dropping, `pop` returns caller-owned tracks, `remove(id)` preserves
+the remaining order, and `ids` copies the order without mutation. The queue
+performs no media download, URL fetching, playback or shell execution; callers
+keep the number of per-guild queues bounded.
+
 ## Giveaway lifecycle
 
 `client.giveaway_lifecycle.Lifecycle` persists the durable half of a giveaway:
