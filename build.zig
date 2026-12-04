@@ -1668,6 +1668,7 @@ pub fn build(b: *std.Build) void {
         .{ "modules_example", "examples/modules.zig" },
         .{ "recipes_storage_example", "examples/recipes_storage.zig" },
         .{ "components_v2_example", "examples/components_v2.zig" },
+        .{ "reference_dump_example", "examples/reference_dump.zig" },
         .{ "docs_installation_example", "examples/docs_installation.zig" },
         .{ "docs_quickstart_example", "examples/docs_quickstart.zig" },
         .{ "docs_gateway_example", "examples/docs_gateway.zig" },
