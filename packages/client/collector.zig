@@ -16,6 +16,8 @@ const gateway = @import("gateway");
 pub const Error = error{
     InvalidOptions,
     PayloadTooLarge,
+    /// The caller's drain buffer is smaller than `remaining()`.
+    BufferTooSmall,
 };
 
 pub const PushResult = enum {
@@ -111,6 +113,15 @@ pub const Collector = struct {
         return false;
     }
 
+    /// Non-blocking predicate for a caller that polls `push` in its own loop:
+    /// true when the collector itself has expired or the caller's absolute
+    /// `deadline_ms` has been reached. A zero deadline means "no external
+    /// deadline", so `expiredBy(now, 0)` is exactly `isExpired(now)`.
+    pub fn expiredBy(self: Collector, now_ms: u64, deadline_ms: u64) bool {
+        if (self.isExpired(now_ms)) return true;
+        return deadline_ms != 0 and now_ms >= deadline_ms;
+    }
+
     /// Retains one envelope when it passes the filter and the collector is
     /// open. Payloads over the bound are rejected with `error.PayloadTooLarge`
     /// instead of being truncated.
@@ -149,6 +160,26 @@ pub const Collector = struct {
 
     pub fn entries(self: Collector) []const Entry {
         return self.slots[0..self.len];
+    }
+
+    /// Number of retained entries not yet cleared or drained. This is the
+    /// length `drain` needs to hand back everything.
+    pub fn remaining(self: Collector) usize {
+        return self.len;
+    }
+
+    /// Moves every retained entry into `out` and resets the collector without
+    /// freeing anything, so ownership passes to the caller. Returns the
+    /// populated prefix of `out`; each entry must be released with
+    /// `Entry.deinit`. A buffer smaller than `remaining()` is rejected with
+    /// `error.BufferTooSmall` and leaves the collector untouched, so no entry
+    /// is silently dropped. The collector stays usable and collects again.
+    pub fn drain(self: *Collector, out: []Entry) Error![]Entry {
+        if (out.len < self.len) return error.BufferTooSmall;
+        const count = self.len;
+        @memcpy(out[0..count], self.slots[0..count]);
+        self.len = 0;
+        return out[0..count];
     }
 
     pub fn clear(self: *Collector) void {
@@ -338,4 +369,58 @@ test "collector interaction adapter decodes retained interactions" {
     defer arena.deinit();
     const event = (try decodeInteraction(arena.allocator(), collector.entries()[0], 4096)) orelse return error.MissingInteraction;
     try testing.expectEqual(@as(u8, 2), @backingInt(event.create.type.known().?));
+}
+
+test "collector drain transfers owned entries and resets the collector" {
+    var collector = try Collector.init(testing.allocator, .{ .max_items = 2 }, 0);
+    defer collector.deinit();
+    collector.setFilter(acceptAll, null);
+
+    try testing.expectEqual(PushResult.collected, try collector.push("A", 1, "alpha", 10));
+    try testing.expectEqual(PushResult.collected, try collector.push("B", 2, "beta", 20));
+    try testing.expectEqual(@as(usize, 2), collector.remaining());
+    try testing.expect(collector.isFull());
+
+    var short: [1]Entry = undefined;
+    try testing.expectError(error.BufferTooSmall, collector.drain(&short));
+    try testing.expectEqual(@as(usize, 2), collector.remaining());
+
+    var buffer: [2]Entry = undefined;
+    const taken = try collector.drain(&buffer);
+    defer for (taken) |*entry| entry.deinit(testing.allocator);
+    try testing.expectEqual(@as(usize, 2), taken.len);
+    try testing.expectEqualStrings("A", taken[0].name);
+    try testing.expectEqual(@as(?i64, 1), taken[0].sequence);
+    try testing.expectEqualStrings("alpha", taken[0].payload);
+    try testing.expectEqual(@as(u64, 10), taken[0].received_ms);
+    try testing.expectEqualStrings("B", taken[1].name);
+    try testing.expectEqualStrings("beta", taken[1].payload);
+    try testing.expectEqual(@as(u64, 20), taken[1].received_ms);
+
+    try testing.expectEqual(@as(usize, 0), collector.remaining());
+    try testing.expectEqual(@as(usize, 0), collector.entries().len);
+    try testing.expect(!collector.isFull());
+
+    // An empty drain is a no-op, not an error.
+    const none = try collector.drain(buffer[0..0]);
+    try testing.expectEqual(@as(usize, 0), none.len);
+
+    // Ownership moved out, so the collector can collect again into the same
+    // slots without touching the caller's entries.
+    try testing.expectEqual(PushResult.collected, try collector.push("C", 3, "gamma", 30));
+    try testing.expectEqual(@as(usize, 1), collector.remaining());
+}
+
+test "collector expiredBy combines collector state with a caller deadline" {
+    var collector = try Collector.init(testing.allocator, .{ .max_items = 2, .timeout_ms = 100 }, 1000);
+    defer collector.deinit();
+
+    // A zero deadline disables the external check.
+    try testing.expect(!collector.expiredBy(1050, 0));
+    try testing.expect(!collector.expiredBy(1050, 2000));
+    try testing.expect(collector.expiredBy(1050, 1000));
+    try testing.expect(collector.expiredBy(1100, 5000));
+
+    collector.stop();
+    try testing.expect(collector.expiredBy(1200, 0));
 }
