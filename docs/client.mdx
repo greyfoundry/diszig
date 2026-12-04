@@ -351,6 +351,11 @@ channel name+kind. They never report deletions; live rows absent from the
 snapshot are preserved. Plans carry snapshot and current indexes so an apply
 step can remap symbolic ids.
 
+`planRoleRemovals`/`planChannelRemovals` are the only destructive path and
+return `error.DestructiveNotAuthorized` unless the caller passes an explicit
+`allow_destructive = true`. Even then they only report removals; nothing is
+deleted by this module.
+
 ## Transcripts
 
 `client.transcript.writeText` and `writeJson` render a bounded transcript from

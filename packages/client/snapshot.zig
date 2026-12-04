@@ -29,6 +29,7 @@ pub const Error = error{
     NameTooLong,
     BufferTooSmall,
     OutOfMemory,
+    DestructiveNotAuthorized,
 };
 
 pub const Role = struct {
@@ -589,6 +590,64 @@ fn channelEqual(snapshot: Channel, current: managers.Channel) bool {
     return true;
 }
 
+pub const Removal = struct {
+    current_index: usize,
+    name: ?[]const u8,
+    kind: ?u16,
+};
+
+/// Destructive role removals are gated: without `allow_destructive` this
+/// returns `error.DestructiveNotAuthorized` and writes nothing.
+pub fn planRoleRemovals(
+    snapshot: Snapshot,
+    current: []const managers.Role,
+    out: []Removal,
+    allow_destructive: bool,
+) Error!usize {
+    if (!allow_destructive) return error.DestructiveNotAuthorized;
+    if (out.len < current.len) return error.BufferTooSmall;
+    var written: usize = 0;
+    for (current, 0..) |existing, index| {
+        const name = existing.name orelse "";
+        var found = false;
+        for (snapshot.roles) |role| {
+            if (std.mem.eql(u8, role.name, name)) {
+                found = true;
+                break;
+            }
+        }
+        if (found) continue;
+        out[written] = .{ .current_index = index, .name = existing.name, .kind = null };
+        written += 1;
+    }
+    return written;
+}
+
+/// Destructive channel removals follow the same explicit authorization gate.
+pub fn planChannelRemovals(
+    snapshot: Snapshot,
+    current: []const managers.Channel,
+    out: []Removal,
+    allow_destructive: bool,
+) Error!usize {
+    if (!allow_destructive) return error.DestructiveNotAuthorized;
+    if (out.len < current.len) return error.BufferTooSmall;
+    var written: usize = 0;
+    for (current, 0..) |existing, index| {
+        var found = false;
+        for (snapshot.channels) |channel| {
+            if (channel.kind == existing.type and optionalNameEqual(channel.name, existing.name)) {
+                found = true;
+                break;
+            }
+        }
+        if (found) continue;
+        out[written] = .{ .current_index = index, .name = existing.name, .kind = existing.type };
+        written += 1;
+    }
+    return written;
+}
+
 const testing = std.testing;
 
 fn sampleRoles(allocator: std.mem.Allocator) ![]managers.Role {
@@ -838,4 +897,41 @@ test "decode rejects every truncated prefix and large trailing data" {
     std.debug.assert(bytes.len + extra <= trailing.len);
     @memset(trailing[bytes.len..][0..extra], 0xA5);
     try testing.expectError(error.InvalidEncoding, Snapshot.decode(allocator, trailing[0 .. bytes.len + extra]));
+}
+test "destructive removals require explicit authorization" {
+    const allocator = testing.allocator;
+    const snapshot_roles = try allocator.alloc(managers.Role, 1);
+    snapshot_roles[0] = .{
+        .id = try protocol.Snowflake.parse("3"),
+        .guild_id = try protocol.Snowflake.parse("1"),
+        .name = try allocator.dupe(u8, "keep"),
+    };
+    defer {
+        for (snapshot_roles) |*role| role.deinit(allocator);
+        allocator.free(snapshot_roles);
+    }
+    var snapshot = try Snapshot.build(allocator, 1, 0, false, snapshot_roles, &.{});
+    defer snapshot.deinit(allocator);
+
+    var current = [_]managers.Role{
+        .{ .id = try protocol.Snowflake.parse("3"), .guild_id = try protocol.Snowflake.parse("1"), .name = try allocator.dupe(u8, "keep") },
+        .{ .id = try protocol.Snowflake.parse("4"), .guild_id = try protocol.Snowflake.parse("1"), .name = try allocator.dupe(u8, "extra") },
+    };
+    defer for (&current) |*role| role.deinit(allocator);
+
+    var out: [2]Removal = undefined;
+    try testing.expectError(
+        error.DestructiveNotAuthorized,
+        planRoleRemovals(snapshot, &current, &out, false),
+    );
+    const count = try planRoleRemovals(snapshot, &current, &out, true);
+    try testing.expectEqual(@as(usize, 1), count);
+    try testing.expectEqual(@as(usize, 1), out[0].current_index);
+    try testing.expectEqualStrings("extra", out[0].name.?);
+
+    var channel_out: [1]Removal = undefined;
+    try testing.expectError(
+        error.DestructiveNotAuthorized,
+        planChannelRemovals(snapshot, &.{}, &channel_out, false),
+    );
 }
