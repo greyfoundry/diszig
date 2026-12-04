@@ -387,6 +387,10 @@ sequence. Eligibility, role/account-age rules, persistence and announcement
 ordering stay with the caller: this module performs no I/O and keeps no state,
 and a transient collector is not durable storage.
 
+`selectWinnersExcluding` is the reroll path: previous winner ids are excluded
+before the unbiased draw, and an all-excluded entrant list returns
+`error.NoEntrants` instead of picking a repeat.
+
 ## Running the facade
 
 `Client.initFromConfig` accepts the beginner `Config`: one token, intents and

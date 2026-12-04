@@ -72,6 +72,34 @@ pub fn selectWinners(
     return count;
 }
 
+/// Selects winners while excluding users who already won (rerolls). Returns
+/// `error.NoEntrants` when every entrant is excluded.
+pub fn selectWinnersExcluding(
+    allocator: std.mem.Allocator,
+    entrants: []const Entrant,
+    excluded: []const u64,
+    out: []Snowflake,
+    random: std.Random,
+) !usize {
+    const filtered = try allocator.alloc(Entrant, entrants.len);
+    defer allocator.free(filtered);
+    var count: usize = 0;
+    for (entrants) |entrant| {
+        var skip = false;
+        for (excluded) |user_id| {
+            if (entrant.user_id.toU64() == user_id) {
+                skip = true;
+                break;
+            }
+        }
+        if (skip) continue;
+        filtered[count] = entrant;
+        count += 1;
+    }
+    if (count == 0) return error.NoEntrants;
+    return selectWinners(allocator, filtered[0..count], out, random);
+}
+
 const testing = std.testing;
 
 test "a single entrant always wins" {
@@ -140,4 +168,27 @@ test "zero weight and overflow are explicit" {
         .{ .user_id = try Snowflake.parse("2"), .weight = 2 },
     };
     try testing.expectError(error.WeightOverflow, selectWinners(testing.allocator, &heavy, &out, prng.random()));
+}
+test "rerolls exclude previous winners and fail when everyone won" {
+    var prng = std.Random.DefaultPrng.init(99);
+    const entrants = [_]Entrant{
+        .{ .user_id = try Snowflake.parse("1") },
+        .{ .user_id = try Snowflake.parse("2") },
+        .{ .user_id = try Snowflake.parse("3") },
+    };
+    var out: [2]Snowflake = undefined;
+    const count = try selectWinnersExcluding(
+        testing.allocator,
+        &entrants,
+        &.{ 1, 2 },
+        &out,
+        prng.random(),
+    );
+    try testing.expectEqual(@as(usize, 1), count);
+    try testing.expectEqual(@as(u64, 3), out[0].toU64());
+
+    try testing.expectError(
+        error.NoEntrants,
+        selectWinnersExcluding(testing.allocator, &entrants, &.{ 1, 2, 3 }, &out, prng.random()),
+    );
 }
