@@ -5,6 +5,7 @@ const std = @import("std");
 pub const client = @import("client.zig");
 pub const cache = @import("cache.zig");
 pub const apply = @import("apply.zig");
+pub const apply_runner = @import("apply_runner.zig");
 pub const collector = @import("collector.zig");
 pub const giveaway = @import("giveaway.zig");
 pub const giveaway_lifecycle = @import("giveaway_lifecycle.zig");

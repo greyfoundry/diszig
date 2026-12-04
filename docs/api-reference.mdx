@@ -254,6 +254,7 @@ calls and does not remap ids.
 | `apply.load(backend, allocator, key)` | Decoded plan plus the revision the caller must pass back |
 | `apply.persist`, `apply.beginStep`, `apply.finishStep` | CAS writes keyed on the loaded revision; in-memory status is restored on conflict or failure |
 | `apply.resumePlan(backend, allocator, key)` | `Resume{ plan, revision, next, failed, complete }`; a step left running is reported, not treated as success |
+| `apply_runner.run(backend, key, plan, executor, allocator, options)` | Runs in dependency order with CAS, caller-owned ids buffer, stop-on-failure default and crash `running` signal; no network |
 
 A failed step blocks its dependents; retry policy belongs to the caller (start a
 new plan) rather than silent retry. A REST-facing apply/remap layer is not part

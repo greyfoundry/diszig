@@ -315,6 +315,13 @@ Journal encoding is versioned (`APJ1`), dependency-checked, bounded and rejects
 trailing bytes. The module performs no REST calls and does not remap ids; a
 REST-facing apply layer remains unshipped.
 
+`client.apply_runner.run` executes the plan with a caller-supplied `Executor`
+callback (the caller performs the create/edit and returns the created id). It
+persists begin/finish through CAS, stops on failure by default, records created
+ids into a caller buffer, and reports `running` instead of re-running a step
+left in flight by a crash. It is transport-agnostic: no network, no hidden
+retry, and a failed step is never retried automatically.
+
 A step left `running` after a crash is reported by `resumePlan` without being
 treated as success; the caller reconciles it with an explicit `failed` or `done`
 transition against the loaded revision. A failed step blocks its dependents, so
