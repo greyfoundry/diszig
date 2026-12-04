@@ -6,6 +6,7 @@ pub const client = @import("client.zig");
 pub const cache = @import("cache.zig");
 pub const collector = @import("collector.zig");
 pub const giveaway = @import("giveaway.zig");
+pub const giveaway_lifecycle = @import("giveaway_lifecycle.zig");
 pub const pagination = @import("pagination.zig");
 pub const store = @import("store.zig");
 pub const transcript = @import("transcript.zig");
