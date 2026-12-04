@@ -30,6 +30,7 @@ pub const Error = error{
     BufferTooSmall,
     OutOfMemory,
     DestructiveNotAuthorized,
+    Unmapped,
 };
 
 pub const Role = struct {
@@ -648,6 +649,42 @@ pub fn planChannelRemovals(
     return written;
 }
 
+/// Snapshot index to created-id mapping produced by a restore.
+///
+/// A role or channel that the restore did not create (an unchanged row, a
+/// skipped or failed creation) is stored as null and resolves to
+/// `error.Unmapped`. The mapping borrows the caller's buffer: role slots are
+/// `ids[0..roles.len]`, channel slots follow, and nothing is allocated or
+/// copied. The buffer must stay alive as long as the remap is used.
+pub const Remap = struct {
+    role_ids: []const ?u64,
+    channel_ids: []const ?u64,
+
+    /// Wraps a caller buffer sized for `snapshot.roles.len +
+    /// snapshot.channels.len` ids. Rejects a short buffer before reading it.
+    pub fn buildRemap(snapshot: Snapshot, ids: []const ?u64) Error!Remap {
+        const role_count = snapshot.roles.len;
+        if (ids.len < role_count + snapshot.channels.len) return error.BufferTooSmall;
+        return .{
+            .role_ids = ids[0..role_count],
+            .channel_ids = ids[role_count..][0..snapshot.channels.len],
+        };
+    }
+
+    /// Resolves a snapshot role index. Absent mappings and indices outside the
+    /// snapshot are `error.Unmapped`, never zero.
+    pub fn resolveRole(self: Remap, index: usize) Error!u64 {
+        if (index >= self.role_ids.len) return error.Unmapped;
+        return self.role_ids[index] orelse error.Unmapped;
+    }
+
+    /// Resolves a snapshot channel index under the same rules.
+    pub fn resolveChannel(self: Remap, index: usize) Error!u64 {
+        if (index >= self.channel_ids.len) return error.Unmapped;
+        return self.channel_ids[index] orelse error.Unmapped;
+    }
+};
+
 const testing = std.testing;
 
 fn sampleRoles(allocator: std.mem.Allocator) ![]managers.Role {
@@ -777,6 +814,50 @@ test "merge plans are zero-write and never delete live rows" {
 
     var channels: [1]ChannelPlan = undefined;
     try testing.expectEqual(@as(usize, 0), try planChannels(snapshot, &.{}, &channels));
+}
+
+test "remap resolves created ids and rejects unmapped indices" {
+    const allocator = testing.allocator;
+    const roles = try allocator.alloc(managers.Role, 2);
+    roles[0] = .{
+        .id = try protocol.Snowflake.parse("3"),
+        .guild_id = try protocol.Snowflake.parse("1"),
+        .name = try allocator.dupe(u8, "alpha"),
+    };
+    roles[1] = .{
+        .id = try protocol.Snowflake.parse("4"),
+        .guild_id = try protocol.Snowflake.parse("1"),
+        .name = try allocator.dupe(u8, "beta"),
+    };
+    defer {
+        for (roles) |*role| role.deinit(allocator);
+        allocator.free(roles);
+    }
+    const channels = try sampleChannels(allocator);
+    defer {
+        for (channels) |*channel| channel.deinit(allocator);
+        allocator.free(channels);
+    }
+
+    var snapshot = try Snapshot.build(allocator, 1, 0, false, roles, channels);
+    defer snapshot.deinit(allocator);
+
+    var ids: [3]?u64 = .{ 900, null, 901 };
+    const remap = try Remap.buildRemap(snapshot, &ids);
+    try testing.expectEqual(@as(u64, 900), try remap.resolveRole(0));
+    try testing.expectError(error.Unmapped, remap.resolveRole(1));
+    try testing.expectEqual(@as(u64, 901), try remap.resolveChannel(0));
+    try testing.expectError(error.Unmapped, remap.resolveRole(2));
+    try testing.expectError(error.Unmapped, remap.resolveChannel(1));
+
+    var small: [2]?u64 = .{ 1, 2 };
+    try testing.expectError(error.BufferTooSmall, Remap.buildRemap(snapshot, &small));
+
+    var wider: [5]?u64 = .{ 0, 0, 700, 701, 702 };
+    const shifted = try Remap.buildRemap(snapshot, wider[2..]);
+    try testing.expectEqual(@as(u64, 700), try shifted.resolveRole(0));
+    try testing.expectEqual(@as(u64, 701), try shifted.resolveRole(1));
+    try testing.expectEqual(@as(u64, 702), try shifted.resolveChannel(0));
 }
 
 fn putLeInt(comptime T: type, dest: []u8, value: T) void {

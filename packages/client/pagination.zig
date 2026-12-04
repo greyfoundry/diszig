@@ -20,6 +20,7 @@ pub const Error = error{
     BufferTooSmall,
     ExpiredToken,
     OutOfMemory,
+    Busy,
 };
 
 pub const Action = enum {
@@ -27,6 +28,30 @@ pub const Action = enum {
     previous,
     next,
     last,
+};
+
+/// Single-threaded mutual exclusion for one click's load-and-edit work.
+///
+/// The gate is a plain bool, not an atomic or a mutex: it belongs to the
+/// caller's event loop, which already serializes the handlers. It exists so a
+/// second click that arrives while the first is still waiting on a loader or a
+/// message edit fails with `error.Busy` instead of starting a duplicate request.
+/// The gate does not acknowledge interactions; the caller must still ACK every
+/// click exactly once, including the click that received `error.Busy`.
+pub const Gate = struct {
+    in_flight: bool = false,
+
+    /// Returns false when a click already owns the gate.
+    pub fn tryBegin(self: *Gate) bool {
+        if (self.in_flight) return false;
+        self.in_flight = true;
+        return true;
+    }
+
+    /// Releases the gate. Safe to call when it was never begun.
+    pub fn end(self: *Gate) void {
+        self.in_flight = false;
+    }
 };
 
 pub const Paginator = struct {
@@ -169,8 +194,8 @@ pub fn parseId(custom_id: []const u8) Error!ParsedId {
 pub const PageLoader = *const fn (context: *anyopaque, page: usize) anyerror![]u8;
 
 /// Bounded lazy-page cache over a paginator. The loader returns owned bytes;
-/// the cache owns them until eviction or deinit. Callers serialize rapid
-/// clicks themselves (one load per page at a time).
+/// the cache owns them until eviction or deinit. `get` assumes the caller
+/// already serialized clicks; `getGated` enforces that with a `Gate`.
 pub const Lazy = struct {
     allocator: std.mem.Allocator,
     paginator: Paginator,
@@ -230,6 +255,18 @@ pub const Lazy = struct {
         self.slots[index] = .{ .page = page, .data = data };
         self.cursor +%= 1;
         return data;
+    }
+
+    /// Serialized variant of `get`: returns `error.Busy` without calling the
+    /// loader when another click already holds `gate`. The gate is released
+    /// on success and on any loader or bounds error, so one failed page does
+    /// not wedge later clicks. Acknowledging the interaction is still the
+    /// caller's job and must happen exactly once per click, including a
+    /// `error.Busy` rejection.
+    pub fn getGated(self: *Lazy, gate: *Gate, page: usize) ![]const u8 {
+        if (!gate.tryBegin()) return error.Busy;
+        defer gate.end();
+        return self.get(page);
     }
 };
 
@@ -311,6 +348,49 @@ test "lazy pages cache and evict within bounds" {
     try testing.expectEqual(@as(usize, 4), state.calls);
     try testing.expectError(error.OutOfRange, lazy.get(3));
 }
+
+test "a second rapid click is rejected while the first is in flight" {
+    var state = LoaderState{};
+    var lazy = try Lazy.init(testing.allocator, try Paginator.init(try owner(), 1, 3, 0), 2, testLoader, &state);
+    defer lazy.deinit();
+    var gate: Gate = .{};
+
+    try testing.expectEqualStrings("page-0", try lazy.getGated(&gate, 0));
+    try testing.expect(!gate.in_flight);
+
+    try testing.expect(gate.tryBegin());
+    try testing.expectError(error.Busy, lazy.getGated(&gate, 1));
+    try testing.expectEqual(@as(usize, 1), state.calls);
+    gate.end();
+
+    try testing.expectEqualStrings("page-1", try lazy.getGated(&gate, 1));
+    try testing.expectEqual(@as(usize, 2), state.calls);
+}
+
+fn failingLoader(context: *anyopaque, page: usize) anyerror![]u8 {
+    const state: *LoaderState = @ptrCast(@alignCast(context));
+    state.calls += 1;
+    _ = page;
+    return error.LoaderFailed;
+}
+
+test "gate is released after loader and bounds errors" {
+    var state = LoaderState{};
+    var lazy = try Lazy.init(testing.allocator, try Paginator.init(try owner(), 1, 2, 0), 1, failingLoader, &state);
+    defer lazy.deinit();
+    var gate: Gate = .{};
+
+    try testing.expectError(error.LoaderFailed, lazy.getGated(&gate, 0));
+    try testing.expect(!gate.in_flight);
+    try testing.expectError(error.OutOfRange, lazy.getGated(&gate, 5));
+    try testing.expect(!gate.in_flight);
+    try testing.expectEqual(@as(usize, 1), state.calls);
+
+    var idle: Gate = .{};
+    idle.end();
+    try testing.expect(!idle.in_flight);
+}
+
 test "invalidate rotates the token and closes the window" {
     var paginator = try Paginator.init(try owner(), 9, 3, 0);
     var buffer: [100]u8 = undefined;
