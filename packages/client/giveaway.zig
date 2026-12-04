@@ -14,11 +14,43 @@ const protocol = @import("protocol");
 
 const Snowflake = protocol.Snowflake;
 
+pub const EntryKind = enum {
+    button,
+    reaction,
+};
+
 pub const Error = error{
     NoEntrants,
     ZeroWeight,
     WeightOverflow,
+    InvalidEntryId,
+    BufferTooSmall,
 };
+
+/// Encodes a button-entry custom id as `<prefix>:enter:<token-hex>`. The token
+/// ties the button to the giveaway generation; reaction entries use the message
+/// id directly and are validated by the caller.
+pub fn encodeButtonEntry(buffer: []u8, prefix: []const u8, token: u64) Error![]const u8 {
+    var writer = std.Io.Writer.fixed(buffer);
+    writer.print("{s}:enter:{x}", .{ prefix, token }) catch return error.BufferTooSmall;
+    return writer.buffered();
+}
+
+pub const ButtonEntry = struct {
+    token: u64,
+};
+
+/// Parses a button-entry id, rejecting foreign prefixes and malformed tokens.
+pub fn parseButtonEntry(custom_id: []const u8, prefix: []const u8) Error!ButtonEntry {
+    if (custom_id.len > 100) return error.InvalidEntryId;
+    if (!std.mem.startsWith(u8, custom_id, prefix)) return error.InvalidEntryId;
+    if (custom_id.len <= prefix.len or custom_id[prefix.len] != ':') return error.InvalidEntryId;
+    const rest = custom_id[prefix.len + 1 ..];
+    const marker = "enter:";
+    if (!std.mem.startsWith(u8, rest, marker)) return error.InvalidEntryId;
+    const token = std.fmt.parseInt(u64, rest[marker.len..], 16) catch return error.InvalidEntryId;
+    return .{ .token = token };
+}
 
 pub const Entrant = struct {
     user_id: Snowflake,
@@ -191,4 +223,14 @@ test "rerolls exclude previous winners and fail when everyone won" {
         error.NoEntrants,
         selectWinnersExcluding(testing.allocator, &entrants, &.{ 1, 2, 3 }, &out, prng.random()),
     );
+}
+test "button entry ids round-trip and reject foreign prefixes" {
+    var buffer: [100]u8 = undefined;
+    const id = try encodeButtonEntry(&buffer, "give", 42);
+    try testing.expectEqualStrings("give:enter:2a", id);
+    const parsed = try parseButtonEntry(id, "give");
+    try testing.expectEqual(@as(u64, 42), parsed.token);
+    try testing.expectError(error.InvalidEntryId, parseButtonEntry(id, "other"));
+    try testing.expectError(error.InvalidEntryId, parseButtonEntry("give:enter:zz", "give"));
+    try testing.expectError(error.InvalidEntryId, parseButtonEntry("give:wrong:2a", "give"));
 }

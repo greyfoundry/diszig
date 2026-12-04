@@ -286,3 +286,24 @@ test "recovery reports exactly one pending announcement" {
     try testing.expect(!second.needs_announcement);
     try testing.expectEqual(@as(u8, 1), second.lifecycle.winner_count);
 }
+test "two workers cannot both end the same giveaway" {
+    var memory = try store.MemoryStore.init(testing.allocator, 4, 64, 512);
+    defer memory.deinit();
+    const backend = memory.backend();
+
+    _ = try persist(backend, "giveaway:3", try Lifecycle.start(0, 1_000), null);
+    const first = (try load(backend, testing.allocator, "giveaway:3")).?;
+    const second = (try load(backend, testing.allocator, "giveaway:3")).?;
+    try testing.expectEqual(first.revision, second.revision);
+
+    var ended_first = first.lifecycle;
+    try ended_first.end();
+    _ = try persist(backend, "giveaway:3", ended_first, first.revision);
+
+    var ended_second = second.lifecycle;
+    try ended_second.end();
+    try testing.expectError(
+        error.Conflict,
+        persist(backend, "giveaway:3", ended_second, second.revision),
+    );
+}

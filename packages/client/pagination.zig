@@ -82,6 +82,15 @@ pub const Paginator = struct {
         self.page = page;
     }
 
+    /// Invalidates outstanding controls: rotates the token and closes the
+    /// window immediately, so stale buttons fail instead of editing a message
+    /// the application no longer owns.
+    pub fn invalidate(self: *Paginator) void {
+        self.token +%= 1;
+        if (self.token == 0) self.token = 1;
+        self.expires_at_ms = 0;
+    }
+
     /// Serializes a control id. The caller supplies the prefix and buffer; the
     /// result is stable for a given owner, token and action.
     pub fn encodeId(self: Paginator, buffer: []u8, prefix: []const u8, action: Action) Error![]const u8 {
@@ -301,4 +310,12 @@ test "lazy pages cache and evict within bounds" {
     _ = try lazy.get(0);
     try testing.expectEqual(@as(usize, 4), state.calls);
     try testing.expectError(error.OutOfRange, lazy.get(3));
+}
+test "invalidate rotates the token and closes the window" {
+    var paginator = try Paginator.init(try owner(), 9, 3, 0);
+    var buffer: [100]u8 = undefined;
+    const id = try paginator.encodeId(&buffer, "pages", .next);
+    paginator.invalidate();
+    try testing.expect(paginator.isExpired(0));
+    try testing.expectError(error.ExpiredToken, paginator.handle("pages", id, try owner(), 0));
 }

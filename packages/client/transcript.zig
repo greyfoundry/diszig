@@ -18,6 +18,8 @@ pub const Options = struct {
     max_messages: usize = 1000,
     max_bytes: usize = 1024 * 1024,
     include_deleted: bool = false,
+    /// Per-message content cap, applied on a UTF-8 boundary.
+    max_message_chars: usize = 2000,
 };
 
 pub const Scope = struct {
@@ -50,7 +52,7 @@ pub fn writeText(
         first = false;
         writer.print("[{d}] {d}: ", .{ entry.id.toU64(), if (entry.author_id) |id| id.toU64() else 0 }) catch return error.OutputTooSmall;
         if (entry.content.get()) |content| {
-            writer.writeAll(content) catch return error.OutputTooSmall;
+            writer.writeAll(truncateUtf8(content, options.max_message_chars)) catch return error.OutputTooSmall;
         } else {
             writer.writeAll("(content unavailable)") catch return error.OutputTooSmall;
         }
@@ -84,7 +86,7 @@ pub fn writeJson(
         }
         writer.writeAll("\",\"content\":") catch return error.OutputTooSmall;
         if (entry.content.get()) |content| {
-            std.json.Stringify.value(content, .{}, &writer) catch |err| switch (err) {
+            std.json.Stringify.value(truncateUtf8(content, options.max_message_chars), .{}, &writer) catch |err| switch (err) {
                 error.WriteFailed => return error.OutputTooSmall,
             };
         } else {
@@ -123,7 +125,7 @@ pub fn writeHtml(
         }
         writer.writeAll("</span> ") catch return error.OutputTooSmall;
         if (entry.content.get()) |content| {
-            writeHtmlEscaped(&writer, content) catch return error.OutputTooSmall;
+            writeHtmlEscaped(&writer, truncateUtf8(content, options.max_message_chars)) catch return error.OutputTooSmall;
         } else {
             writer.writeAll("(content unavailable)") catch return error.OutputTooSmall;
         }
@@ -131,6 +133,13 @@ pub fn writeHtml(
     }
     writer.writeAll("</ul></body></html>") catch return error.OutputTooSmall;
     return writer.buffered();
+}
+
+fn truncateUtf8(text: []const u8, max: usize) []const u8 {
+    if (text.len <= max) return text;
+    var end = @min(max, text.len);
+    while (end > 0 and (text[end] & 0xC0) == 0x80) end -= 1;
+    return text[0..end];
 }
 
 fn writeHtmlEscaped(writer: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
@@ -215,4 +224,10 @@ test "html export escapes content and sets a restrictive CSP" {
         error.Forbidden,
         writeHtml(&buffer, &messages, .{ .can_read = false }, .{}, "x"),
     );
+}
+test "message content truncates on a UTF-8 boundary" {
+    const messages = [_]Message{try message("1", "2", "abé")};
+    var buffer: [128]u8 = undefined;
+    const text = try writeText(&buffer, &messages, .{ .can_read = true }, .{ .max_message_chars = 3 });
+    try testing.expectEqualStrings("[1] 2: ab", text);
 }
