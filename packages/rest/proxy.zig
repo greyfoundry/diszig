@@ -1,7 +1,7 @@
 //! Optional host-integrated Discord REST proxy handler.
 //!
-//! This is the approved P19.2 single-tenant shape: the application owns the HTTP
-//! listener, TLS termination and caller authentication; Diszig maps an already
+//! This is a single-tenant handler: the application owns the HTTP listener,
+//! TLS termination and caller authentication; Diszig maps an already
 //! authenticated request fragment onto one explicitly configured REST owner
 //! (one bot token). No listener, daemon, redirect follow, arbitrary origin or
 //! second rate limiter is created here.

@@ -4,8 +4,7 @@ Upstream: https://tangled.org/zzstoatzz.io/websocket.zig
 Upstream project: a Zig 0.17 fork of https://github.com/karlseguin/websocket.zig
 Revision: tag `v0.3.1`, commit `34e98f7ee276f94837e6b14e2e291f9db87ba016`
 Licence: MIT (`LICENSE` in this directory)
-Selected: 2026-11-26, after the evaluation recorded in
-`.private/reports/decisions/websocket.md`.
+Selected: 2026-11-26 after licence, provenance and dependency review.
 
 ## Why this is vendored
 

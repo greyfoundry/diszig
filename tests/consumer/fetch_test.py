@@ -19,7 +19,9 @@ import threading
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-ZIG = shutil.which("zig") or r"C:\Users\User\Tools\zig\0.17.1\zig.exe"
+ZIG = shutil.which("zig")
+if ZIG is None:
+    raise SystemExit("FAIL: zig executable not found on PATH")
 
 sys.path.insert(0, str(ROOT / "tools"))
 from check_package import collect_from_paths, read_paths  # noqa: E402
