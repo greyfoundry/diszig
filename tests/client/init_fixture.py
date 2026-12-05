@@ -67,7 +67,8 @@ def one_case(fail_index: int) -> dict:
                         identified = True
                         break
             except (socket.timeout, ConnectionError):
-                pass
+                # No identify frame arrived within the fixture window.
+                identified = False
             if identified:
                 try:
                     while True:
