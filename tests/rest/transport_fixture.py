@@ -240,8 +240,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self._begin()
         body = self._read_body()
         if self.path == "/channels/2/messages":
-            records["sent_body"] = json.loads(body)
+            content_type = self.headers.get("Content-Type") or ""
+            if content_type.startswith("multipart/form-data"):
+                records["upload_body"] = body
+                records["upload_content_type"] = content_type
+            else:
+                records["sent_body"] = json.loads(body)
             self._send(200, MESSAGE_JSON)
+        elif self.path == "/channels/7/messages":
+            self._send(403, b'{"message":"Missing Permissions","code":50013}')
         elif self.path == "/channels/2/messages/3/crosspost":
             self._send(200, MESSAGE_JSON)
         elif self.path == "/channels/2/messages/bulk-delete":
@@ -284,17 +291,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, POLL_JSON)
         elif self.path == "/webhooks/16/tok?wait=true":
             self._send(200, MESSAGE_JSON)
+        elif self.path == "/webhooks/16/tok?wait=true&thread_id=6":
+            self._send(200, MESSAGE_JSON)
         else:
             self._send(404, b'{"message":"Not Found","code":0}')
 
     def do_PUT(self):
         self._begin()
         self._read_body()
-        if self.path in (
+        if self.path == "/guilds/1/bans/1":
+            records["ban_reason"] = self.headers.get("X-Audit-Log-Reason")
+            self._send(204)
+        elif self.path in (
             "/channels/2/messages/3/reactions/ok/@me",
             "/channels/2/messages/pins/3",
             "/guilds/1/members/1/roles/3",
-            "/guilds/1/bans/1",
             "/channels/6/thread-members/@me",
         ):
             self._send(204)
@@ -303,8 +314,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_PATCH(self):
         self._begin()
-        self._read_body()
+        body = self._read_body()
         if self.path == "/channels/2/messages/3":
+            records["edited_body"] = json.loads(body)
             self._send(200, EDITED_MESSAGE_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"renamed","available_tags":[{"id":"21","name":"bug","moderated":true,"emoji_id":null,"emoji_name":null}]}')
@@ -630,6 +642,33 @@ def main():
         ]:
             failures.append("message-write-paths")
 
+        # Explicit authenticated create + edit loopback with both JSON bodies.
+        records.pop("sent_body", None)
+        records.pop("edited_body", None)
+        records[p1] = []
+        result = run("message-write", p1)
+        if result.returncode != 0 or "sent=hello edited=edited" not in result.stdout:
+            failures.append("message-create-edit")
+        sent = records.get("sent_body") or {}
+        if sent.get("content") != "hello":
+            failures.append("message-create-edit-sent-body")
+        edited = records.get("edited_body") or {}
+        if edited.get("content") != "edited":
+            failures.append("message-create-edit-edit-body")
+        if records[p1] != [
+            ("/channels/2/messages", "Bearer abc"),
+            ("/channels/2/messages/3", "Bearer abc"),
+        ]:
+            failures.append("message-create-edit-paths")
+
+        # A 403 must surface as UnexpectedStatus and must not be retried.
+        records[p1] = []
+        result = run("message-forbidden", p1)
+        if result.returncode != 0 or "error=UnexpectedStatus" not in result.stdout:
+            failures.append("message-forbidden")
+        if records[p1] != [("/channels/7/messages", "Bearer abc")]:
+            failures.append("message-forbidden-no-retry")
+
         records[p1] = []
         result = run("fetch-message-force", p1)
         if result.returncode != 0 or "force=hello" not in result.stdout:
@@ -706,6 +745,31 @@ def main():
             failures.append("reply-mentions")
         if records[p1] != [("/channels/2/messages", "Bearer abc")]:
             failures.append("reply-path")
+
+        # Multipart reply with one in-memory attachment. The fixture must see a
+        # multipart body carrying payload_json and the first file part.
+        records.pop("upload_body", None)
+        records.pop("upload_content_type", None)
+        records[p1] = []
+        result = run("upload", p1)
+        if result.returncode != 0 or "upload=ok status=200 message=hello" not in result.stdout:
+            failures.append("upload")
+        upload_type = records.get("upload_content_type") or ""
+        if not upload_type.startswith("multipart/form-data; boundary=DISZIGBOUND"):
+            failures.append("upload-content-type")
+        upload_body = records.get("upload_body") or b""
+        if b'name="payload_json"' not in upload_body:
+            failures.append("upload-payload-part")
+        if b'"content":"file reply"' not in upload_body:
+            failures.append("upload-payload-json")
+        if b'"message_reference":{"message_id":"3"}' not in upload_body:
+            failures.append("upload-payload-reference")
+        if b'name="files[0]"' not in upload_body:
+            failures.append("upload-file-part")
+        if b"hello file" not in upload_body:
+            failures.append("upload-file-bytes")
+        if records[p1] != [("/channels/2/messages", "Bearer abc")]:
+            failures.append("upload-path")
 
         records.pop("bulk_ids", None)
         records[p1] = []
@@ -963,6 +1027,15 @@ def main():
         ]:
             failures.append("webhooks-paths")
 
+        # Token execute with a thread_id query, in addition to the plain wait
+        # execute above, must build the documented query and return the message.
+        records[p1] = []
+        result = run("webhook-thread", p1)
+        if result.returncode != 0 or "webhook-thread=hello" not in result.stdout:
+            failures.append("webhook-thread")
+        if records[p1] != [("/webhooks/16/tok?wait=true&thread_id=6", "Bearer abc")]:
+            failures.append("webhook-thread-path")
+
         records.pop("bulk_ids", None)
         records[p1] = []
         result = run("webhook-message", p1)
@@ -1045,10 +1118,13 @@ def main():
             failures.append("move-channels-path")
 
         records.pop("bulk_ids", None)
+        records.pop("ban_reason", None)
         records[p1] = []
         result = run("moderation", p1)
         if result.returncode != 0 or "moderation=ok" not in result.stdout:
             failures.append("moderation")
+        if records.get("ban_reason") != "spam":
+            failures.append("moderation-ban-reason")
         if records[p1] != [
             ("/guilds/1/members/1", "Bearer abc"),
             ("/guilds/1/members/1/roles/3", "Bearer abc"),

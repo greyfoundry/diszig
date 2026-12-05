@@ -144,6 +144,43 @@ pub fn main(init: std.process.Init) !void {
         try facade.deleteMessage(channel, edited.id);
         if (facade.managers().messageStatus(edited.id, 0) != diszig.client.cache.Lookup.deleted) return error.DeleteNotTombstoned;
         try stdout.interface.print("sent={s} edited={s}\n", .{ sent.content.get().?, edited.content.get().? });
+    } else if (std.mem.eql(u8, mode, "message-write")) {
+        // Authenticated create then edit. The fixture records the request paths
+        // and the bearer header, and stores both JSON bodies for inspection.
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        var sent = try facade.sendMessage(channel, "{\"content\":\"hello\"}", .{});
+        defer sent.deinit(init.gpa);
+        var edited = try facade.editMessage(channel, sent.id, "{\"content\":\"edited\"}", .{});
+        defer edited.deinit(init.gpa);
+        if (!std.mem.eql(u8, sent.content.get().?, "hello")) return error.WrongCreatedMessage;
+        if (!std.mem.eql(u8, edited.content.get().?, "edited")) return error.WrongEditedMessage;
+        try stdout.interface.print("sent={s} edited={s}\n", .{ sent.content.get().?, edited.content.get().? });
+    } else if (std.mem.eql(u8, mode, "message-forbidden")) {
+        // A 403 is terminal: it must surface as UnexpectedStatus and the
+        // non-idempotent write must be attempted exactly once.
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("7");
+        _ = facade.sendMessage(channel, "{\"content\":\"no\"}", .{}) catch |err| {
+            try stdout.interface.print("error={s}\n", .{@errorName(err)});
+            try stdout.interface.flush();
+            return;
+        };
+        return error.ExpectedForbidden;
     } else if (std.mem.eql(u8, mode, "fetch-message-force")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
@@ -198,6 +235,44 @@ pub fn main(init: std.process.Init) !void {
         );
         defer message.deinit(init.gpa);
         try stdout.interface.print("reply={s}\n", .{message.content.get().?});
+    } else if (std.mem.eql(u8, mode, "upload")) {
+        // Multipart reply with one small in-memory attachment. The fixture
+        // verifies the framed body (payload_json + files[0]) and returns a
+        // message-shaped response.
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const channel = try diszig.Snowflake.parse("2");
+        const payload_json =
+            "{\"content\":\"file reply\",\"message_reference\":{\"message_id\":\"3\"}}";
+        const files = [_]diszig.client.Upload{.{
+            .filename = "note.txt",
+            .content_type = "text/plain",
+            .bytes = "hello file",
+        }};
+        const boundary = "DISZIGBOUND";
+        const body_len = try diszig.client.uploads.bodyLen(payload_json, &files, boundary, .{});
+        const body_buffer = try arena.alloc(u8, body_len);
+        var path_buffer: [128]u8 = undefined;
+        var response = try diszig.client.uploads.send(
+            &facade.rest,
+            &path_buffer,
+            body_buffer,
+            channel,
+            payload_json,
+            &files,
+            boundary,
+            .{},
+        );
+        defer response.deinit();
+        if (response.status != 200) return error.UnexpectedUploadStatus;
+        if (std.mem.indexOf(u8, response.body, "\"id\":\"3\"") == null) return error.MissingUploadedMessage;
+        try stdout.interface.print("upload=ok status={d} message=hello\n", .{response.status});
     } else if (std.mem.eql(u8, mode, "moderation")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
@@ -727,6 +802,30 @@ pub fn main(init: std.process.Init) !void {
         try facade.deleteWebhook(webhook_id, "cleanup");
         try facade.deleteWebhookWithToken(webhook_id, token);
         try stdout.interface.print("webhook={s}\n", .{plain.name.?});
+    } else if (std.mem.eql(u8, mode, "webhook-thread")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{
+            .rest = .{
+                .base_url = base,
+                .auth = .{ .bearer = "abc" },
+                .max_response_bytes = 4096,
+            },
+        });
+        defer facade.deinit();
+        const webhook_id = try diszig.Snowflake.parse("16");
+        const thread_id = try diszig.Snowflake.parse("6");
+        const created = try facade.executeWebhook(
+            webhook_id,
+            "tok",
+            "{\"content\":\"hello\"}",
+            true,
+            thread_id,
+        );
+        if (created) |raw| {
+            var message = raw;
+            defer message.deinit(init.gpa);
+            if (!std.mem.eql(u8, message.content.get().?, "hello")) return error.WrongWebhookMessage;
+        } else return error.MissingWebhookMessage;
+        try stdout.interface.print("webhook-thread=hello\n", .{});
     } else if (std.mem.eql(u8, mode, "webhook-message")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
