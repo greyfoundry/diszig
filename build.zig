@@ -387,6 +387,22 @@ pub fn build(b: *std.Build) void {
     const rest_tests = b.addTest(.{ .root_module = rest_test_module });
     test_step.dependOn(&b.addRunArtifact(rest_tests).step);
 
+    // Proxy public-path probe. It uses the same REST client fixture as the
+    // transport tests, so Windows needs the socket lib.
+    const proxy_public_test_module = b.createModule(.{
+        .root_source_file = b.path("tests/rest/proxy.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rest", .module = rest },
+        },
+    });
+    if (target.result.os.tag == .windows) {
+        proxy_public_test_module.linkSystemLibrary("ws2_32", .{});
+    }
+    const proxy_public_tests = b.addTest(.{ .root_module = proxy_public_test_module });
+    test_step.dependOn(&b.addRunArtifact(proxy_public_tests).step);
+
     const builders_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("packages/builders/root.zig"),
@@ -1475,6 +1491,29 @@ pub fn build(b: *std.Build) void {
     const transport_check = b.addSystemCommand(&.{ "python", "tests/rest/transport_fixture.py" });
     transport_step.dependOn(&transport_check.step);
 
+    const proxy_probe_module = b.createModule(.{
+        .root_source_file = b.path("tests/rest/proxy.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rest", .module = rest },
+        },
+    });
+    if (target.result.os.tag == .windows) {
+        proxy_probe_module.linkSystemLibrary("ws2_32", .{});
+    }
+    const proxy_probe = b.addExecutable(.{
+        .name = "proxy_probe",
+        .root_module = proxy_probe_module,
+    });
+    const proxy_probe_step = b.step("proxy-probe", "Build the local REST proxy probe");
+    proxy_probe_step.dependOn(&b.addInstallArtifact(proxy_probe, .{}).step);
+
+    const proxy_step = b.step("proxy", "Run the local REST proxy handler fixture");
+    const proxy_fixture = b.addSystemCommand(&.{ "python", "tests/rest/proxy_fixture.py" });
+    proxy_fixture.addArtifactArg(proxy_probe);
+    proxy_step.dependOn(&proxy_fixture.step);
+
     const gateway_probe_step = b.step("gateway-probe", "Build the local Gateway transport probe");
     const gateway_probe = b.addExecutable(.{
         .name = "gateway_probe",
@@ -1576,6 +1615,20 @@ pub fn build(b: *std.Build) void {
     examples_step.dependOn(&b.addInstallArtifact(oauth2_example, .{}).step);
     check_step.dependOn(&oauth2_example.step);
 
+    const proxy_example = b.addExecutable(.{
+        .name = "proxy_example",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/proxy.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "diszig", .module = diszig },
+            },
+        }),
+    });
+    examples_step.dependOn(&b.addInstallArtifact(proxy_example, .{}).step);
+    check_step.dependOn(&proxy_example.step);
+
     const voice_example = b.addExecutable(.{
         .name = "voice_example",
         .root_module = b.createModule(.{
@@ -1676,6 +1729,7 @@ pub fn build(b: *std.Build) void {
         .{ "docs_installation_example", "examples/docs_installation.zig" },
         .{ "docs_quickstart_example", "examples/docs_quickstart.zig" },
         .{ "docs_gateway_example", "examples/docs_gateway.zig" },
+        .{ "docs_proxy_example", "examples/docs_proxy.zig" },
         .{ "docs_voice_example", "examples/docs_voice.zig" },
     }) |item| {
         const example = b.addExecutable(.{

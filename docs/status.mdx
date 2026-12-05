@@ -64,10 +64,12 @@ for them.
   duplicate/stale command ids) for owned track metadata; it performs no media
   download, audio I/O or playback wiring.
 
-A web/REST proxy, music playback wiring to the native voice/audio pipeline, and
-REST-facing snapshot apply/remap are not shipped. The snapshot module produces
-zero-write plans only. No live Discord verification is recorded for these extensions;
-the boundary below still applies.
+An optional host-integrated REST proxy handler ships (the host owns the listener,
+TLS and caller authentication; see [REST proxy handler](/proxy)). A hosted
+multi-tenant broker, music playback wiring to the native voice/audio pipeline,
+and REST-facing snapshot apply/remap are not shipped. The snapshot module
+produces zero-write plans only. No live Discord verification is recorded for
+these extensions; the boundary below still applies.
 
 ## Verification boundary
 

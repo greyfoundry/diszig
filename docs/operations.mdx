@@ -12,7 +12,7 @@ describes a hosted service, live load test or production SLA.
 | --- | --- | --- |
 | Gateway dispatch queue | fixed at construction | `error.QueueFull`, dropped counter, no growth |
 | Hybrid IPC mailbox | fixed slots + frame limit | `error.QueueFull` or `error.FrameTooLarge` |
-| Standalone REST admission helpers | learned buckets + global pause | wait decision; not integrated into the public HTTP client |
+| REST admission | learned buckets + global pause + bounded pending queue | `error.QueueFull`, bounded `wait_ms`; `sendRetry` honours server retry waits |
 | Identify budget | session-start total, reset window, concurrency buckets | `wait_ms`, `exhausted` or `paused` |
 | Retries | finite policy per request | terminal error; ambiguous writes are not retried |
 | Upload slots | fixed coordinator capacity | `error.UploadSlotsExhausted` |
@@ -27,9 +27,11 @@ retained event bytes are configured once and never grow at runtime.
   Slow callbacks delay socket reads and heartbeat-acknowledgement processing.
 - The separate dispatch queue is bounded and reports `QueueFull`; using
   `Client.pump` does not automatically route callbacks through that queue.
-- REST limiter helpers expose learned buckets and global pauses. The public
-  HTTP client does not yet apply them or honour server retry waits. Applications
-  must not assume the existing retry helper provides this scheduling contract.
+- REST admission is applied by the REST client: learned buckets, global pause and
+  a bounded pending queue feed `send`, while `sendRetry` also honours server
+  retry waits. The retry helper alone is not a scheduler. Direct clients that
+  share a token must use one REST owner; the optional proxy handler reuses that
+  owner instead of creating a second limiter.
 - Identify overload returns a wait or exhaustion decision; it does not spin.
 - Sharding IPC rejects unknown versions, kinds or flags instead of guessing.
 

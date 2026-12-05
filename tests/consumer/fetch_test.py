@@ -9,6 +9,7 @@ from __future__ import annotations
 import functools
 import http.server
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -53,6 +54,14 @@ def main() -> int:
             consumer = work / "consumer"
             shutil.copytree(HERE / "src", consumer / "src")
             shutil.copy2(HERE / "build.zig", consumer / "build.zig")
+
+            # Feature-off fixture: imports only diszig.module("rest") and
+            # diszig.module("protocol"), never the root module. Zig caches build
+            # steps per build root, so the two scripts need separate directories
+            # while sharing the same fetched package archive.
+            rest_consumer = work / "consumer-rest"
+            shutil.copytree(HERE / "rest_src", rest_consumer / "rest_src")
+            shutil.copy2(HERE / "rest_build.zig", rest_consumer / "rest_build.zig")
             zon = """.{
     .name = .diszig_consumer,
     .version = "0.0.0",
@@ -79,6 +88,29 @@ def main() -> int:
                 return 1
             print("consumer zon:\n" + (consumer / "build.zig.zon").read_text(encoding="utf-8"))
 
+            # Reuse the exact fetched URL and hash for the feature-off consumer.
+            saved = (consumer / "build.zig.zon").read_text(encoding="utf-8")
+            dependency = re.search(r"\.diszig\s*=\s*\.\{[^}]*\},", saved)
+            if dependency is None:
+                print("FAIL: fetched zon has no diszig dependency entry")
+                return 1
+            rest_zon = f""".{{
+    .name = .diszig_consumer,
+    .version = "0.0.0",
+    .fingerprint = 0x5469fb8cf749a056,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{{
+        {dependency.group(0)}
+    }},
+    .paths = .{{
+        "rest_build.zig",
+        "build.zig.zon",
+        "rest_src",
+    }},
+}}
+"""
+            (rest_consumer / "build.zig.zon").write_text(rest_zon, encoding="utf-8")
+
             built = subprocess.run(
                 [ZIG, "build", "run"], cwd=consumer, text=True, capture_output=True
             )
@@ -87,6 +119,29 @@ def main() -> int:
             if built.returncode != 0 or "18446744073709551615 5818116911103" not in built.stdout:
                 print("FAIL: external archive consumer")
                 return 1
+
+            # Feature-off consumer: build and run a second executable whose
+            # only package imports are `rest` and `protocol`.
+            rest_build = (rest_consumer / "rest_build.zig").read_text(encoding="utf-8")
+            rest_main = (rest_consumer / "rest_src" / "main.zig").read_text(encoding="utf-8")
+            if '.module("rest")' not in rest_build or '.module("protocol")' not in rest_build:
+                print("FAIL: feature-off build does not import rest and protocol modules")
+                return 1
+            if '.module("diszig")' in rest_build or '@import("diszig")' in rest_main:
+                print("FAIL: feature-off consumer still depends on the root module")
+                return 1
+
+            rest_run = subprocess.run(
+                [ZIG, "build", "--build-file", "rest_build.zig", "rest-run"],
+                cwd=rest_consumer, text=True, capture_output=True,
+            )
+            print("rest consumer stdout:", rest_run.stdout.strip())
+            print("rest consumer stderr:", rest_run.stderr.strip())
+            expected_rest = "rest-typed /users/1 consumer http://127.0.0.1:1"
+            if rest_run.returncode != 0 or expected_rest not in rest_run.stdout:
+                print("FAIL: feature-off REST/protocol external consumer")
+                return 1
+            print("feature-off consumer built without the root module")
 
             saved = (consumer / "build.zig.zon").read_text(encoding="utf-8")
             hash_line = next(line for line in saved.splitlines() if ".hash =" in line)

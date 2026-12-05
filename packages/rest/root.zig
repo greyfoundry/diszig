@@ -15,6 +15,8 @@ pub const request = @import("request.zig");
 pub const retry = @import("retry.zig");
 pub const routes = @import("routes.zig");
 pub const transport = @import("transport.zig");
+pub const typed = @import("typed.zig");
+pub const proxy = @import("proxy.zig");
 
 pub const Client = client.Client;
 pub const Auth = client.Auth;

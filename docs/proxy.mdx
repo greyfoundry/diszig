@@ -1,0 +1,72 @@
+---
+title: 'REST proxy handler'
+description: 'Optional host-integrated forwarding over the same REST owner'
+---
+
+`diszig.rest.proxy` is an optional, opt-in HTTP handler. It is **not** a
+listener, daemon, hosted service or general-purpose URL forwarder. The host
+application owns the HTTP server, TLS, caller authentication and deployment;
+Diszig maps an already-authenticated request fragment onto one explicitly
+configured `rest.Client`.
+
+This is the approved P19.2 scope: single service token, fixed Discord origin,
+bot-auth routes only. Multi-tenant credential brokerage and caller-token
+pass-through are not supported.
+
+## Shape
+
+```zig
+const proxy = diszig.rest.proxy;
+
+var handler = try proxy.Handler.init(&rest_owner, .{});
+
+const response = try handler.handle(.{
+    .method = .GET,
+    .target = "/api/v10/users/1",
+    .headers = &.{},
+    .body = "",
+});
+defer response.deinit();
+// The handler owns no state and needs no deinit; rest_owner must outlive it.
+```
+
+`proxyRequests(&rest_owner, options)` returns the same handler. The host passes
+only an authenticated caller's request; the handler never authenticates a user.
+
+## Enforced boundaries
+
+- Origin-form targets under `/api/v10` only. Absolute URLs, authority form,
+  `CONNECT`, fragments, controls, traversal, double-encoding and non-v10
+  prefixes are rejected before any upstream request.
+- Header allowlist: `content-type`, `accept`, optional
+  `x-audit-log-reason`. Inbound `Authorization`/`Proxy-Authorization`, cookies,
+  framing and hop-by-hop headers are rejected or dropped.
+- Token-bearing classes are rejected in this slice: `/webhooks`, `/oauth2`,
+  `/interactions` and `/applications/*/activity-instances*`.
+- Explicit bounds: target (2 KiB), headers (32 / 8 KiB), body (1 MiB), response
+  (1 MiB), all lowerable but never above the hard ceilings.
+- One REST owner and its existing admission/scheduler. No second limiter, no
+  retries. 429 keeps status and a validated `Retry-After`; deadline maps to 504;
+  transport failures map to a sanitized 502; 204/304 never gain a body.
+- Bodies are buffered within the limits; streaming parity is not claimed.
+
+## Deployment restriction
+
+Direct clients and proxied clients that use the same token must share one REST
+owner/scheduler. If they do not, the host must provide equivalent token-global
+coordination; the handler does not create cross-process coordination. A lost or
+uncertain owner fails closed rather than falling back to direct HTTP.
+
+## Unsupported modes
+
+Caller-token pass-through, multi-tenant isolation, OAuth2 token exchange,
+webhook/interaction-token proxying, arbitrary origins and automatic listeners
+are explicit exclusions. Attempting them is rejected or unsupported rather
+than silently elevated.
+
+## Verification
+
+The loopback fixture covers safe GET/write, audit reason, 429 `Retry-After`,
+timeout 504, and negative targets/headers/routes with zero upstream requests.
+No live Discord call is made. See
+`.local/externalplans/diszig-p19/DECISION-APPROVED.md` for the scope decision.

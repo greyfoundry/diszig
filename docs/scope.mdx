@@ -195,13 +195,14 @@ libraries rather than a broker or hosted proxy. A bot can use REST without a
 Gateway session, handle signed HTTP interactions without a Gateway, or run
 sharding ownership without a hosted coordination service.
 
-No arbitrary-URL forwarding proxy is implemented or planned by default: it
-would require an explicit tenant/authentication model, a fixed Discord origin,
-shared rate-limit scheduling, bounded forwarding and a token-ownership story.
-Without that approved scope, a proxy would be a security and abuse boundary the
-SDK cannot promise, so the capability is classified as not shipped rather than
-stubbed. Applications that need a proxy must build one around the REST package
-and keep those invariants themselves.
+`diszig.rest.proxy` ships an optional host-integrated handler rather than a
+listener or hosted broker. The application owns the HTTP server, TLS, caller
+authentication and deployment; the handler maps an already-authenticated request
+onto one explicitly configured REST owner. It enforces a fixed Discord origin,
+bot-auth route classes only, header/route allowlists, bounded bodies and the
+existing REST scheduler. It is not an arbitrary-URL forwarder and has no
+multi-tenant or caller-token mode; those would need a new reviewed decision.
+See [REST proxy handler](/proxy) for the contract and exclusions.
 
 The core exports (`protocol`, `rest`, `gateway`, `sharding`, `interactions`,
 `client`, `builders`, `voice`) are independently importable; the client facade
