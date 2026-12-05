@@ -1,153 +1,157 @@
-# Interactions
+---
+title: 'Interactions'
+description: 'Define commands, verify signed requests and answer interactions.'
+---
 
-`interactions.commands` models application command definitions and permission
-payloads for the v10 baseline. It validates before serialization and does not
-register anything by itself; HTTP registration belongs to the REST endpoint
-batches.
+Interactions cover slash commands, buttons, selects, modals and autocomplete.
+Diszig gives you builders for command definitions and responses, a verifier for
+Discord's signed HTTP requests, and a lifecycle tracker that enforces
+acknowledgement and token deadlines.
 
-## Commands
+## Define a command
 
-`Command` covers `CHAT_INPUT`, `USER`, `MESSAGE` and `PRIMARY_ENTRY_POINT`.
-Chat input and primary-entry names must be 1-32 characters using Discord's
-lowercase rule; user and message commands may use mixed case and spaces.
-Descriptions are 1-100 characters for chat-like commands and must be empty for
-user/message commands. A chat input accepts up to 25 options; the other types
-reject options. `handler` is accepted only for primary-entry commands and is
-optional, matching the documented structure.
+`diszig.interactions.Command` validates names, descriptions, options,
+localizations and permission fields before serializing. It does not register
+anything by itself.
 
-Localization dictionaries are typed slices of `Localization`; keys must be one
-of the documented locale tags, values follow the same restrictions as the base
-field, and duplicate locales are rejected.
+```zig
+pub fn defineCommand() !void {
+    var buffer: [4096]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+
+    const command = diszig.interactions.Command{
+        .name = "ping",
+        .description = "Check that the bot is online",
+    };
+    try command.writeJson(&writer);
+
+    std.debug.print("{s}\n", .{writer.buffered()});
+}
+```
+
+Chat-input names are 1–32 characters and use Discord's lowercase rule.
+Descriptions are 1–100 characters. User and message commands may use mixed case
+and spaces but must have an empty description.
+
+Register the serialized object with the application-command REST endpoints. A
+command definition is local data until you call Discord.
 
 ## Options
 
-Every documented option type is represented. Validation enforces:
+Every documented option type is represented. Validation rejects structures
+Discord would reject:
 
 - Subcommand groups exist only at the root and contain only subcommands.
-  Subcommands contain only parameters, so deeper nesting is rejected.
-- Required parameters are listed before optional ones, names are unique among
-  siblings, and subcommands cannot mix with parameters in the same array.
-- Choices are limited to string/integer/number options, capped at 25, their
-  value type must match the option, and `autocomplete: true` cannot be combined
-  with choices.
-- String lengths are 0-6000/1-6000, integer and number ranges use the documented
-  53-bit limits, `channel_types` is channel-only with known channel type values,
-  and `file_types` is attachment-only with at most 10 documented filters.
-- Fields that do not apply to an option type are rejected instead of silently
-  dropped.
+  Subcommands contain parameters, not further groups.
+- Required options come before optional ones; sibling names are unique.
+- Choices are limited to string, integer and number options, at most 25, and
+  cannot be combined with autocomplete.
+- String, integer and number ranges use Discord's documented limits.
+- Fields that do not apply to an option type are rejected, not ignored.
 
-Zig's standard library has no Unicode category tables, so non-ASCII command
-names are accepted if they are valid UTF-8; the letter/digit category itself is
-not verified locally. ASCII names are checked against the documented lowercase,
-digit, hyphen and underscore rule.
+Non-ASCII command names are accepted when they are valid UTF-8. Zig's standard
+library has no Unicode category tables, so the letter/digit category is not
+checked locally; ASCII names are checked against the documented rule.
 
-## Command sync preview
+## Localization, contexts and permissions
 
-`interactions.sync.diff` compares desired commands with the current list by
-`(type, name)` and writes `create`, `update`, `unchanged` and optional `remove`
-changes into a caller buffer. It performs no network write. Comparison uses
-documented wire fields only: the local `handler` is ignored, localizations and
-integration/context sets are order-insensitive, and option order is significant
-because Discord displays it.
-
-Pruning is opt-in. With `prune = false`, existing commands missing from the
-desired list are untouched, so externally managed commands survive. A small
-output buffer returns `error.PreviewTooSmall` instead of truncating the plan.
-Applying the plan is a separate, explicitly authorized step.
-
-## Contexts and permissions
+Name and description localizations are typed slices of `Localization`. Keys must
+be documented locale tags, values follow the same length rules as the base field,
+and duplicate locales are rejected.
 
 `integration_types` and `contexts` model installation and interaction contexts.
-`PRIVATE_CHANNEL` is refused unless `USER_INSTALL` is explicitly included,
-because the documented default comes from application configuration that this
-builder cannot see. Local permission computation is not performed.
+`PRIVATE_CHANNEL` is rejected unless `USER_INSTALL` is also present, because the
+documented default depends on application configuration the builder cannot see.
 
-`CommandPermission` (role/user/channel allow or deny), `PermissionsPayload` for
-the bulk-overwrite body and `GuildPermissions` for fetched records enforce the
-100-entry cap and unique `(id, type)` pairs. `default_member_permissions` is a
-`Permissions` bit set serialized as a decimal string.
+`default_member_permissions` is a permission bit set serialized as a decimal
+string. `CommandPermission` (role, user or channel allow/deny),
+`PermissionsPayload` and `GuildPermissions` enforce the 100-entry cap and unique
+`(id, type)` pairs. The builder does not check whether your bot actually has
+those permissions.
 
-## Status
+## Preview a command sync
 
-Definitions, validation, localization, contexts and permission payloads are
-implemented and unit-tested. Command registration endpoints, response
-lifecycle, autocomplete responses and submitted-value routing are later
-batches.
+`interactions.sync.diff` compares the commands you want with the current list by
+`(type, name)` and writes `create`, `update`, `unchanged` and optional `remove`
+entries into a caller buffer. It performs no network write.
 
-## Response lifecycle
+Pruning is opt-in. With `prune = false`, commands missing from your desired list
+are left alone. A small output buffer fails with `error.PreviewTooSmall` rather
+than truncating the plan. Applying the plan is a separate REST step that you
+must authorize.
 
-`interactions.lifecycle` tracks one interaction using injected monotonic
-milliseconds. The documented callback types are modelled (PONG, message, deferred
-message, deferred update, update, autocomplete result, modal, deprecated premium
-required and launch activity). A tracker accepts exactly one initial
-acknowledgement within the 3-second deadline; a second call returns
-`error.AlreadyAcknowledged` and a late call returns `error.DeadlineExceeded`.
+## Verify an HTTP interaction
 
-The 15-minute token lifetime is measured from the interaction's creation time.
-Editing, deleting and followups fail with `error.TokenExpired` after it. Update
-callbacks are limited to component and modal-submit interactions and cannot be
-ephemeral; deferred ephemeral replies keep their visibility, and an attempted
-visibility change returns `error.EphemeralMismatch`. Modal, pong and
-autocomplete acknowledgements cannot be edited as messages.
+Discord signs interaction requests with Ed25519. Verify the signature over the
+exact timestamp and raw body before parsing JSON.
 
-`Response` validates which callback can answer which interaction type and the
-documented data form (none, message, autocomplete choices or modal). Message and
-modal payload content is validated by the builders; the lifecycle never sends a
-response or changes developer intent on its own.
+`interactions.http.Verifier` holds the application's public key. Header shapes
+and body size are bounded, and failures return explicit errors without invoking
+a handler or including the key or body in the error. `classify` turns a verified
+body into an interaction type, and `dispatch` returns the PONG body for a PING
+without calling your handler.
 
+Discord does not publish a replay window. The default performs no freshness
+check. If you want one, set `max_timestamp_skew_ms`; stale requests then fail
+with `error.StaleTimestamp`.
 
-## Option accessors
+## Acknowledge an interaction
+
+Discord requires an initial response within 3 seconds. `lifecycle.Tracker` uses
+an injected clock and enforces the callback rules.
+
+```zig
+pub fn acknowledge(now_ms: u64) !void {
+    var tracker = diszig.interactions.lifecycle.Tracker.init(.application_command, now_ms);
+    try tracker.acknowledge(.channel_message, .ephemeral, now_ms);
+    try tracker.editOriginal(now_ms + 1_000, null);
+}
+```
+
+- A second acknowledgement returns `error.AlreadyAcknowledged`.
+- A late acknowledgement returns `error.DeadlineExceeded`.
+- The interaction token is valid for 15 minutes from creation. Editing,
+  deleting and followups return `error.TokenExpired` after that.
+- Update callbacks are limited to component and modal-submit interactions and
+  cannot be ephemeral.
+- Modal, pong and autocomplete acknowledgements cannot be edited as messages.
+
+The tracker never sends a response. Serialize the callback body and send it
+through the interaction REST endpoint or your HTTP response.
+
+## Read submitted options
 
 `interactions.Arguments` is a zero-allocation view over an interaction `data`
-object. `subcommandGroup()` and `subcommand()` walk the documented
-`type = 2`/`type = 1` chain, `options()` returns the active scope, and
-`string`/`integer`/`boolean`/`number` read typed option values. `focused()`
-returns the focused autocomplete option, and `resolved(kind, id)` reads
-`data.resolved.users|members|roles|channels|attachments` without copying.
+object.
+
+- `subcommandGroup()` and `subcommand()` walk the documented chain.
+- `options()` returns the active scope.
+- `string`, `integer`, `boolean` and `number` read typed values.
+- `focused()` returns the focused autocomplete option.
+- `resolved(kind, id)` reads resolved users, members, roles, channels and
+  attachments without copying.
 
 `commandName`, `customId` and `componentValues` cover the common command,
 component and modal fields. Returned slices borrow the parsed JSON; keep the
-parse alive while you use them. Nothing is coerced: a string option read as an
-integer returns null instead of parsing.
-
-## Signed HTTP delivery
-
-`interactions.http` implements Discord's signed-webhook verification without
-requiring a server. `Verifier` holds the application's Ed25519 public key and
-verifies `X-Signature-Ed25519` over the exact bytes of
-`X-Signature-Timestamp ++ raw body` before any JSON parsing. Header shapes are
-bounded (128 hex signature characters, 32 timestamp characters, digits only) and
-the body has a configurable 1 MiB default limit. Failures return explicit
-errors and never invoke a callback or include the key or body in the error.
-
-Discord does not publish a replay window. The default therefore performs no
-freshness check; callers that want one set `max_timestamp_skew_ms` and stale
-requests fail with `error.StaleTimestamp`. Do not describe that optional policy
-as an upstream guarantee.
-
-`classify` parses an already-verified body into an interaction type and rejects
-unknown types. `dispatch` is a minimal hosting adapter: PING returns the
-documented PONG body without calling the handler, other verified interactions
-are delegated to the caller's callback with the original body. xamples/http_interactions.zig shows the verified-body path; it does not
-contain a server or a signing key.
-
+parse alive while you use them. A string value read as an integer returns null
+instead of being coerced.
 
 ## Application webhook events
 
-`interactions.webhook_events` covers Discord-to-app outreach events, separate
-from incoming webhook execution and interaction callbacks. `parse` accepts only
-version 1, keeps the exact event type string, validates the ISO8601 timestamp and
-retains unknown `data` as a JSON value. PING envelopes must not carry an event.
-Unknown event type strings are preserved with `kind = null` and a bounded raw
-policy instead of being treated as generic bot events.
+`interactions.webhook_events` handles Discord-to-application events, which are
+separate from incoming webhook execution and interaction callbacks. `parse`
+accepts only version 1, validates the timestamp and retains unknown `data`.
 
-`accept` uses the same Ed25519 verification as interactions before parsing and
-returns the documented `204` with an empty body. It does not invoke user
-handlers, so application work cannot delay the acknowledgement; queue the returned
-`Accepted` value in a bounded worker. Deduper is a caller-sized ring of
-delivery fingerprints for retry handling; record the key after queueing.
+`accept` verifies the signature, returns the documented empty 204 and does not
+run user handlers. Queue the returned event in bounded work so application code
+cannot delay the acknowledgement. A caller-sized deduper handles retries.
 
-Event gates are explicit: Quest enrollment is currently unavailable, lobby and
-game direct-message events require the Social SDK product, and unknown types are
-gated as raw. They are never silently downgraded to ordinary bot events.
+Some event types are gated by Discord products or availability. Unknown types
+are preserved as raw and are never treated as ordinary bot events.
 
+## Next steps
+
+- [Builders](/builders): components, modals, embeds and allowed mentions.
+- [REST guide](/guides/rest): register commands and send followups.
+- `examples/commands.zig` and `examples/http_interactions.zig`: compiled
+  offline examples.

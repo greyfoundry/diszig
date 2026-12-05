@@ -1,17 +1,25 @@
 ---
-title: 'Templates REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Guild templates REST API'
+description: 'List and manage guild templates and create a guild from a public template.'
 ---
 
-All 6 reviewed **templates** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Templates capture a guild's structure so it can be reused. These routes list and manage templates and create a new guild from a public one. They use the client's bot token except where noted.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/templates/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/templates/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/templates` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/templates/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/templates` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/guilds/{}/templates/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `list` | `GET` | `/guilds/{}/templates` | List a guild's templates. |
+| `create` | `POST` | `/guilds/{}/templates` | Create a template for a guild. |
+| `patch` | `PATCH` | `/guilds/{guild_id}/templates/{code}` | Update a template. |
+| `sync` | `PUT` | `/guilds/{guild_id}/templates/{code}` | Sync a template to the guild's current state. |
+| `delete` | `DELETE` | `/guilds/{guild_id}/templates/{code}` | Delete a template. |
+| `getPublic` | `GET` | `/guilds/templates/{}` | Fetch a public template. |
+| `createGuildFromTemplate` | `POST` | `/guilds/templates/{}` | Create a guild from a public template. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- Template codes are opaque path segments, not snowflakes.
+- `GET /guilds/templates/{}` is public and needs no credential.
+- `POST /guilds/templates/{}` creates a guild, so it is not replayed after an ambiguous failure.
+- `PUT /guilds/{}/templates/{}` syncs the template with the guild's current state.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

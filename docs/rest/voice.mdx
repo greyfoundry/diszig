@@ -1,16 +1,22 @@
 ---
-title: 'Voice REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Voice states REST API'
+description: 'Read and update guild voice states and list voice regions.'
 ---
 
-All 5 reviewed **voice** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Voice states describe a user's current voice connection in a guild. These routes read and update them and list the regions a guild can use. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/guilds/{}/voice-states/@me` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/voice-states/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/voice/regions` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/voice-states/@me` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/voice-states/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getOwnState` | `GET` | `/guilds/{}/voice-states/@me` | Fetch the bot's voice state. |
+| `getUserState` | `GET` | `/guilds/{guild_id}/voice-states/{user_id}` | Fetch another user's voice state. |
+| `updateOwnState` | `PATCH` | `/guilds/{}/voice-states/@me` | Update the bot's voice state. |
+| `updateUserState` | `PATCH` | `/guilds/{guild_id}/voice-states/{user_id}` | Update another user's voice state. |
+| `getRegions` | `GET` | `/voice/regions` | List available voice regions. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- `@me` is a literal segment and refers to the bot.
+- The update routes send the JSON body you provide, such as a channel id.
+- `GET /voice/regions` is global and not tied to a guild.
+
+See the [voice guide](/voice) for voice connections and the [REST guide](/guides/rest) for transport behavior. Discord reference: [Voice](https://discord.com/developers/docs/resources/voice).

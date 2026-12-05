@@ -1,16 +1,16 @@
 ---
-title: 'Gateway transport'
+title: 'Gateway'
+description: 'Connect to Discord, identify, heartbeat, resume and handle events.'
 ---
 
-The Gateway transport is the WebSocket boundary only. It opens one connection,
-reassembles frames, applies transport compression and returns gateway payloads
-in order. It does not identify, heartbeat, resume, dispatch or shard yet; those
-are separate packages. Do not describe Diszig as having a Gateway client until
-they land.
+The Gateway is Discord's WebSocket for real-time events. Diszig provides a
+transport, a session state machine and a typed event decoder. The client facade
+wires them together; you can also use the layers directly.
 
 ## Connecting
 
-`diszig.gateway.Connection.connect` takes an explicit `ws://` or `wss://` URL:
+`diszig.gateway.Connection.connect` opens one WebSocket and returns complete
+Gateway payloads. It does not identify or dispatch by itself.
 
 ```zig
 const url = try diszig.gateway.Url.parse("wss://gateway.discord.gg/?v=10&encoding=json");
@@ -23,230 +23,179 @@ var connection = try diszig.gateway.Connection.connect(allocator, io, .{
 defer connection.deinit();
 ```
 
-The caller owns the query string, so the API version and encoding are explicit.
-`compress=zlib-stream` is added by the caller together with
-`Options.compression`. `ws` is accepted for local fixtures; production Gateway
-URLs are `wss`.
+The URL owns the API version and encoding query. Production URLs use `wss`;
+`ws` is accepted for local fixtures. When `ca_bundle` is null, the vendored
+client scans the system trust store and verifies the host name.
 
-`Options.ca_bundle` is optional. When it is null the vendored client scans the
-system trust store and verifies the host name; tests pass a local CA bundle.
+For most bots, use `diszig.client.Client` instead. It calls `Session.connect`,
+sends Identify, starts the heartbeat and returns typed events. See [First
+bot](/guides/first-bot).
 
-## Framing
+## Framing and compression
 
-The client framing is vendored from the pinned
-[websocket.zig fork](https://tangled.org/zzstoatzz.io/websocket.zig); see
-`third_party/websocket/VENDOR.md` for the exact revision and the local
-modifications. Diszig does not implement a second frame parser.
+The WebSocket framing is a pinned fork of `websocket.zig`; Diszig does not
+implement a second frame parser.
 
 - Fragmented data frames are reassembled before `next` returns.
-- Control frames are limited to 125 bytes. Pings are answered transparently and
-  never surface to the caller. Pongs are ignored.
-- Two frames coalesced into one TCP read still yield two messages.
-- A close frame is returned as `Message{ .kind = .close }` with the received
-  code and reason.
-- A socket that closes mid-frame surfaces an error; `next` never returns a
-  partial payload.
+- Control frames are limited to 125 bytes. Pings are answered transparently;
+  pongs are ignored.
+- A close frame becomes `Message{ .kind = .close }` with its code and reason.
+- A socket that closes mid-frame returns an error, never a partial payload.
 
-`next` blocks until a complete payload or a close/error. Cancel a blocked read by
-closing the connection from another owner; the shutdown unblocks the reader.
-`Session.connect` bounds the initial Hello wait with a watchdog that closes the
-socket at the handshake deadline. A positive `SO_RCVTIMEO` is deliberately not
-used: Zig 0.17's Linux `Io` treats `EAGAIN` from a timed-out socket as a
-programmer bug before the WebSocket client can map it to a timeout.
+`zlib-stream` compression uses one zlib context per connection. Discord ends
+each payload with the `Z_SYNC_FLUSH` marker `00 00 ff ff`, and the next payload
+continues the same stream. Diszig links zlib 1.3.2 for incremental inflate.
 
-## Transport compression
-
-`zlib-stream` is one zlib context per connection, shared by every payload.
-Discord terminates each payload with the four-byte `Z_SYNC_FLUSH` marker
-`00 00 ff ff`, and the next payload continues the same stream, so
-back-references can reach earlier payloads.
-
-Zig's `std.compress.flate.Decompress` cannot be paused between input chunks, so
-Diszig links zlib 1.3.2 (pinned in `build.zig.zon`) and uses its incremental
-inflate interface. This does not reimplement a codec.
-
-`Options.compression` is explicit:
-
-| Value | Behaviour |
+| `Options.compression` | Behavior |
 | --- | --- |
-| `.none` | No transport compression. |
-| `.zlib_stream` | Shared zlib context, bounded expansion. |
-| `.zstd_stream` | Documented by Discord, not implemented; returns `error.UnsupportedCompression`. |
+| `.none` | No transport compression |
+| `.zlib_stream` | Shared zlib context with a hard expansion bound |
+| `.zstd_stream` | Documented by Discord, not implemented; returns `error.UnsupportedCompression` |
 
-`max_message_bytes` bounds both the decompressed payload and the compressed
-bytes accumulated between two markers. A compressed expansion over the bound
-fails with `error.MessageTooLarge`, poisons the decoder and requires a new
-connection.
+`max_message_bytes` bounds both compressed input between markers and the
+decompressed payload. Exceeding it fails with `error.MessageTooLarge` and the
+connection must be replaced.
 
-## Bounds and ownership
+## Session lifecycle
 
-- `max_message_bytes` defaults to 16 MiB.
-- `read_buffer_bytes` must be less than or equal to `max_message_bytes`. The
-  client has a static read buffer, and a larger buffer would let an oversized
-  message bypass the message limit.
-- `Message.data` is borrowed and valid only until the next `next`, `close` or
-  `deinit` call.
-- `sendText` copies the payload into a private buffer, because the framing masks
-  outbound payloads in place. The copy is wiped after the write. Gateway send
-  payloads can contain the Identify token.
+`diszig.gateway.Session.connect` wraps the transport and waits for Hello. The
+session owns the heartbeat thread and the recovery state.
 
-## Session control
+- `parseHello` reads `heartbeat_interval` and rejects non-positive values.
+- `startHeartbeat` sends heartbeats on a separate thread.
+- `sendIdentify` and `sendResume` validate credentials and write JSON into a
+  scratch buffer that is wiped after sending.
+- `next` returns the next message and records READY, RESUMED and sequence state.
+- `nextDetailed` returns the message plus the parsed envelope so a dispatcher
+  does not parse it twice.
 
-`diszig.gateway.Session.connect` wraps the transport and requires Hello as the
-first payload:
+Heartbeats follow Discord's contract. Each heartbeat carries the last dispatch
+sequence. A server `HEARTBEAT` request is answered on the next tick. If the next
+deadline arrives without an ACK, the session reports `.zombie`, closes with code
+`4000`, and the caller must reconnect.
 
-- `parseHello` reads `heartbeat_interval` and rejects a non-positive value.
-- The first heartbeat is delayed by `heartbeat_interval * jitter`, where the
-  caller may supply a deterministic jitter in [0, 1) or let the session draw a
-  random value.
-- `parseEnvelope` reads only the top-level `op` and `s`; a large `d` is skipped
-  without building a value tree.
+## Recovery policy
 
-Heartbeats follow Discord's documented contract:
+Diszig classifies close codes and returns a decision instead of guessing.
 
-- `tick` sends `{"op":1,"d":<last sequence or null>}` when a deadline is due.
-- An ACK (op `11`) clears the outstanding heartbeat. A server heartbeat request
-  (op `1`) asks the next `tick` to send immediately.
-- If the next deadline arrives with no ACK, `tick` returns `.zombie`, the session
-  closes with code `4000`, and the caller must reconnect and resume (GW-03).
-- A delayed loop sends one heartbeat and reschedules a full interval later; it
-  does not emit a burst of missed beats.
+| Decision | Meaning |
+| --- | --- |
+| `.resume_session` | Reconnect to the resume URL and send Resume |
+| `.reidentify` | Start a new session and send Identify |
+| `.stop` | Normal closure; do not reconnect |
+| `.fatal` | Documented fatal code; never retry |
+| `.exhausted` | Identify or resume budget exhausted; stop |
 
-`startHeartbeat` runs the scheduler on a separate thread that only writes
-heartbeats. The caller's I/O owner keeps calling `next`, which consumes ACKs and
-server requests. User handlers must run on worker capacity (GW-04), never on
-either path. `stopHeartbeat` joins the thread; `deinit` calls it.
-
-Identify and Resume payloads are validated and built by
-`diszig.gateway.recovery.writeIdentify` / `writeResume`. Credentials and
-session IDs are restricted to token-safe characters so they cannot inject JSON;
-the session wipes its scratch buffer after sending. `sendIdentify` and
-`sendResume` never retain the token.
-
-`Session.next` captures a READY payload into `recovery.state` (session ID,
-`resume_gateway_url`, last sequence) and a RESUMED payload resets the backoff.
-It also updates `recovery` for:
-
-- **Close**: documented 4000-4014 codes are classified. 4004, 4010-4014 are
-  fatal and never loop. 4007 and 4009 require a new Identify. Normal 1000/1001
-  closures stop. Abnormal loss and unknown 4xxx codes are resumable but bounded.
-- **Invalid Session (op 9)**: `d: true` resumes when possible; `d: false` clears
-  the session and Identifies.
-- **Reconnect (op 7)**: resumes when possible, otherwise Identifies.
-- **Transport loss without a close frame**: `onTransportLost` treats it as an
-  abnormal, resumable closure.
+The policy handles close codes, opcode 7 (Reconnect), opcode 9 (Invalid
+Session) and transport loss. `4004` and `4010`–`4014` are fatal. `4003`,
+`4005`, `4007` and `4009` require a new Identify. Abnormal loss and unknown
+`4xxx` codes may resume within the budget.
 
 Identify and resume allowances are separate fixed-window budgets. Identify
-defaults to Discord's documented 1000 per 24 hours; the resume budget is a
-Diszig loop guard. Backoff is exponential from 1 s to 60 s with a bounded attempt
-count. When either budget or the attempt count is exhausted the decision is
-`.exhausted`, and the caller stops. The automatic reconnect loop, dispatch and
-sharding are not implemented; the caller drives the delay and reconnect.
+defaults to Discord's 1000 per 24 hours. Backoff is exponential from 1 second to
+60 seconds with a bounded attempt count. When a budget or attempt count is
+exhausted, the decision is `.exhausted`.
+
+Diszig does not run an automatic reconnect loop. The client facade returns
+`error.ReconnectRequired`; your application decides whether to reconnect, how
+long to wait and when to stop. Fatal codes and exhausted budgets must not be
+retried.
 
 ## Dispatch and backpressure
 
-`diszig.gateway.dispatch.Queue` is a fixed-capacity FIFO for one shard:
+`diszig.gateway.dispatch.Queue` is a fixed-capacity FIFO for one shard.
 
-- `tryPush` copies the name, sequence and payload; the transport buffer is not
-  retained.
-- `pop` returns a borrowed event valid until `release` or slot reuse. Call
-  `Event.copy` to retain it past the callback.
-- A full queue returns `error.QueueFull` and increments `droppedCount`. It never
-  grows, blocks the reader or delays a heartbeat.
-- One consumer per queue preserves order. Multiple consumers on one queue break
-  that guarantee.
+- `tryPush` copies the event name, sequence and payload.
+- A full queue returns `error.QueueFull` and increments `droppedCount`; it does
+  not grow or block the reader.
+- One consumer preserves order. Multiple consumers on one queue do not.
 - Resume replay can deliver a duplicate. The queue does not deduplicate; use
-  `sequence` when a handler must be idempotent.
+  `sequence` in handlers that must be idempotent.
 
-`Session.nextDetailed` returns the message plus the parsed envelope (name, op,
-sequence) so the caller can push a dispatch without re-parsing. Control frames
-(heartbeat ACK/request, close, reconnect, invalid session) are handled before
-the event is returned; they never wait for application callbacks.
+The client facade starts an optional worker when you call `run`. Without the
+worker, `pump` dispatches synchronously on the calling thread. Slow callbacks
+delay socket reads and heartbeat ACK processing, so keep handlers short.
 
-`diszig.gateway.events.decode` types READY (version, user, unavailable guilds, shard, partial application), RESUMED, the first channel batch
-(CHANNEL_CREATE, CHANNEL_UPDATE, CHANNEL_DELETE, CHANNEL_INFO and
-CHANNEL_PINS_UPDATE), APPLICATION_COMMAND_PERMISSIONS_UPDATE, the first guild
-batch (GUILD_CREATE, GUILD_UPDATE, GUILD_DELETE, GUILD_AUDIT_LOG_ENTRY_CREATE,
-GUILD_BAN_ADD, GUILD_BAN_REMOVE), the integration batch (INTEGRATION_CREATE,
-INTEGRATION_UPDATE, INTEGRATION_DELETE), INTERACTION_CREATE, the invite batch
-(INVITE_CREATE, INVITE_DELETE), the member batch (GUILD_MEMBER_ADD,
-GUILD_MEMBER_UPDATE, GUILD_MEMBER_REMOVE, GUILD_MEMBERS_CHUNK), the message
-batch (MESSAGE_CREATE, MESSAGE_UPDATE, MESSAGE_DELETE, MESSAGE_DELETE_BULK) and
-the role batch (GUILD_ROLE_CREATE, GUILD_ROLE_UPDATE, GUILD_ROLE_DELETE), the thread batch (THREAD_CREATE, THREAD_UPDATE, THREAD_DELETE, THREAD_LIST_SYNC, THREAD_MEMBER_UPDATE, THREAD_MEMBERS_UPDATE), the reaction batch (MESSAGE_REACTION_ADD, MESSAGE_REACTION_REMOVE, MESSAGE_REACTION_REMOVE_ALL, MESSAGE_REACTION_REMOVE_EMOJI), the poll vote batch (MESSAGE_POLL_VOTE_ADD, MESSAGE_POLL_VOTE_REMOVE), the user batch (PRESENCE_UPDATE, TYPING_START, USER_UPDATE), WEBHOOKS_UPDATE, the scheduled-event batch (GUILD_SCHEDULED_EVENT_CREATE/UPDATE/DELETE/USER_ADD/USER_REMOVE), the soundboard batch (sound create/update/delete, sounds update, SOUNDBOARD_SOUNDS) the auto-moderation batch (rule create/update/delete and action execution) the monetization batch (entitlement and subscription create/update/delete) the voice-related batch (stage instance create/update/delete, voice channel status/start-time updates, voice channel effect send, voice state update, voice server update) and the guild-updates batch (GUILD_EMOJIS_UPDATE, GUILD_STICKERS_UPDATE, GUILD_INTEGRATIONS_UPDATE).
-Every other event is `.raw` with the original gateway envelope; EVENT-* packages
-add typed payloads.
+## Typed events
 
-Typed channel payloads use `Presence` for nullable fields: an omitted update
-field is absent and does not clear it, while an explicit null is a clear.
-Unknown channel and overwrite enum values are retained in `InboundEnum`; unknown
-JSON fields are ignored. The batch-1 channel model covers identity and type,
-guild, name/topic, position, permission overwrites, pin timestamp, voice limits,
-flags and thread counts; MODEL-CHANNELS-* extends the full resource. Typed
-slices borrow the per-callback arena.
+`diszig.gateway.events.decode` returns a typed union for supported events and
+`.raw` for everything else. Raw events keep the complete Gateway envelope.
 
-INTERACTION_CREATE types the envelope: id, application, type, guild/channel,
-member or DM user, permissions, locale, context and attachment limit. `token` is
-a continuation secret retained only in the callback arena; it must not be logged
-or stored. Interaction `data`, `message`, `entitlements` and authorizing owners
-are action-specific and remain raw JSON in this batch; MODEL-INTERACTIONS-*
-types them.
+Typed families currently include:
 
-Member events (GUILD_MEMBER_ADD/UPDATE/REMOVE and GUILD_MEMBERS_CHUNK) use the
-shared member model: user, nick/avatar/banner, roles, joined_at, premium_since,
-deaf/mute/flags, pending, permissions and timeout. The add/update payloads are
-flat member fields plus `guild_id`, which the decoder parses separately. Chunk
-presences remain raw for this batch.
+- READY and RESUMED
+- guild, channel, role, member, invite and thread events
+- message create/update/delete and bulk delete
+- reactions and poll votes
+- interactions
+- scheduled events, soundboard, auto-moderation and monetization events
+- voice state, voice server and voice channel updates
+- presence, typing and user updates
+- webhook and integration updates
 
-Message events share a batch-1 `Message` model. `MESSAGE_UPDATE` is a partial
-message: `Presence` fields distinguish an omitted update from an explicit null.
-Attachments are typed; embeds, components, reactions, references, polls and
-interaction data remain raw. `MESSAGE_DELETE` and `MESSAGE_DELETE_BULK` are
-separate typed payloads.
+Typed payloads use `Presence` for nullable fields: an omitted update field is
+absent and leaves the value alone; an explicit null clears it. Unknown enum
+values are retained as inbound values instead of failing the payload. Unknown
+JSON fields are ignored.
 
-## Send operations and intents
+Interaction tokens and voice server tokens are credentials. They are scoped to
+the callback arena and must not be logged or retained.
 
-`diszig.intents` mirrors the documented bit table. `validate` rejects
-undocumented bits, and `isPrivileged` covers `GUILD_MEMBERS`,
-`GUILD_PRESENCES` and `MESSAGE_CONTENT`. `writeIdentify` refuses a privileged
-bit unless the caller sets `allow_privileged`, which is an explicit confirmation
-that the intent is enabled in the Developer Portal. A server rejection (close
-`4013`/`4014`) remains fatal in the recovery policy.
+## Intents
 
-`diszig.gateway.send` builds every documented send payload:
+`diszig.intents` mirrors Discord's bit table. `validate` rejects undocumented
+bits, and `isPrivileged` covers `GUILD_MEMBERS`, `GUILD_PRESENCES` and
+`MESSAGE_CONTENT`.
 
-- Identify and Resume (re-exported from `recovery.zig`) and Heartbeat.
-- Request Guild Members: exactly one of `query` or `user_ids`; query at most
-  100 bytes; limit at most 100 for a prefix and 1000 overall; at most 100 user
-  IDs; nonce at most 32 bytes and JSON-safe.
-- Request Soundboard Sounds: 1-100 guild IDs.
-- Request Channel Info: `status` and/or `voice_start_time`, no duplicates.
-- Update Voice State: `channel_id: null` disconnects.
-- Update Presence: status, `since`, `afk` and up to 10 activities with escaped
-  name/url/state/details text.
+Privileged intents require both:
 
-Every builder writes into a caller-owned buffer. `Session.sendText` copies the
-payload, lets the framing mask the copy and then wipes it.
+1. enabling the intent in the Discord Developer Portal, and
+2. setting `allow_privileged = true` on Identify.
+
+The second is an explicit confirmation, not a way to bypass Discord. A server
+rejection such as close code `4013` or `4014` remains fatal.
+
+## Sending Gateway commands
+
+`diszig.gateway.send` builds documented client-to-gateway payloads into a
+caller-owned buffer:
+
+| Builder | Purpose |
+| --- | --- |
+| `writeGuildMembers` | Request members by prefix or user ids |
+| `writeSoundboardSounds` | Request soundboard sounds for 1–100 guilds |
+| `writeChannelInfo` | Request channel status or voice start time |
+| `writeVoiceState` | Join, move or leave a voice channel |
+| `writePresence` | Update status, AFK state, `since` and activities |
+| `writeHeartbeat` | Send a heartbeat with the last sequence |
+| `identify` / `resume_session` | Re-exported Identify and Resume builders |
+
+Validation is strict. A guild-members query is at most 100 bytes, a prefix limit
+is at most 100, the overall limit is at most 1000, at most 100 user ids are
+accepted, and the nonce is at most 32 bytes and JSON-safe. Presence carries at
+most 10 activities with escaped text. Every builder writes into your buffer and
+returns the written slice; nothing is sent by the builder itself.
 
 `SendLimiter` enforces Discord's 120 events per connection per 60 seconds.
-Non-critical sends return `error.RateLimited` with `retryAfterMs`; heartbeat,
-Identify and Resume are critical and are counted but never blocked. A
+Heartbeat, Identify and Resume are critical: they are counted but never blocked.
+Non-critical sends return `error.RateLimited` with `retryAfterMs`. A
 `RATE_LIMITED` dispatch is parsed by `send.parseRateLimited` into the offending
-opcode, retry delay and metadata (guild ID, nonce). It is deliberately a
-different type from an HTTP 429: only the named operation should be postponed,
-and there is no HTTP status or global flag.
+opcode, retry delay and metadata such as guild id and nonce. This is not an HTTP
+429; only the named operation should be postponed.
 
-## Not implemented yet
+## Ownership and limits
 
-Automatic reconnect orchestration, typed event payloads beyond READY/RESUMED,
-worker pools, sharding and the client facade. None of those are claimed by this
-page.
+- `Message.data` is borrowed until the next `next`, `close` or `deinit`.
+- Event data passed to a callback is borrowed for that callback. Copy fields you
+  need to retain.
+- `sendText` copies the payload because framing masks it in place; the copy is
+  wiped after writing.
+- `max_message_bytes` defaults to 16 MiB. `read_buffer_bytes` cannot exceed it.
+- Non-critical sends are limited to 120 events per connection per 60 seconds.
+  Heartbeat, Identify and Resume are counted but not blocked.
 
-The voice batch also types VOICE_STATE_UPDATE and VOICE_SERVER_UPDATE.'n
-VOICE_STATE_UPDATE is delivered under the GUILD_VOICE_STATES intent. Its
-channel_id is explicitly null when the user disconnects, and guild_id is
-absent for direct-message calls; equest_to_speak_timestamp is nullable.
-VOICE_SERVER_UPDATE carries a voice connection token that must never be
-logged, plus a nullable endpoint. A null endpoint means the current allocation
-is gone: disconnect and wait for a new update instead of reconnecting to the
-stale host. Voice state updates are not cached by the client managers.
+## What is not automatic
 
+Diszig does not reconnect for you, load all members, cache every event or run a
+worker pool by default. It gives you the transport, recovery decision, typed
+events and bounded queue; your application owns the loop and the policy.

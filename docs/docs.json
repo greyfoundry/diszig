@@ -32,11 +32,16 @@
           "interactions",
           "builders",
           "oauth2",
+          "examples"
+        ]
+      },
+      {
+        "group": "Advanced",
+        "pages": [
           "sharding",
           "hybrid",
           "proxy",
-          "voice",
-          "examples"
+          "voice"
         ]
       },
       {

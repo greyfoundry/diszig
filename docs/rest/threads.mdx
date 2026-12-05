@@ -1,24 +1,31 @@
 ---
 title: 'Threads REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Create threads, manage thread members, and list or search archived threads.'
 ---
 
-All 13 reviewed **threads** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes create threads from a message or a channel, manage thread membership, and list active, archived, or searched threads. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/channels/{}/thread-members/@me` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/channels/{}/thread-members/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/thread-members` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/thread-members/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/threads/archived/private` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/threads/archived/public` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/threads/search` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/users/@me/threads/archived/private` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/threads/active` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/messages/{}/threads` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/threads` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/channels/{}/thread-members/@me` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/channels/{}/thread-members/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listMembers` | `GET` | `/channels/{}/thread-members` | List members of a thread. |
+| `getMember` | `GET` | `/channels/{channel_id}/thread-members/{user_id}` | Fetch one thread member. |
+| `join` | `PUT` | `/channels/{}/thread-members/@me` | Join a thread as the bot. |
+| `addMember` | `PUT` | `/channels/{channel_id}/thread-members/{user_id}` | Add a member to a thread. |
+| `removeSelf` | `DELETE` | `/channels/{}/thread-members/@me` | Leave a thread. |
+| `removeMember` | `DELETE` | `/channels/{channel_id}/thread-members/{user_id}` | Remove a member from a thread. |
+| `createFromMessage` | `POST` | `/channels/{channel_id}/messages/{message_id}/threads` | Create a thread from a message. |
+| `startThread` | `POST` | `/channels/{}/threads` | Start a thread without a message. |
+| `listArchived` | `GET` | `/channels/{}/threads/archived/public` | List archived public threads. |
+| `listArchived` | `GET` | `/channels/{}/threads/archived/private` | List archived private threads. |
+| `listMyArchived` | `GET` | `/channels/{}/users/@me/threads/archived/private` | List the bot's archived private threads. |
+| `searchThreads` | `GET` | `/channels/{}/threads/search` | Search threads in a channel. |
+| `getActiveGuildThreads` | `GET` | `/guilds/{}/threads/active` | List a guild's active threads. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The member list accepts `with_member`, `limit`, and `after`; the single-member read accepts `with_member`.
+- Archived thread lists accept `before` and `limit`, where `before` is an archive timestamp string rather than a snowflake.
+- Thread search accepts `name`, `slop`, `min_id`, `max_id`, `tag`, `tag_setting`, `archived`, `sort_by`, `sort_order`, `limit`, and `offset`.
+- `@me` targets the bot in the member routes.
+
+See the [REST guide](/guides/rest) for pagination and error handling.

@@ -1,17 +1,23 @@
 ---
 title: 'Pins REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'List, pin, and unpin channel messages using current and legacy routes.'
 ---
 
-All 6 reviewed **pins** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Pinned messages are exposed through two route spellings. The current routes use `/messages/pins`; the legacy routes use `/pins`. Both use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/channels/{}/messages/pins/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/channels/{}/pins/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/messages/pins` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/pins` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/channels/{}/messages/pins/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/channels/{}/pins/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getPins` | `GET` | `/channels/{}/messages/pins` | List pinned messages (current route). |
+| `pin` | `PUT` | `/channels/{channel_id}/messages/pins/{message_id}` | Pin a message (current route). |
+| `unpin` | `DELETE` | `/channels/{channel_id}/messages/pins/{message_id}` | Unpin a message (current route). |
+| `getPins` | `GET` | `/channels/{}/pins` | List pinned messages (legacy route). |
+| `pin` | `PUT` | `/channels/{channel_id}/pins/{message_id}` | Pin a message (legacy route). |
+| `unpin` | `DELETE` | `/channels/{channel_id}/pins/{message_id}` | Unpin a message (legacy route). |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The current list accepts `before` and `limit`.
+- The legacy list does not accept `before` or `limit`; passing either returns an error instead of being ignored.
+- Pinning and unpinning are idempotent, so the wrapper can repeat them safely.
+
+See the [REST guide](/guides/rest) for error handling and retries.

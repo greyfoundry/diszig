@@ -23,10 +23,15 @@ retained event bytes are configured once and never grow at runtime.
 
 ## Overload
 
-- The current client facade runs user callbacks on the caller's pump thread.
-  Slow callbacks delay socket reads and heartbeat-acknowledgement processing.
-- The separate dispatch queue is bounded and reports `QueueFull`; using
-  `Client.pump` does not automatically route callbacks through that queue.
+- `Client.run` starts a bounded dispatch worker. Handlers run on that worker, do
+  not block heartbeat sending, and a full queue reports `.overloaded` instead of
+  growing.
+- Direct `Client.pump` without `startDispatch` dispatches synchronously on the
+  calling thread. Slow handlers then delay socket reads and heartbeat
+  acknowledgement processing.
+- The standalone dispatch queue is bounded and reports `QueueFull`; using
+  `Client.pump` does not automatically route callbacks through it unless the
+  worker is running.
 - REST admission is applied by the REST client: learned buckets, global pause and
   a bounded pending queue feed `send`, while `sendRetry` also honours server
   retry waits. The retry helper alone is not a scheduler. Direct clients that
@@ -46,26 +51,17 @@ Shutdown order is fixed: stop accepting work, wake waiters, close the transport,
 join owned work, then release memory. `deinit` is called once after work has
 stopped. No background service is left running.
 
-## Soak coverage
+## Testing
 
-`zig build test` runs deterministic soak loops for:
-
-- repeated client dispatch with a bounded event count and leak checking;
-- dispatch queue saturation and drain;
-- coordinator restart and partition (`CoordinatorLost`);
-- global 429 pause and expiry;
-- Identify budget exhaustion and reset;
-- ambiguous-write ledger overflow, which fails closed until the coordinator is
-  replaced and reconciled;
-- IPC mailbox saturation and drain.
-
-These loops use logical time and fixed iteration counts. They do not open
-sockets, sleep, flood Discord or claim throughput.
+`zig build test` includes deterministic loops for dispatch saturation, queue
+drain, coordinator loss, global 429 pause and expiry, Identify budget
+exhaustion, ambiguous-write ledger overflow and IPC mailbox saturation. They use
+logical time and fixed counts; they do not open sockets, sleep or flood Discord.
+See [Contributing](/contributing) for the full command list.
 
 ## What is not claimed
 
 - No live Discord load, flood or rate-limit bypass test has been run.
 - No production uptime, latency or memory number is promised.
-- Hybrid subprocess recovery is covered by contract tests and reviewer checks,
-  not by a long-running multi-process soak in CI.
-- Optional voice recovery remains gated.
+- Multi-process soak testing is not part of CI.
+- Voice recovery is not active in the default build.

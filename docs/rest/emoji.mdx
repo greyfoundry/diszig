@@ -1,21 +1,27 @@
 ---
 title: 'Emoji REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Manage application emojis and guild emojis.'
 ---
 
-All 10 reviewed **emoji** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes manage two separate emoji collections: emojis owned by an application and emojis owned by a guild. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/applications/{}/emojis/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/guilds/{}/emojis/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/emojis` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/emojis/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/emojis` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/emojis/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/applications/{}/emojis/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/emojis/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/applications/{}/emojis` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/emojis` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listApplicationEmojis` | `GET` | `/applications/{}/emojis` | List an application's emojis. |
+| `getApplicationEmoji` | `GET` | `/applications/{application_id}/emojis/{emoji_id}` | Fetch one application emoji. |
+| `createApplicationEmoji` | `POST` | `/applications/{}/emojis` | Create an application emoji. |
+| `updateApplicationEmoji` | `PATCH` | `/applications/{application_id}/emojis/{emoji_id}` | Update an application emoji. |
+| `deleteApplicationEmoji` | `DELETE` | `/applications/{application_id}/emojis/{emoji_id}` | Delete an application emoji. |
+| `listGuildEmojis` | `GET` | `/guilds/{}/emojis` | List a guild's emojis. |
+| `getGuildEmoji` | `GET` | `/guilds/{guild_id}/emojis/{emoji_id}` | Fetch one guild emoji. |
+| `createGuildEmoji` | `POST` | `/guilds/{}/emojis` | Create a guild emoji. |
+| `updateGuildEmoji` | `PATCH` | `/guilds/{guild_id}/emojis/{emoji_id}` | Update a guild emoji. |
+| `deleteGuildEmoji` | `DELETE` | `/guilds/{guild_id}/emojis/{emoji_id}` | Delete a guild emoji. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- Application emojis belong to the application, not to any guild.
+- Guild create, update, and delete accept an optional audit-log reason.
+- Create and update send the JSON body you provide.
+
+See the [REST guide](/guides/rest) for authentication and retry behavior.

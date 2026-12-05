@@ -2,19 +2,35 @@
 
 ## Unreleased
 
-- Native Zig 0.17.1 Discord SDK candidate: REST transport and documented endpoint
-  route/path/query wrappers, shared protocol models, Gateway transport and
-  recovery policy, typed event batches, message/embed/component builders, signed
-  interactions, client facade, and native/hybrid sharding with bounded IPC.
-- Offline quality gates: allocation-failure tests, deterministic JSON/compression
-  and IPC fuzzing, dispatch/coordinator/mailbox soak tests, and reproducible local
-  microbenchmarks.
-- Documentation: installation, API map, operations, performance, security,
-  ownership, coverage and compiled snippet checks.
-- No SDK release has been published and no live Discord session has been verified.
+- Added optional `diszig.rest.proxy` host-integrated handler for one configured
+  REST owner, with fixed-origin validation, bounded forwarding and explicit
+  429/502/503/504 mapping.
+- Added `diszig.rest.typed` bounded response decoding for Gateway-free REST
+  consumers.
+- Reworked the public documentation around installation, first bot, REST,
+  Gateway, interactions, builders, sharding, voice and a REST endpoint index.
+- Added compiled examples for the documented snippets and a feature-off external
+  consumer.
 
-## Repository seed
+## 0.1.0-beta.1 - 2026-12-04
 
-- Initial repository layout, engineering instructions, shared agent workflows,
+First public beta.
+
+- Native Zig 0.17.1 Discord SDK with REST transport, v10 endpoint wrappers,
+  shared protocol models, Gateway transport and recovery, typed events,
+  builders, signed interactions, a client facade and native/hybrid sharding.
+- Bounded caches, collectors, pagination, transcripts, snapshots and plans,
+  giveaways and queue/player state.
+- Optional voice control, UDP/RTP, DAVE, Opus and audio primitives. Off by
+  default; receive/decrypt, move/rejoin and non-Windows packaging are not
+  verified.
+- Offline tests and fixtures for allocation failure, JSON/compression bounds,
+  IPC, dispatch and coordinator behavior.
+- Release archive and SHA-256 checksum attached to the tag. No package-registry
+  entry.
+
+## Project history
+
+- Initial repository layout, engineering instructions, shared workflows,
   contribution and AI policies, issue/PR templates, documentation starter and
   repository metadata checker.

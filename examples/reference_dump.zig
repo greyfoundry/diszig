@@ -1,9 +1,9 @@
-//! Deterministic differential reference dump for the P32.2 harness.
+//! Deterministic reference dump used by the parity differential harness.
 //!
-//! Prints one canonical JSON object keyed by scenario name. The paired
-//! `.local/review/parity-2026-12-02/differential/dump.mjs` script prints the
-//! same scenarios with discord.js 14.28.1, and the comparator normalises key
-//! order before comparing. No network request is made.
+//! Prints one canonical JSON object keyed by scenario name. A paired Node
+//! script, kept outside the source package, prints the same scenarios with
+//! discord.js and a comparator normalises key order before comparing. No
+//! network request is made.
 
 const std = @import("std");
 const diszig = @import("diszig");

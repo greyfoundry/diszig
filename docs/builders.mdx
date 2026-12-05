@@ -6,6 +6,38 @@ title: 'Message builders'
 before they reach the REST transport. Builders borrow caller strings and do not
 allocate; `toOwnedSlice` produces an owned payload the caller frees.
 
+## Build a message
+
+Builders write JSON into a caller-owned writer. The writer must be large enough
+for the payload; a small buffer returns `error.NoSpaceLeft`.
+
+```zig
+pub fn buildMessage() !void {
+    var buffer: [4096]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+
+    const message = diszig.builders.Message{
+        .content = .{ .value = "Build **complete**" },
+        .embeds = &.{
+            .{
+                .title = "Status",
+                .description = "All checks passed",
+                .color = 0x6D28D9,
+                .fields = &.{.{ .name = "Duration", .value = "1.2 s" }},
+            },
+        },
+        .allowed_mentions = .{},
+    };
+    try message.writeJson(&writer);
+
+    std.debug.print("{s}\n", .{writer.buffered()});
+}
+```
+
+Pass the serialized bytes to `Client.sendMessage`, the message REST wrapper, or
+an interaction callback body. The builder validates before writing, so a
+rejected payload does not produce a partial JSON document.
+
 ## Message limits
 
 | Item | Limit |
@@ -102,8 +134,8 @@ V2 requires the `1 << 15` (`IS_COMPONENTS_V2`) flag. Sending V2 with
 than silently stripping fields, and a message that already has the flag cannot be
 reverted to legacy (`error.ImmutableV2`). Text Display enforces 4000 characters
 per component here; the combined message limit is checked when components are
-attached to a message. Modal-only V2 components are out of scope for this
-batch.
+attached to a message. Modal-only component layouts are covered by
+`builders.modal` below.
 
 
 ## Modal components

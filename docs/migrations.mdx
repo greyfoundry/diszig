@@ -1,106 +1,55 @@
 ---
 title: 'Migrations'
+description: 'Upgrade the Zig compiler, move from discord.js or upgrade Diszig.'
 ---
 
-Diszig tracks a specific tested Zig compiler. A newer compiler release is a
-migration candidate, not an automatic support expansion.
+## Compiler upgrades
 
-## Current baseline
+Diszig is tested with Zig **0.17.1**. A newer compiler is a migration candidate,
+not an automatic support expansion.
 
-- Compiler: Zig 0.17.1.
-- Native tests: Windows 11 x86-64, Debug and `-Doptimize=safe`.
-- Hosted CI: Ubuntu x86-64 and Windows x86-64.
-- Compile-only checks: Linux x86-64/aarch64, macOS x86-64/aarch64, Windows
-  aarch64.
-
-There is no promised minimum/maximum compiler range beyond these tested facts.
-A previous stable compiler is not supported until it is tested. A development
-compiler is advisory only.
-
-## Migrating the compiler
-
-1. Recheck the official stable release and the installed standard library.
-2. Acquire the candidate compiler separately. Do not overwrite the reviewed
+1. Read the Zig release notes and check the changed I/O, allocator, TLS,
+   networking and build APIs.
+2. Install the candidate compiler separately; do not overwrite the tested
    baseline.
-3. Compile focused probes for changed I/O, allocator, TLS, networking, process
-   and build APIs before editing production code.
-4. Update the code and tests; run native tests, cross-checks, package checks,
-   docs and the external consumer.
-5. Record exact compiler source, hashes, commands, results and known gaps.
-6. Keep the old pin until the new compiler and artifact pass the gates.
+3. Compile focused probes before changing production code.
+4. Run `zig build test`, `zig build check`, `zig build examples` and the
+   external consumer.
+5. Keep the old compiler pin until the new one passes all gates.
 
-A failed migration leaves the reviewed baseline active. Do not widen a support
-claim because a cross-compile succeeded or because a release note says a change
-is minor.
+A cross-compile success is not platform support. A failed migration leaves the
+old pin active.
 
-## Zig 1.0
+Zig 1.0 is a design target, not a promise that current source works on an
+unreleased compiler.
 
-Zig 1.0 is a design target, not a promise that current code works on an
-unreleased compiler. Review compatibility boundaries only when the actual
-compiler proves them obsolete. Do not add an imagined future-Zig shim, and do
-not hide version-sensitive code behind a compatibility layer without tests.
+## From discord.js
 
-## M01-M22 migration scenarios
+Start with [Coming from discord.js](/parity). It maps the main concepts and
+lists what Diszig intentionally does not emulate.
 
-The reviewed parity plan defines 22 end-to-end migration scenarios. Each row
-names the review slices that own the scenario, the shipped Diszig surface that
-currently represents it, and the offline evidence status. Slice identifiers are
-review bookkeeping, not public modules or support promises.
+The practical order is:
 
-None of these rows is a differential result. Paired differential fixtures would
-run the pinned discord.js reference and a Diszig build over the same inputs and
-normalise both outputs; that requires a Node/reference runtime and is not run in
-this checkout. The status below describes only compiled examples and offline
-tests in this tree. No row is live verified against Discord.
+1. Replace the client constructor with `Client.init` or `initFromConfig`.
+2. Replace event listeners with `subscribe`/`on`; copy borrowed event data.
+3. Replace lazy cache access with explicit fetches and `FetchOptions`.
+4. Replace message and component builders with `diszig.builders`.
+5. Replace `@discordjs/rest` calls with `diszig.rest` wrappers.
+6. Decide where reconnect, sharding and rate-limit coordination live.
 
-| Scenario | Review slices | Diszig API and example/test evidence | Status |
-| --- | --- | --- | --- |
-| M01 First bot | P07, P16 | `diszig.client.Client` (`Config`, `initFromConfig`, `run`, `deinit`); `examples/basic_bot.zig`; `tests/client/client.zig`; `tests/consumer` | **Partial with named gap:** no clean-project starter or fixture-driven READY/ping/stop run, and command sync has no deploy step. |
-| M02 REST-only | P04, P07 | `diszig.rest.Client` (`send`, `sendRetry`); `examples/rest_only.zig`; loopback `message-write`/`message-forbidden`/`upload` modes; `tests/rest/limiter.zig` | **Covered by offline test:** GET/auth/retry/429/cancel plus create/edit, 403 no-retry and multipart upload. |
-| M03 Moderation | P09 | `Client.banMember`, `kickMember`, `timeoutMember`; `protocol.permissions.compute`, `outranks`, `timedOut`; `rest.audit.encode`; `tests/protocol/permissions.zig`; loopback moderation mode | **Covered by offline test:** permissions/hierarchy/timeout units, ban with audit reason, kick, 403 no-retry. |
-| M04 Message workflows | P08 | `Client.fetchMessage`, `editMessage`, `deleteMessage`, `bulkDeleteMessages`, `react`, `pinMessage`, `crosspostMessage`; `diszig.builders.message`; `client.uploads`; loopback reply/upload modes | **Covered by offline test:** builders, reply/allowed mentions, attachment multipart, edit/delete, bulk constraints. |
-| M05 Commands | P14, P15 | `diszig.client.commands.Registry`; `diszig.interactions.commands`; `examples/commands.zig`; `tests/client/commands.zig` | **Partial with named gap:** slash commands and autocomplete are typed; prefix/hybrid parsing and cooldown/precondition handling are absent. |
-| M06 Command sync | P16 | `diszig.interactions.sync.diff`, `equivalent`; inline tests in `packages/interactions/sync.zig` | **Partial with named gap:** normalise/diff is implemented; there is no REST apply, elected deployer or scoped preview/apply example. |
-| M07 UI | P13, P14 | `diszig.builders.legacy`, `diszig.builders.v2`, `diszig.builders.modal`, `diszig.builders.message`; `diszig.interactions.lifecycle.Tracker`; `examples/components_v2.zig`; `tests/builders` | **Covered by offline example/test:** current builders, modal and acknowledgement lifecycle tests. |
-| M08 Collectors | P17 | `diszig.client.collector.Collector`; `examples/modules.zig`; inline tests in `packages/client/collector.zig` | **Covered by offline example/test:** bounded retention, filters, timeout and stop behaviour. |
-| M09 Pagination | P22 | `diszig.client.pagination.Paginator`, `Lazy`, `Gate`; `examples/modules.zig`; inline tests in `packages/client/pagination.zig` | **Covered by offline example/test:** stale/foreign clicks, rapid clicks, expiry and lazy-page bounds. |
-| M10 Ticket/transcript | P10, P23 | `diszig.client.transcript.writeText/writeJson/writeHtml`; `examples/workflows.zig`; inline tests | **Covered by offline example/test:** escaped text/JSON/HTML, scope refusal, paginator control and ticket workflow. |
-| M11 Giveaways | P24, P25 | `diszig.client.giveaway.selectWinners`; `diszig.client.giveaway_lifecycle`; `diszig.client.store.Backend`; `examples/recipes_storage.zig` | **Covered by offline example/test:** durable lifecycle, CAS races, recovery and distinct winner selection. |
-| M12 Voice | P20, P21 | `diszig.voice` controller and media modules; `examples/voice.zig`, `examples/voice_echo.zig`, `examples/docs_voice.zig`; `tests/voice` | **Partial with named gap:** offline controller/DAVE/Opus-component tests exist; receive/decrypt, move and non-zero transitions remain live-unverified, and the default build links no native voice library. |
-| M13 Native music | P28 | `diszig.client.queue.Queue`, `Player`; `diszig.client.player_audio.Adapter`; `examples/modules.zig`; inline tests in `packages/client/queue.zig` | **Partial with named gap:** queue and player state are offline tested; there is no media download, audio I/O or playback wiring. |
-| M14 Remote music | P29 | None in this checkout. The external Lavazig adapter is not present. | **Needs reference runtime:** requires a published Lavazig/Lavalink deployment; offline evidence cannot be produced from this tree. |
-| M15 Backup | P26, P27 | `snapshot.Snapshot`, plans, remap; `apply.Plan`; `apply_runner.run`; `examples/snapshot_plan.zig` | **Partial with named gap:** offline snapshot/plan/remap/apply-runner example; REST-facing restore remains open. |
-| M16 Sharding | P18 | `diszig.sharding.Native`, `diszig.sharding.cluster.Cluster`, `diszig.sharding.rest_coordinator.Coordinator`; `examples/native_shards.zig`, `examples/hybrid_shards.zig`, `examples/worker_fixture.zig`; `tests/sharding` | **Covered by offline example/test:** routing, fencing, restart handshake, shared limits and safe broadcast. |
-| M17 HTTP interactions | P14 | `diszig.interactions.http.Verifier.verify`, `diszig.interactions.http.classify`; `diszig.interactions.lifecycle.Tracker`; `examples/http_interactions.zig`; `tests/interactions` | **Covered by offline example/test:** signed-body verification, PING and invalid-signature rejection. |
-| M18 Webhooks/OAuth2 | P08, P12 | `diszig.rest.oauth2`; `Client.fetchWebhook/createWebhook/editWebhook/executeWebhook`; loopback webhook-thread; `examples/oauth2.zig` | **Partial with named gap:** OAuth2 builders and webhook token execute/edit loopback; no standalone token-send example. |
-| M19 Large cache | P06 | `diszig.client.cache.Cache`, `diszig.client.Lookup`; `tests/client/cache.zig`; `tests/soak/client.zig` | **Covered by offline example/test:** partial/stale/unavailable states, eviction, sweep and bounded dispatch. |
-| M20 Example bot categories | P30 | `examples/recipes_storage.zig`, `examples/modules.zig` | **Partial with named gap:** only the storage recipe and the one-client module example exist; welcome, reaction-role, starboard, economy, level, reminder, stats and temporary-voice recipes are not written. |
-| M21 Combined modules | P30 | `examples/modules.zig`, `examples/hybrid_shards.zig`, `examples/voice_echo.zig` | **Partial with named gap:** helpers are exercised in one client, but no single fixture bot loads every optional module and no peak-memory record exists. |
-| M22 Advanced config | P30 | `examples/advanced_config.zig`, `basic_bot.zig`, `rest_only.zig`, `hybrid_shards.zig` | **Covered by offline example:** allocator/Io/cache/storage/options in one compiled program; reconnect stays caller-driven. |
+There is no compatibility layer that makes discord.js code run unchanged.
 
-A named gap is not a support promise. The offline status above does not extend
-to live Discord, a Node reference runtime, Lavalink, or platform-specific native
-voice packaging. Reproduce the example and test evidence with
-`zig build examples` and `zig build test`; `zig build docs` validates this page
-and the snippet checker.
+## Diszig versions
 
-## Discord REST versions
+Diszig uses `x.y.z` versions. While the major version is `0`, the public API may
+change between minor releases. Read [CHANGELOG](https://github.com/greyfoundry/diszig/blob/master/CHANGELOG.md)
+before upgrading.
 
-REST v10 is the default. REST v9 is an explicit transport option while Discord
-still lists it as available; it is not a full coverage claim. Selecting v9 must
-not change the Gateway, Voice, DAVE, OpenAPI or Diszig versions. v8 and older
-are unsupported. A future v11 requires a new pinned baseline, drift review,
-version-specific tests and a deliberate default change.
+When upgrading:
 
-## Diszig versioning
+- Rebuild examples and tests with the same Zig version the release documents.
+- Re-read the ownership notes for changed APIs.
+- Check the support page for features that moved from partial to available or
+  the reverse.
 
-Diszig has its own semantic version. Pre-1.0 public APIs may change. A breaking
-change records:
-
-- the affected public symbol and migration path;
-- the exact compiler/artifact tested;
-- whether raw access remains;
-- rollback and deprecation timing.
-
-The command `python tools/check_compiler.py` fails when the active compiler is
-not 0.17.1. `--advisory` reports a candidate without claiming support.
+There is no long-term support branch before 1.0.

@@ -1,15 +1,20 @@
 ---
-title: 'Stages REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Stage instances REST API'
+description: 'Create, read, update, and delete stage instances.'
 ---
 
-All 4 reviewed **stages** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+A stage instance backs a live stage channel. These routes create and manage it. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/stage-instances/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/stage-instances/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/stage-instances/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/stage-instances` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `createStage` | `POST` | `/stage-instances` | Start a stage instance. |
+| `getStage` | `GET` | `/stage-instances/{}` | Fetch a stage instance. |
+| `updateStage` | `PATCH` | `/stage-instances/{}` | Update a stage instance. |
+| `deleteStage` | `DELETE` | `/stage-instances/{}` | End a stage instance. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The path segment is the stage channel id.
+- Create sends the JSON body you provide and is not replayed after an ambiguous failure.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

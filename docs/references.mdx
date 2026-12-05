@@ -1,107 +1,52 @@
 ---
-title: 'Protocol references'
+title: 'References'
+description: 'Primary Discord, Zig and dependency sources used by Diszig.'
 ---
 
-## Official Discord documentation
+Diszig uses Discord's published documentation as the protocol source of truth.
+Other SDKs are developer-experience references, not API specifications.
 
-The primary protocol reference is [discord/discord-api-docs](https://github.com/discord/discord-api-docs), Discord's official developer documentation repository. The rendered documentation is available at [Discord for Developers](https://docs.discord.com/developers/intro).
+## Discord
 
-The initial research baseline is pinned to commit [`5a61ef8ebaf5e5702d3dc80e052d57001229ab1b`](https://github.com/discord/discord-api-docs/tree/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b), acquired on 2026-11-24. Use immutable file links under this revision when recording a design decision. Review later upstream changes explicitly; a pinned reference does not freeze Discord's live API or prove that Diszig implements it.
+- [Discord Developer Documentation](https://docs.discord.com/developers/intro)
+- [discord/discord-api-docs](https://github.com/discord/discord-api-docs) - the
+  official documentation repository
+- [discord/discord-api-spec](https://github.com/discord/discord-api-spec) -
+  OpenAPI descriptions of REST operations and schemas
+- [Discord Developer Portal](https://discord.com/developers/applications) -
+  applications, bots, tokens and privileged intents
 
-Official protocol documentation takes priority over conventions in other SDKs. OpenAPI can help inventory REST operations and detect drift, but does not replace the documented Gateway, rate-limit, interaction, component or voice contracts.
+The OpenAPI files are useful for inventory and drift checks. They do not replace
+the prose contracts for Gateway, rate limits, interactions, components or voice.
+They are also described upstream as preview-quality.
 
-## OpenAPI inventory baseline
+## Zig
 
-The REST inventory uses [discord/discord-api-spec](https://github.com/discord/discord-api-spec) at commit [`654230017d4f5ee3e6a59a769ffc40cf61001e3f`](https://github.com/discord/discord-api-spec/tree/654230017d4f5ee3e6a59a769ffc40cf61001e3f). Two inputs are kept separate:
+- [Zig language reference](https://ziglang.org/documentation/)
+- [Zig standard library](https://ziglang.org/documentation/master/std/)
+- [Zig downloads](https://ziglang.org/download/)
 
-- Standard [`specs/openapi.json`](https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json), SHA-256 `33be28e715283003426be4666c0b558a53ce2e9a54f13217666304a2865048ba`
-- Preview [`specs/openapi_preview.json`](https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi_preview.json), SHA-256 `ef1e865cacb7d0e5690bde8a7ac101e57396acd12942e8be503c44488e138495`
+Diszig supports Zig 0.17.1. The language reference on the website tracks the
+current release; check the version selector when a detail matters.
 
-At this pin both inputs define 250 operations and 542 model names, but five models differ. Equal counts do not imply identical semantics. The schema repository describes its input as preview-quality; presence in the schema is an inventory fact, not proof of a permitted, stable or implemented API. The docs pin and schema pin are independent baselines and must not be treated as one synchronized snapshot.
+## Dependencies and peers
 
-## Upstream drift review (2026-12-02)
+- [websocket.zig](https://tangled.org/zzstoatzz.io/websocket.zig) - the vendored
+  WebSocket client. Diszig records its provenance under
+  `third_party/websocket/VENDOR.md`.
+- [zlib](https://zlib.net/) - incremental `zlib-stream` decompression.
+- [libdave](https://github.com/discord/libdave) - optional Discord DAVE
+  encryption library.
+- [Opus](https://opus-codec.org/) - optional audio codec.
+- [discord.js](https://discord.js.org/) - the main developer-experience
+  reference. Diszig does not copy its API or guarantee member parity.
 
-- Standard and preview OpenAPI were re-fetched from `discord/discord-api-spec`
-  `main` and compared with the pin: **no operation or model drift**.
-- `discord/discord-api-docs` `main` was 5 commits ahead of the docs pin, touching
-  22 files. No endpoint removals or route changes were found.
-- Semantic changes reviewed: an additive message `actor?` user field, now
-  modeled by `protocol.events.messages.Message.actor`; clarified OAuth2 `scope`
-  behaviour (`bot` is not an access-token scope and may produce an empty
-  `scope`), and manual-anchor/link fixes in Gateway, permission and reference
-  pages.
-- Action: none required for endpoints; the additive `actor` field is modeled.
-  Do not copy upstream prose without rights review.
+## Licensing
 
-## Schema surface and ownership
+Discord documentation is licensed under CC BY-SA 4.0, with code samples under
+MIT unless stated otherwise. `discord-api-spec` is MIT licensed. These are
+upstream licenses, separate from Diszig's Apache-2.0 license.
 
-The 250 operations and 542 model names are inventory rows, not a support
-declaration. Ownership is per behaviour: an operation counts as implemented only
-when its endpoint, model, test and documentation exist. Totals are not a
-coverage percentage.
-
-### Preview-only schema members
-
-At the pinned inputs the standard and preview schemas share all operation and
-model names, but five schemas differ by additive members. Diszig models the
-standard schema, so neither of the following members exists in the public types
-today:
-
-- `ChannelTypes` and the inline channel-type enums of
-  `CreateGuildChannelRequest`, `GuildChannelResponse` and
-  `UpdateGuildChannelRequestPartial` add `GUILD_MEDIA` (type `16`) in the preview
-  input. It is tracked as a preview-only value: it is not accepted outbound or
-  advertised as supported until availability evidence exists and the standard
-  schema carries it.
-- `MessageAttachmentRequest` adds `is_thumbnail` (boolean or null) in the
-  preview input. It is excluded for the same reason.
-
-A member is never accepted because a preview file contains it. Unknown additive
-inbound members remain tolerant where the model allows extra data.
-
-### `discord-api-types` subpath and version rows
-
-The published `discord-api-types` 0.38.50 declarations expose 31 subpath rows.
-They are assessed as types-only inventory: a row does not select a protocol
-version and does not imply support. The v10 rows correspond to the protocol
-models in this repository; the remaining rows are recorded so the decision is
-explicit.
-
-| Rows | Decision |
-| --- | --- |
-| `./gateway`, `./gateway/v10`, `./payloads`, `./payloads/v10`, `./rest`, `./rest/v10`, `./v10` | Tracked against the v10 protocol models. |
-| `./gateway/v6`, `./gateway/v8`, `./gateway/v9`, `./payloads/v6`, `./payloads/v8`, `./payloads/v9`, `./rest/v6`, `./rest/v8`, `./rest/v9`, `./v6`, `./v8`, `./v9` | Inventory only. A legacy version is not a compatibility claim, and no downgrade or fallback to it exists. |
-| `./voice`, `./voice/v4`, `./voice/v8` | Types-only reference for voice control. Voice support is documented in the voice pages and is not inferred from these rows. |
-| `./rpc`, `./rpc/v8`, `./rpc/v9`, `./rpc/v10` | Excluded. RPC drives a local Discord client; Diszig does not implement it. |
-| `./utils`, `./utils/v8`, `./utils/v9`, `./utils/v10`, `./globals` | Shared utility and constant declarations only; not an independent protocol surface. |
-
-A newer published declaration set is a drift input to compare, never an
-automatic upgrade. No newer set is assessed here.
-
-### Prose-only surfaces
-
-These documented contracts have no standard OpenAPI operation or schema row, so
-they sit outside the counts above. Each is owned by the package and page that
-implements or plans it:
-
-- Gateway opcodes, close codes, intents, identify/resume/heartbeat and dispatch.
-- Gateway event payloads, which use their own models rather than the REST ones.
-- Voice Gateway, DAVE, UDP/RTP and Opus.
-- Interaction signature verification and the response lifecycle.
-- CDN URL construction.
-- OAuth2 authorize, token and revoke.
-- Application Identity Profile, SKU listing, the prose-only batch command
-  permission edit (disabled), and the deprecated current-user nickname edit.
-
-### Excluded surfaces
-
-RPC and user-account automation are refused, not deferred. No user token,
-self-bot or client-IPC path is implemented or planned. Diszig authenticates with
-bot tokens and OAuth2 bearer tokens issued to an application, and a surface that
-would require user-account credentials is simply not exposed.
-
-## Reference licensing
-
-The pinned repository's [README](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/README.md) identifies its documentation as [CC BY-SA 4.0](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/LICENSE) and code samples as [MIT](https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/LICENSE-CODE), except where otherwise noted. The spec repository is [MIT licensed](https://github.com/discord/discord-api-spec/blob/654230017d4f5ee3e6a59a769ffc40cf61001e3f/LICENSE). These are upstream licences, separate from Diszig's Apache-2.0 licence. This page records source metadata and links; no upstream documentation or implementation is bundled with Diszig.
-
-Only MIT-licensed or independently written material may inform implementation. Upstream documentation prose is not copied into public source or documentation without a rights review.
+Diszig does not bundle upstream documentation prose. Third-party source and
+notices are recorded in `THIRD_PARTY_NOTICES.md` and beside each vendored
+component.

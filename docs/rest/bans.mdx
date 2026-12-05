@@ -1,16 +1,22 @@
 ---
 title: 'Bans REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'List, inspect, create, and remove guild bans, including bulk bans.'
 ---
 
-All 5 reviewed **bans** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+The ban routes work against a single guild. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/bans/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/bans` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/bans/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/bulk-ban` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/guilds/{}/bans/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listBans` | `GET` | `/guilds/{}/bans` | List bans for the guild. |
+| `getBan` | `GET` | `/guilds/{guild_id}/bans/{user_id}` | Fetch one ban. |
+| `createBan` | `PUT` | `/guilds/{guild_id}/bans/{user_id}` | Create a ban for a user. |
+| `deleteBan` | `DELETE` | `/guilds/{guild_id}/bans/{user_id}` | Remove a user's ban. |
+| `bulkBan` | `POST` | `/guilds/{}/bulk-ban` | Ban several users in one request. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The list query supports `limit`, `before`, and `after`.
+- Create and delete accept an optional audit-log reason, which is sent as `X-Audit-Log-Reason`.
+- Discord uses `PUT` to create a ban, so a repeated create resolves to the same ban.
+
+See the [REST guide](/guides/rest) for retry and rate-limit behavior.

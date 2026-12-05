@@ -1,39 +1,56 @@
 ---
 title: 'Installation'
-description: 'Build and consume the current Diszig source checkout.'
+description: 'Add Diszig to a Zig project and verify the build.'
 ---
 
-Diszig is pre-release. There is no tagged package or published content hash yet,
-so this page documents the only supported workflow: build the repository with
-the pinned compiler and consume a local checkout as a path dependency.
+Diszig is distributed as a source checkout while the package is in beta. Add the
+checkout as a path dependency; there is no published package hash yet, so do not
+invent a `zig fetch` URL.
 
 ## Requirements
 
-- Zig **0.17.1**. Other compiler versions are not tested; `tools/check_compiler.py`
-  enforces the pin in CI.
-- Git, for the checkout and pinned third-party sources.
-- Python 3 for the repository gates.
-- An internet connection on the first build if Zig has not populated its cache
-  with the pinned dependencies.
+- **Zig 0.17.1**, the version the project builds and tests against.
+- **Git**, to clone the repository and its pinned third-party sources.
+- An internet connection on the first build, while Zig downloads `zlib`.
+- **Python 3** only if you want to run the repository's own maintenance gates.
+  It is not required by an application using Diszig.
 
-## Build the checkout
+## Clone the repository
 
 ```bash
 git clone https://github.com/greyfoundry/diszig.git
 cd diszig
 zig build test
-zig build check
-zig build examples
 ```
 
-`zig build check` also runs the repository, package, coverage, drift and
-documentation gates. `zig build docs` validates the handbook when the Mintlify
-CLI is installed separately.
+`zig build test` runs the unit and integration tests. To run the broader
+maintenance gate, which also checks the package contents, coverage manifest,
+documentation snippets and external consumer:
 
-## Use it from another Zig project
+```bash
+zig build check
+```
 
-Because no package hash is published yet, add the checkout as a path dependency
-instead of inventing a `zig fetch` URL or hash:
+`zig build docs` runs the snippet checker and then `mint validate`. It requires
+the [Mintlify CLI](https://mintlify.com/docs/installation) and Python 3. Without
+Mintlify, run `python tools/check_docs_snippets.py` and
+`python tools/check_repository.py` instead.
+
+## Add Diszig to your project
+
+Put the checkout next to your project, or use any relative path you prefer:
+
+```text
+my-bot/
+  build.zig
+  build.zig.zon
+  src/main.zig
+diszig/
+  build.zig
+  build.zig.zon
+```
+
+Add the dependency in `build.zig.zon`:
 
 ```zon
 .dependencies = .{
@@ -41,24 +58,53 @@ instead of inventing a `zig fetch` URL or hash:
 },
 ```
 
-Then import the single root module and create a REST-only client:
+Import the module in `build.zig`:
+
+```zig
+const diszig_dep = b.dependency("diszig", .{
+    .target = target,
+    .optimize = optimize,
+});
+exe.root_module.addImport("diszig", diszig_dep.module("diszig"));
+```
+
+Then import it from Zig:
 
 ```zig
 const diszig = @import("diszig");
+```
 
-pub fn createClient(allocator: std.mem.Allocator, io: std.Io) !diszig.client.Client {
-    return diszig.client.Client.init(allocator, io, .{});
+## Verify the setup
+
+This program creates a REST-only client. It does not open a network connection
+until you call a REST method.
+
+```zig
+const std = @import("std");
+const diszig = @import("diszig");
+
+pub fn main(init: std.process.Init) !void {
+    var client = try diszig.client.Client.init(init.gpa, init.io, .{});
+    defer client.deinit();
+
+    std.debug.print("rest-only={any}\n", .{client.isRestOnly()});
 }
 ```
 
-The caller owns the client and calls `deinit` once, after its work has stopped.
-Gateway, sharding and voice options are explicit fields rather than hidden
-services.
+Build it with `zig build run`. If the program compiles and prints
+`rest-only=true`, the dependency is wired correctly.
 
-## What is verified
+## Troubleshooting
 
-Offline tests cover the REST route/path/query builders, protocol models, Gateway
-framing and recovery policy, builders, interactions, the client facade and the
-sharding IPC. No live Discord request, voice session or release artifact has been
-verified. Capability claims and their evidence live in [Coverage](/coverage) and
-[Project status](/status).
+- **`zig build` reports the wrong Zig version.** Install Zig 0.17.1 and check
+  `zig version` before building.
+- **The dependency cannot be found.** Confirm the relative `.path` in
+  `build.zig.zon` points at the directory containing Diszig's `build.zig`, not
+  its parent.
+- **A request returns HTTP 403 with code 40333.** Discord requires a
+  recognisable bot `User-Agent`. Use the default; only override it with a real
+  product URL and version.
+- **The first build downloads dependencies.** That is expected; the pin lives in
+  `build.zig.zon`.
+
+Next: [Quickstart](/quickstart) or [First bot](/guides/first-bot).

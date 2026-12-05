@@ -1,137 +1,75 @@
 ---
-title: 'Coverage'
+title: 'Coverage and verification'
+description: 'What the repository checks and what a covered route does not promise.'
 ---
 
-Coverage is tracked as evidence, not as a percentage. The manifest at
-`coverage/coverage.json` records each implemented surface and is validated by
-`python tools/check_coverage.py`. Internal planning inventories are not public
-proof.
+Coverage describes what the source and tests implement. It is not a live
+compatibility guarantee. A route wrapper can exist while Discord behavior,
+permissions or rate limits still depend on your application and the current API.
 
-## Axes
+## REST operations
 
-Each surface tracks these independently:
+Every REST operation in the pinned Discord v10 specification has a wrapper under
+`diszig.rest.endpoints`. The [REST endpoint index](/api-reference) lists the
+families and paths.
 
-- **Typed**: a real public type or function exists.
-- **Raw**: a documented raw request/event path exists. Raw support is not typed
-  parity.
-- **Tested**: a test declaration is collected by `zig build test` (core) or by
-  an explicitly documented feature-gated step, and it executes. A test file
-  that is never built is not tested.
-- **Documented**: a public documentation page or contract exists.
-- **Live verified**: an authorized test against Discord succeeded. This requires
-  a date, authorization reference, exact artifact and result.
+A wrapper provides:
 
-A surface can be typed but not documented, or documented but not live verified.
-Those states are reported separately and never merged into a single "done" flag.
+- an encoded path and query builder,
+- the documented HTTP method,
+- routing through the shared scheduler,
+- a response object with status, body and parsed rate metadata.
 
-## Current status
+It does not validate your permissions, choose pagination semantics for you or
+promise that a live request succeeds. Some responses are decoded into protocol
+models; others remain raw JSON where the model is incomplete.
 
-Implemented and tested surfaces:
+## Protocol models
 
-- Snowflake parsing, JSON string round-tripping and timestamp helpers.
-- ISO8601 timestamp parsing and formatting.
-- CDN image hash, format and size identity rules.
-- Permission flags and documented overwrite, thread, timeout and hierarchy helpers.
-- Caller-owned bounded error context with credential redaction.
-- Structured HTTP status and nested Discord validation error paths.
-- A standalone REST transport with bot/bearer separation and same-origin redirects.
-- Normalized route identities and percent-encoded path/query construction.
-- Learned bucket, global-limit and bounded-admission scheduling.
-- Finite retry policy with explicit ambiguous non-idempotent writes.
-- Streaming multipart uploads and standard non-signed CDN URL construction.
-- Bounded cursor pagination and audit-reason encoding.
-- Documented OAuth2 authorization, token, refresh, client-credentials and
-  revocation request builders, with callback state/issuer checks and redacted
-  secrets. No HTTP exchange or token storage.
-- Gateway transport, bounded `zlib-stream` decompression, heartbeat liveness,
-  Identify/Resume payloads, close classification, bounded recovery policy and a
-  fixed-capacity dispatch queue.
-- All documented Gateway send builders and intents, including the
-  120-events-per-60-seconds connection budget.
-- Typed channel, command-permission, guild, integration, interaction-envelope,
-  invite, member and message event batches; unknown fields and enums are retained.
-- Message and embed builders with documented validation.
-- Shared protocol model batches: users, guilds, applications, channels, commands,
-  components, interactions, messages, monetization, resources, voice control and
-  social.
-- Documented REST endpoint wrappers for applications, audit logs, auto-moderation,
-  bans, channels, commands, discovery, emoji, entitlements, guilds, identities,
-  interactions, invites, lobbies, members, messages, OAuth2, partner SDK,
-  permissions, pins, polls, reactions, role connections, roles, scheduled events,
-  SKUs, soundboard, stages, stickers, subscriptions, templates, threads, users,
-  voice state and webhooks. All 258 reviewed REST operations have route metadata
-  matching the pinned plan inventory; that is path/method coverage, not typed or
-  live parity. Each wrapper builds an encoded target and uses the shared
-  scheduler; response bodies remain raw unless a typed parser is recorded.
-- A client facade that composes the REST client, Gateway session, dispatch and
-  sharding ownership rules without starting hidden services. The facade owns a
-  bounded resource cache fed by typed Gateway events and offers typed fetch
-  helpers with explicit cache/force policy for users, members, guilds, channels,
-  messages, roles, emoji, soundboard sounds, templates, scheduled events and
-  webhooks; raw endpoint wrappers remain the lower-level path.
-- Bounded dispatch collectors with typed message/reaction/interaction decoders,
-  a scoped paginator, permission-scoped text/JSON transcripts, compare-and-swap
-  storage contracts, unbiased distinct giveaway selection, forum-tag cache
-  support and command normalize/diff preview.
-- Native and hybrid sharding topology contracts, including identify budgets,
-  REST coordination and the versioned bounded control IPC.
-- Signed interaction verification, callback lifecycle handling and typed
-  interaction/webhook event parsing.
-- Deterministic allocator-failure, parser-mutation and IPC-mutation tests.
+`protocol` covers snowflakes, timestamps, permissions, intents, shared error
+context and the current wire models. Inbound parsing is tolerant: unknown
+fields are ignored and unknown enum values are retained. Outbound request
+structs are strict.
 
-All of the above is offline verified. Automatic Gateway reconnect orchestration,
-live voice and any live Discord operation remain unimplemented or gated.
-Dispositions for the remaining documented product surfaces, including external
-and deprecated SDKs, are in [Product scope](/scope). Planned and gated surfaces
-remain in the internal inventory with a source and rationale; they are not
-counted as shipped.
+Not every Discord object is fully typed. Where a model is partial, the
+documentation and endpoint page say so; the raw body remains available.
 
-## Pinned inventory audit
+## Gateway events
 
-The REL-02 audit reconciled 258 REST operations, 542 schema/model rows, 82
-Gateway receive entries, 8 Gateway send entries, 12 webhook events, 20 component
-types, 347 wire/opcode/close entries, 204 source pages and 877 protocol tables.
-Every inventory row is assigned to a verified owning package, and every
-implemented or partial coverage surface has symbol, test and documentation
-evidence. The only remaining planned surface is the optional voice transport,
-which is audited separately by REL-VOICE.
+Typed event families include guilds, channels, roles, members, invites, threads,
+messages, reactions, polls, interactions, presences, scheduled events,
+soundboard, automoderation, monetization, voice state and webhooks updates.
+Every other event is delivered as `.raw` with its original envelope.
 
-## Gated and external scopes
+This is not a promise that every field inside a typed event is modelled. Partial
+models keep the untouched data raw rather than guessing.
 
-A surface may be marked `gated`, `external` or `deprecated` with a source and
-reason. Gated product capabilities (for example approved-app RPC, monetization
-or provisional accounts) remain visible and are not silently removed. External
-client SDK boundaries are documented rather than emulated. The item-level
-dispositions are in [Product scope](/scope).
+## Verification commands
 
-## Fixtures
-
-Synthetic fixtures live under `tests/fixtures/` and follow the rules in its
-README. They must not contain credentials or private user data. Live tests are
-separate and require explicit authorization.
-
-## Commands
+From the repository root:
 
 ```bash
 python tools/check_coverage.py
-python tools/check_coverage.py --self-test
-python tools/check_docs_snippets.py
-python tools/check_docs_snippets.py --self-test
 python tools/check_api_drift.py --self-test
+zig build test
+```
+
+`check_coverage.py` compares the local coverage manifest with the pinned
+inventory. `check_api_drift.py` compares OpenAPI inputs; its self-test needs no
+network access. `zig build test` runs the package and public tests.
+
+The full maintenance gate is:
+
+```bash
 zig build check
 ```
 
-The checker rejects an implemented surface with no symbol, test or documentation
-evidence, a live-verified surface with no dated evidence, and fixture files that
-look like credentials.
+## What coverage does not mean
 
-## Source drift
+- It does not prove a live Discord request works.
+- It does not grant or check permissions.
+- It does not guarantee that Discord will not change or deprecate a field.
+- It does not make a partial model safe to treat as complete.
 
-`python tools/check_api_drift.py --baseline OLD.json --current NEW.json` compares
-operation and model hashes without fetching or rewriting a pin. Removed, added
-or changed operations/models are printed for manual review. Drift is a review
-trigger, not an automatic upgrade, issue or release.
-
-The reviewed standard and preview schemas are separate inputs. Comparing them
-must report the known model differences rather than pretending the files are
-interchangeable.
+For platform and maturity status, see [Support and maturity](/status). For
+sources, see [References](/references).

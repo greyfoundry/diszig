@@ -1,56 +1,116 @@
 ---
 title: 'Troubleshooting'
-description: 'Diagnose build, authentication, Gateway, REST and voice problems.'
+description: 'Diagnose build, authentication, REST, Gateway, interaction and voice problems.'
 ---
 
 ## Build fails
 
 - Check `zig version` is exactly **0.17.1**.
 - Run `zig build test` and `zig build check` from the repository root.
-- Delete a stale `.zig-cache` only when no build is running; it is regenerated.
-- Do not use a global Zig cache from a different compiler version.
+- Delete a stale `.zig-cache` only when no build is running.
+- Do not share a Zig cache between compiler versions.
+- `zig build check` needs Python 3. `zig build docs` also needs the Mintlify
+  CLI.
 
 ## 401 Unauthorized
 
-- Confirm the credential kind: bot vs bearer vs webhook/interaction token.
+- Confirm the credential kind: bot, bearer, webhook or interaction token.
 - A bot token uses `Authorization: Bot <token>`.
-- A user token is not supported. Regenerate a leaked token.
+- A user token is not supported.
+- If a token leaked, revoke it in the Developer Portal and issue a new one. Do
+  not keep retrying a rejected token.
 
 ## 403 code 40333
 
-Discord is rejecting the request because the `User-Agent` is missing or not
-recognised. Diszig sends `DiscordBot (https://github.com/greyfoundry/diszig,
-0.0.0)` by default. External probes must send the same header.
+Discord rejected the request because the `User-Agent` is missing or not
+recognised. Diszig sends a default `DiscordBot (...)` header. External probes
+must send one explicitly. Do not set an empty value.
+
+## 403 without 40333
+
+The bot is authenticated but lacks permission. Check channel overwrites, role
+permissions and whether the bot can see the channel. `Client.effectivePermissions`
+can compute from cached state when the relevant rows are present.
+
+## 404 Not Found
+
+The resource does not exist, was deleted, or the bot cannot see it. Discord
+often returns 404 instead of 403 for hidden channels.
 
 ## 429 Too Many Requests
 
 - Let the shared scheduler wait; do not bypass it.
 - A global 429 pauses all governed queues.
-- Do not retry an ambiguous non-idempotent write. Reconcile first.
+- Do not retry an ambiguous non-idempotent write. Reconcile the result first.
+- If you run multiple processes with one token, give them one shared REST owner
+  or your own coordinator. See [Operations](/operations).
+
+## `error.RestOnly`
+
+You called `pump` or `run` on a client created without Gateway options. Create
+the client with `.gateway` set or `initFromConfig`, or use REST methods only.
+
+## `error.ReconnectRequired`
+
+The Gateway recovery policy asked for a new connection. Close the client or
+reuse its state according to the policy, wait, then connect again. Do not loop
+without a delay, and do not retry fatal close codes such as 4004 or 4014.
 
 ## Gateway closes immediately
 
-- Check the close code against the documented classified policy.
-- 4004/4013/4014 are fatal; do not loop reconnect.
-- Verify intents, especially privileged ones, are enabled and acknowledged.
-- Check that the URL includes the intended `v` and `encoding` query values.
+- Check the close code against the recovery policy.
+- 4004 and 4010–4014 are fatal; do not reconnect.
+- Verify the token, intents and `allow_privileged` confirmation.
+- Check the URL includes the intended `v` and `encoding` query values.
+- A 4013/4014 usually means an invalid or disallowed intent.
 
-## Heartbeats or callbacks stall
+## Handlers do not run or the queue is full
 
-Heartbeats must not run behind user callbacks. Callbacks use bounded capacity; a
-full queue returns `QueueFull`. Inspect pending/dropped counters and shed work.
+`Client.run` uses a bounded dispatch worker. A full queue reports `.overloaded`
+or `QueueFull`; it does not grow. Shed work or raise capacity deliberately.
+
+Direct `Client.pump` without `startDispatch` runs handlers on the calling
+thread. A slow handler then delays socket reads and heartbeat ACK processing.
+
+## Interaction returns 401 from Discord
+
+Discord could not verify your interaction response. Check that you used the
+application's public key, verified the exact timestamp and raw body, and did not
+parse or rewrite the body before verification. A successful local verification
+does not guarantee that the public key belongs to the application receiving the
+request.
+
+## `error.DeadlineExceeded` or `error.TokenExpired`
+
+The interaction acknowledgement missed the 3-second window, or the 15-minute
+token lifetime elapsed. Acknowledge first, then defer or follow up. Do not edit
+an expired original.
 
 ## Voice joins but no audio is received
 
-- Ensure the bot is not deafened and both `self_mute`/`self_deaf` are false.
-- Confirm the bot has Connect/Speak and the channel is a voice channel.
-- Check UDP discovery and Select Protocol succeeded.
-- Receive/decrypt is currently unverified in Diszig; zero inbound packets has
-  been observed in live diagnostics.
-- Check host firewall/NAT for inbound UDP.
+- Ensure the bot is not deafened and `self_mute`/`self_deaf` are false.
+- Confirm Connect and Speak permissions.
+- Check UDP discovery and Select Protocol.
+- Receive/decrypt is not verified in Diszig; zero inbound packets has been
+  observed in live diagnostics.
+- Check firewall/NAT for inbound UDP.
+
+## An example does nothing
+
+`zig build examples` compiles and installs programs; it does not run them. Run
+`./zig-out/bin/<name>_example` (`.exe` on Windows). Some examples are
+compile-only and print only a summary. Read the file comment.
 
 ## Docs validation fails
 
-Run `zig build docs`. A changed Zig snippet must match its compiled example in
-`examples/docs_*.zig`; the snippet checker fails on drift. Missing navigation
-pages fail `tools/check_repository.py`.
+- A changed Zig snippet must match its compiled example in
+  `examples/docs_*.zig`. The snippet checker fails on drift.
+- Missing navigation pages fail `tools/check_repository.py`.
+- `mint validate` and `mint broken-links` must be run from `docs/` when the
+  Mintlify CLI is installed.
+
+## Still stuck
+
+Include the command, Zig version, platform, HTTP status or close code, and the
+smallest reproduction. Redact tokens, webhook URLs, interaction tokens and
+private payloads.

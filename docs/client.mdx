@@ -1,8 +1,61 @@
-# Client
+---
+title: 'Client facade'
+description: 'One client for REST, Gateway, cache, listeners and optional modules.'
+---
 
-`client.Client` is a thin facade over the existing REST, Gateway, sharding and
+`client.Client` is a thin facade over the REST, Gateway, sharding and
 interaction layers. It does not duplicate protocol parsing, rate limiting,
 heartbeat or builder logic.
+
+## At a glance
+
+- REST-only mode is the default and never opens a WebSocket.
+- Gateway mode adds one session, Identify, heartbeat and typed events.
+- One client owns one shard. Create one client per shard.
+- `run` starts a bounded dispatch worker and pumps until close, `stop` or a
+  reconnect decision.
+- `deinit` stops and joins owned work; call it once after all users stop.
+
+Create a client from a token and intents:
+
+```zig
+pub fn initClient(init: std.process.Init, token: []const u8) !void {
+    var client = try diszig.client.Client.initFromConfig(init.gpa, init.io, .{
+        .token = token,
+        .intents = diszig.intents.guilds,
+    });
+    defer client.deinit();
+}
+```
+
+For a complete listener example, see [First bot](/guides/first-bot).
+
+## Fetch and mutation helpers
+
+These methods wrap common REST calls, promote authoritative results into the
+bounded cache and return owned values where noted. Use the REST endpoint pages
+when you need a route that is not listed here.
+
+| Family | Helpers |
+| --- | --- |
+| Users | `fetchUser`, `fetchCurrentUser`, `createDm` |
+| Messages | `fetchMessage`, `sendMessage`, `editMessage`, `deleteMessage`, `bulkDeleteMessages`, `react`, `removeReaction`, `pinMessage`, `unpinMessage`, `crosspostMessage` |
+| Channels and threads | `fetchChannel`, `editChannel`, `deleteChannel`, `moveChannels`, `startThread`, `createThreadFromMessage`, `joinThread`, `leaveThread`, `setThreadArchived`, `setForumTags` |
+| Guilds and members | `fetchGuild`, `editGuild`, `leaveGuild`, `deleteGuild`, `fetchMember`, `addMemberRole`, `removeMemberRole`, `kickMember`, `banMember`, `unbanMember`, `timeoutMember`, `fetchBan`, `listBans`, `fetchAuditLog`, `listThreadMembers`, `listCurrentUserGuilds`, `fetchGuildVanity` |
+| Roles | `fetchRole`, `createRole`, `editRole`, `deleteRole` |
+| Invites | `fetchInvite`, `createChannelInvite`, `deleteInvite` |
+| Emoji and stickers | `fetchGuildEmoji`, `createGuildEmoji`, `deleteGuildEmoji`, `listApplicationEmojis`, `fetchApplicationEmoji`, `fetchGuildSticker`, `listGuildStickers`, `createGuildSticker`, `editGuildSticker`, `deleteGuildSticker`, `listStickerPacks` |
+| Soundboard | `listDefaultSounds`, `listGuildSounds`, `fetchGuildSound`, `createGuildSound`, `editGuildSound`, `deleteGuildSound`, `sendSound` |
+| Stage and voice regions | `fetchStageInstance`, `createStageInstance`, `editStageInstance`, `deleteStageInstance`, `listVoiceRegions` |
+| Webhooks | `fetchWebhook`, `fetchWebhookWithToken`, `createWebhook`, `editWebhook`, `deleteWebhook`, `deleteWebhookWithToken`, `executeWebhook`, `fetchWebhookMessage`, `editWebhookMessage` |
+| Scheduled events | `fetchScheduledEvent`, `createScheduledEvent`, `editScheduledEvent`, `deleteScheduledEvent` |
+| Templates and SKUs | `getPublicTemplate`, `createGuildTemplate`, `createGuildFromTemplate`, `deleteGuildTemplate`, `listSkus`, `fetchSubscription`, `fetchEntitlement`, `consumeEntitlement`, `fetchCurrentApplication`, `fetchApplication` |
+| AutoModeration | `listAutomodRules`, `fetchAutomodRule`, `createAutomodRule`, `editAutomodRule`, `deleteAutomodRule` |
+| Polls | `endPoll` |
+
+A returned `?T` means "not found or not visible". Methods that return an owned
+value require `deinit`; `void` mutations do not. `FetchOptions` controls cache
+use and force refresh.
 
 ## Modes
 
@@ -20,10 +73,11 @@ REST-only, HTTP interaction and bot entrypoints share the same root import:
 ## Ownership and shutdown
 
 All option slices, URLs, tokens and listener contexts are borrowed for the
-client lifetime. `deinit` stops and joins the heartbeat thread, releases the
-session, closes the REST client and clears the listener list. No handler runs
-during shutdown; close the session from the owner that is blocked in `pump` if
-the caller needs immediate cancellation.
+client lifetime. `deinit` stops new work, waits for a handler that is already
+running, drains and joins the dispatch worker, stops the heartbeat thread,
+releases the session, closes the REST client and clears the listener list. Call
+it only after your own users have stopped calling the client, and keep handler
+contexts alive until it returns.
 
 The facade has no hidden global state, telemetry or mandatory voice/hybrid
 initialization.
@@ -46,11 +100,13 @@ A REST-only client returns `error.RestOnly` instead of blocking.
 
 ## Errors and shards
 
-Construction rejects zero/out-of-range shard totals and ids, malformed Gateway
-URLs and more than one listener slot per registration. `ownsGuild` exposes the
-documented shard routing without opening a connection. REST and Gateway errors
-propagate from their packages unchanged; the facade does not downgrade protocol
-versions or retry ambiguous writes.
+Construction rejects zero or out-of-range shard totals and ids, and malformed
+Gateway URLs. `subscribe` and `on` reject the 17th active listener with
+`error.TooManyListeners`; duplicate registrations are allowed until the fixed
+capacity is full. `ownsGuild` exposes the documented shard routing without
+opening a connection. REST and Gateway errors propagate from their packages
+unchanged; the facade does not downgrade protocol versions or retry ambiguous
+writes.
 
 ## Resource managers and caches
 
@@ -312,8 +368,9 @@ step or completion; a step left `running` after a crash is reported implicitly
 for the caller to retry or fail.
 
 Journal encoding is versioned (`APJ1`), dependency-checked, bounded and rejects
-trailing bytes. The module performs no REST calls and does not remap ids; a
-REST-facing apply layer remains unshipped.
+trailing bytes. The module performs no REST calls and does not remap ids by
+itself; `apply_runner` executes steps through a caller-supplied executor. A
+ready-made REST snapshot restore is not included.
 
 `client.apply_runner.run` executes the plan with a caller-supplied `Executor`
 callback (the caller performs the create/edit and returns the created id). It
@@ -550,8 +607,8 @@ the dispatch queue; `Options.dispatch_capacity` fixes the queue size and
 worker does not spawn extra threads and `stopDispatch`/`deinit` drain and join
 it. The client must not move after `startDispatch`. Heartbeats run
 independently of handler execution, so a slow handler delays dispatch but not
-keepalive. Synchronous `pump` remains the default mode and returns handler
-errors to its caller.
+keepalive. If you call `pump` without `startDispatch`, dispatch is synchronous
+on the calling thread and handler errors return to the caller.
 
 
 ## Focused command dispatch

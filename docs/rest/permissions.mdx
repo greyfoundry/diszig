@@ -1,17 +1,23 @@
 ---
 title: 'Permissions REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Read computed permissions and manage channel permission overwrites.'
 ---
 
-All 6 reviewed **permissions** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes read effective member and role permissions and manage per-channel permission overwrites. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/channels/{}/permissions/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/permissions/member/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/permissions/role/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/permissions/member/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/permissions/role/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/channels/{}/permissions/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getChannelMember` | `GET` | `/channels/{channel_id}/permissions/member/{user_id}` | Read a member's permissions in a channel. |
+| `getChannelRole` | `GET` | `/channels/{channel_id}/permissions/role/{role_id}` | Read a role's permissions in a channel. |
+| `putOverwrite` | `PUT` | `/channels/{channel_id}/permissions/{overwrite_id}` | Create or replace a channel overwrite. |
+| `deleteOverwrite` | `DELETE` | `/channels/{channel_id}/permissions/{overwrite_id}` | Delete a channel overwrite. |
+| `getGuildMember` | `GET` | `/guilds/{guild_id}/permissions/member/{user_id}` | Read a member's guild permissions. |
+| `getGuildRole` | `GET` | `/guilds/{guild_id}/permissions/role/{role_id}` | Read a role's guild permissions. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The two channel permission reads accept `implicit`, which includes permissions inherited from other overwrites and roles.
+- `PUT /channels/{}/permissions/{}` sends the overwrite body you provide; `DELETE` removes it.
+- The guild-level routes are read-only.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

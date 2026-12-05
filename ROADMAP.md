@@ -1,15 +1,30 @@
 # Roadmap
 
-This is a direction, not a release schedule. No feature below is currently verified as shipped.
+This is a direction, not a release schedule. For what works today, see
+[docs/status.mdx](docs/status.mdx).
 
-1. Confirm compiler, transport and package feasibility; establish root build and first protocol tests.
-2. Implement typed protocol primitives and a standalone REST client, including rate limiting and safe errors.
-3. Implement Gateway sessions, recovery and event dispatch.
-4. Deliver native sharding and local hybrid clustering with shared budgets, bounded IPC and recovery.
-5. Deliver the first functional client with commands, interactions, legacy message components and Components V2. The first functional release must include both sharding modes; earlier standalone packages may be labelled previews.
-6. Expand typed and raw coverage against the current documented Discord API, with coverage evidence, builders and managers.
-7. Harden caches, compatibility, resource bounds, native platform tests, benchmarks and security/release processes.
-8. Add optional modern voice with DAVE and Opus; evaluate multi-host coordination once local sharding is reliable.
-9. Continue compiler upgrades, protocol drift review and the migration towards Zig 1.0. Diszig stability is a separate decision.
+## Now
 
-See the handbook for scope and the compatibility policy for verified support. Experimental or gated APIs are marked separately; private endpoints and self-bots are out of scope.
+- Finish first-class voice support: receive/decrypt, move/rejoin, non-Windows
+  packaging and end-to-end player/resource APIs.
+- Add a media playback path from queue/player state to the voice transport.
+- Expand typed event and REST model coverage where responses are still raw.
+- Improve command deployment: REST apply for sync plans and a scoped
+  preview/apply workflow.
+- Add a REST-facing snapshot restore built on `apply_runner`.
+
+## Next
+
+- More platform coverage: native Linux and macOS runs, ARM64 builds.
+- Automatic Gateway reconnect policy as an opt-in helper, keeping the current
+  caller-owned default.
+- Further Zig compiler upgrades, tracked as deliberate migrations.
+- Continue protocol drift review against official Discord documentation.
+
+## Not planned
+
+- User-account automation, self-bots or undocumented user-client routes.
+- Rate-limit bypass.
+- A hosted multi-tenant proxy or credential broker.
+- Full 1:1 discord.js member parity.
+- Multi-host shard coordination without a reviewed ownership model.

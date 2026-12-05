@@ -1,18 +1,24 @@
 ---
 title: 'Roles REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'List, create, update, reorder, and delete guild roles.'
 ---
 
-All 7 reviewed **roles** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes manage a guild's roles and their positions. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/roles/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/roles` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/roles/member-counts` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/roles/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/roles` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/roles/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/roles` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getRoles` | `GET` | `/guilds/{}/roles` | List the guild's roles. |
+| `getRole` | `GET` | `/guilds/{guild_id}/roles/{role_id}` | Fetch one role. |
+| `getMemberCounts` | `GET` | `/guilds/{}/roles/member-counts` | Count members per role. |
+| `createRole` | `POST` | `/guilds/{}/roles` | Create a role. |
+| `modifyRole` | `PATCH` | `/guilds/{guild_id}/roles/{role_id}` | Update a role. |
+| `modifyPositions` | `PATCH` | `/guilds/{}/roles` | Reorder roles. |
+| `deleteRole` | `DELETE` | `/guilds/{guild_id}/roles/{role_id}` | Delete a role. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- Create, update, reorder, and delete accept an optional audit-log reason.
+- `PATCH /guilds/{}/roles` sends an array of role position objects; `PATCH /guilds/{}/roles/{}` updates one role's fields.
+- `GET /guilds/{}/roles/member-counts` is read-only and takes no query.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

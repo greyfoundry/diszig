@@ -1,6 +1,6 @@
 ---
 title: 'Diszig'
-description: 'A native Discord SDK for Zig.'
+description: 'A native Discord SDK for Zig with REST, Gateway, interactions, builders and sharding.'
 ---
 
 <picture>
@@ -9,14 +9,47 @@ description: 'A native Discord SDK for Zig.'
   <img alt="Diszig purple open-D with amber code chevrons" src="/assets/brand/docs-hero-light.svg" width="100%" />
 </picture>
 
-Diszig is an independent Greyfoundry project for developers building Discord applications in Zig. We're taking the familiar client, event and builder experience of discord.js and adapting it to Zig's ownership and error-handling conventions.
+Diszig is a native Discord SDK for Zig. It gives you a REST client, a Gateway
+session, typed events, slash-command and component builders, signed interaction
+handling, a client facade and sharding without a Node.js runtime, database,
+Redis or hosted service.
 
-The SDK is in early development and has no tagged release or live-verified
-Discord session yet. The source checkout now contains a native REST client with
-documented endpoint wrappers, protocol models, Gateway framing and recovery
-policy, builders, interactions, a client facade, and native/hybrid sharding. All
-of that is covered by offline tests, not by live traffic. Start with
-[installation](/installation), [project status](/status) and the
-[architecture](/architecture) to see the exact verification boundary.
+The API follows Zig ownership rules: you pass an allocator and `std.Io`, you
+choose when to start network work, and returned data tells you whether it is
+borrowed or owned.
 
-The core is intended to work without a database, Redis, a separate language runtime or a hosted service. Optional features will have explicit requirements.
+## What you can build today
+
+- **Bots and REST tools.** Use the shared REST scheduler with documented route
+  wrappers, retries, rate-limit admission, multipart uploads, pagination and
+  audited writes.
+- **Gateway applications.** Connect, identify, heartbeat, resume and dispatch
+  typed events, with raw payloads retained for events that are not typed yet.
+- **Slash commands and components.** Build command payloads, buttons, selects,
+  modals, embeds and message payloads, then verify and acknowledge interactions.
+- **Sharded deployments.** Run native shards in one process or a hybrid
+  supervisor/worker topology with explicit ownership and identify budgets.
+- **Optional extensions.** Add collectors, paginators, transcripts, snapshots,
+  giveaways, queue/player state and an optional host-integrated REST proxy.
+
+## Requirements
+
+- Zig **0.17.1**
+- A Discord bot token for live requests
+- Python 3 only if you are running the repository's own gates
+
+Diszig is pre-release (`0.1.0-beta.1`). There is a tagged GitHub release
+archive, but no package-registry entry; add the checkout or archive as a
+dependency. Read [Compatibility](/compatibility) for platform status and
+[Support and maturity](/status) for known gaps.
+
+## Start here
+
+1. [Installation](/installation) - clone the checkout and add it to a project.
+2. [Quickstart](/quickstart) - create a client and send your first request.
+3. [First bot](/guides/first-bot) - connect to the Gateway and handle events.
+4. [REST guide](/guides/rest) - authentication, retries, errors and uploads.
+5. [API map](/api) - every public module and its ownership rules.
+
+If you are coming from discord.js, start with [Migrating from
+discord.js](/migrations).

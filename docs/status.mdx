@@ -1,161 +1,74 @@
 ---
-title: 'Project status'
+title: 'Support and maturity'
+description: 'What Diszig supports today, what is partial and what is not available.'
 ---
 
-Diszig is in beta as `0.1.0-beta.1`. The repository contains an R0 candidate with
-offline-tested components for a native Zig Discord SDK: REST endpoint wrappers,
-shared protocol models, Gateway transport and recovery policy, builders,
-interactions, a client facade, and native/hybrid sharding. Component tests do not
-establish integrated SDK parity or stable-API readiness. The earlier voice
-verification report is recorded below; it does not establish receive, move or
-platform support.
+Diszig is pre-release. The current version is `0.1.0-beta.1`, tagged with a
+GitHub release archive and SHA-256 checksum. There is no package-registry
+release and no production support commitment.
 
-## Implemented and offline verified
+Use the checkout or release archive for evaluation and early projects. Read
+[Compatibility](/compatibility) before choosing a platform.
 
-- Snowflakes, timestamps, permissions, bounded redacted errors, tolerant inbound
-  JSON and shared models for users, guilds, applications, channels, commands,
-  components, interactions, messages, monetization, resources, voice control and
-  social.
-- A standalone REST transport with bot/bearer separation, same-origin redirects,
-  path/query helpers, finite retries, explicit ambiguity handling, multipart,
-  pagination, audit reasons, CDN helpers and OAuth2 request builders. The
-  public HTTP client applies bounded learned admission, parses server retry
-  waits, and enforces whole-operation deadlines.
-- Route/path/query wrappers for every reviewed endpoint group: applications,
-  audit logs, auto-moderation, bans, channels, commands, discovery, emoji,
-  entitlements, guilds, identities, interactions, invites, lobbies, members,
-  messages, OAuth2, partner SDK, permissions, pins, polls, reactions, role
-  connections, roles, scheduled events, SKUs, soundboard, stages, stickers,
-  subscriptions, templates, threads, users, voice state and webhooks.
-- Gateway WebSocket framing, bounded zlib-stream decompression, heartbeat
-  liveness, Identify/Resume payloads, close classification, recovery policy, a
-  fixed-capacity dispatch queue and typed event batches.
-- Message/embed builders, Components V2 and legacy component builders, signed
-  interaction verification and callback lifecycle helpers.
-- Client facade, native sharding, local hybrid supervisor/worker IPC, identify
-  budgets, REST coordination and ownership rules.
-- Deterministic allocation-failure, parser/IPC fuzz, dispatch/coordinator soak
-  and local microbenchmarks.
-
-### Current client extensions
-
-The `diszig.client` package also contains bounded, component-level extensions on top of
-the core transport and facade. They are implemented in `packages/client/`; the modules
-declare inline tests, but this page does not restate a test-run result or live result
-for them.
-
-- Typed facade fetch and mutation helpers for users, members, guilds, channels,
-  messages, roles, emoji, soundboard, templates, scheduled events, webhooks,
-  entitlements, subscriptions and the current application, with explicit cache/force
-  policy.
-- A bounded resource cache with partial/deleted states, cascade invalidation and
-  effective permission calculation.
-- Bounded dispatch collectors with message, reaction and interaction decoders.
-- A scoped paginator with control-token validation, expiry and a bounded lazy page
-  cache.
-- Permission-scoped text, JSON and escaped self-contained HTML transcript export.
-- Bounded versioned guild snapshots with zero-write role/channel merge plans.
-- A compare-and-swap storage contract with a bounded in-memory backend.
-- A bounded journaled apply core with dependency ordering, CAS transitions and
-  crash-resume; it does not perform REST creates or remap ids yet.
-- Giveaway winner selection and a compare-and-swap-backed lifecycle with recovery and
-  single-announcement bookkeeping.
-- A bounded music queue core with a player state machine (loop, seeded shuffle, seek,
-  duplicate/stale command ids) for owned track metadata; it performs no media
-  download, audio I/O or playback wiring.
-
-An optional host-integrated REST proxy handler ships (the host owns the listener,
-TLS and caller authentication; see [REST proxy handler](/proxy)). A hosted
-multi-tenant broker, music playback wiring to the native voice/audio pipeline,
-and REST-facing snapshot apply/remap are not shipped. The snapshot module
-produces zero-write plans only. No live Discord verification is recorded for
-these extensions; the boundary below still applies.
-
-## Verification boundary
+## Availability
 
 | Area | Status |
 | --- | --- |
-| Debug/`safe` tests | pass on Windows 11 x86-64 |
-| Hosted CI | Ubuntu and Windows jobs cover tests, fixtures and package gates |
-| Cross-compilation | protocol/REST compile-only checks; not runtime support |
-| Live Discord REST/Gateway | not tested |
-| Live voice/DAVE/Opus interoperability | earlier limited send report below; other scenarios require authorization and evidence |
-| External SDK parity | not claimed |
-| Endpoint-level REST v9 | not claimed |
-| Release artifact/tag | none published |
+| Protocol models | **Available.** Snowflakes, timestamps, permissions, intents, JSON bounds and typed wire models |
+| REST | **Available.** Bot and bearer auth, learned rate-limit admission, retries, multipart uploads, pagination, audit reasons, CDN helpers and v10 route wrappers |
+| Gateway | **Available with caller-owned reconnect.** Framing, zlib-stream compression, Identify/Resume, heartbeat, close classification, bounded dispatch and typed events |
+| Client facade | **Available.** REST-only or Gateway mode, resource cache, fetch/mutation helpers and listeners |
+| Commands and interactions | **Available, with gaps.** Command builders, sync preview, signed HTTP verification, lifecycle and argument accessors |
+| Message builders | **Available.** Content, embeds, allowed mentions, attachments, legacy components, Components V2 and modals |
+| Sharding | **Available.** Native shards and a local supervisor/worker topology with ownership fencing |
+| Optional client modules | **Available.** Collectors, paginator, transcripts, snapshots and plans, giveaways, queue/player state and a host-integrated REST proxy handler |
+| Voice | **Partial and off by default.** Control and transport code exists; a limited Windows x64 live join and encrypted Opus send were recorded |
+| Media playback | **Not available.** No media download, audio I/O or player wiring to a voice transport |
 
-## R0 candidate gate
+## Platform support
 
-| Requirement | State |
-| --- | --- |
-| Native and local hybrid sharding | implemented, offline tested |
-| Shared Identify/REST budgets | coordination helpers tested; public-path integration remains incomplete |
-| REST and Gateway recovery policy | implemented, offline tested |
-| Commands and interactions | implemented, offline tested |
-| Legacy and Components V2 builders | implemented, offline tested |
-| External package consumer | exercised by the consumer fixture |
-| Documentation and coverage | present; no live claims |
-| Human review of the exact candidate | **pending** |
+- **Compiler:** Zig 0.17.1. Other versions are not tested.
+- **Tested host:** Windows 11 x86-64 in Debug and `safe` modes.
+- **CI hosts:** Ubuntu and Windows x86-64.
+- **Compile-only:** protocol and REST cross-compilation checks for other targets.
+- **Not verified:** macOS, ARM64 runtime behavior, and non-Windows voice
+  packaging.
 
-The candidate is not approved while human review is pending. No push, tag,
-release, deployment or live test is implied by this page.
+A successful compile on another target is useful evidence, but it is not a
+platform support promise.
 
-## Candidate status (2026-12-02)
+## Known gaps
 
-All 229 work packages are accounted for. A clean source candidate was built from
-commit `3f9d7f8` (219 files, SHA-256
-`0a480b622796bf27ff79d107f7423472b74f12953144541b2923ca60230172ad`). It is not
-published. Optional voice was live verified for join and encrypted Opus send;
-receive/decrypt, non-zero transitions, reconnect/move and non-Windows packaging
-remain explicit gaps. Receive/decrypt is **not verified**: an undeafened live run
-observed zero inbound UDP packets. Move/rejoin, non-zero execute/media and
-non-Windows packaging are also unverified; voice close 4014 stopping without a
-reconnect storm is verified. The user reviewed the completed work on 2026-12-02 and explicitly deferred publication. Private vulnerability reporting is enabled and was verified on 2026-12-02; no release is authorized yet.
+- **Gateway reconnect loop.** Diszig classifies closes and returns a recovery
+  decision. It does not reconnect automatically; your application owns the
+  delay, retry and stop policy.
+- **Voice.** Receive/decrypt, move/rejoin, non-zero media paths and non-Windows
+  packaging are not verified. The default build links no voice library.
+- **Media.** Queue and player state are implemented, but media download, audio
+  I/O and playback wiring are not.
+- **Command deployment.** Command sync produces a preview plan. A REST apply
+  step, elected deployer and scoped preview/apply workflow are not included.
+- **Snapshot restore.** Snapshots produce zero-write plans and remaps. Applying
+  a snapshot through REST is not implemented.
+- **discord.js parity.** Diszig follows discord.js where it fits Zig, but it is
+  not a drop-in port and does not claim complete member parity.
+- **Proxy.** The handler is single-token and host-integrated. It does not
+  provide multi-tenant isolation, caller-token pass-through or a listener.
 
-## Deliberately not implemented
+## What the tests cover
 
-- Automatic Gateway reconnect orchestration beyond the documented recovery
-  policy and caller-driven pump.
-- An integrated voice player/resource/subscription API. Optional transport,
-  UDP media and native DAVE/Opus components exist, but availability depends on
-  the build and scenario. The default build links no native voice library.
-- Account-token/self-bot paths, rate-limit bypass or undocumented endpoints.
-- Optional external SDK emulation.
+Repository tests and local fixtures cover the protocol, REST transport,
+Gateway framing and recovery policy, builders, interactions, client modules,
+sharding IPC and optional voice components. They do not establish live Discord
+behavior for every route.
 
-## Independent review and test discovery (2026-12-03)
+A limited live voice join and encrypted Opus send were recorded on Windows
+x64. A broad live REST, Gateway and voice interoperability suite is not part of
+the repository.
 
-The clean Debug and safe gates execute the full collected suite; the build
-summary reports the current count. One Windows UDP timeout test is skipped
-because Zig 0.17.1 returns `ConcurrencyUnavailable` for `net_receive`
-concurrent batches; Windows voice receive remains unverified.
+## Related
 
-Core package roots aggregate their inline tests with
-`std.testing.refAllDecls`; public tests under `tests/` are wired individually.
-The vendored websocket unit tests are explicitly excluded: they target the
-unmodified upstream client/server and do not compile against Diszig's required
-`Host` header and current Zig version. The vendored client is exercised through
-the Gateway/voice integration tests and local transport fixtures. Optional
-native voice probes remain separate `voice-*` steps and are not part of the
-default gate; without their explicit directories they fail with a clear
-message.
-
-The original review reproduced an ignored server retry wait, an
-allocation-failure leak in resource cloning, corrupted pre-encoded paths and
-premature promotion of partial cached messages. The pre-encoded path defect
-(R-003), retry scheduling (R-001), clone rollback (R-002), init cleanup (R-004),
-partial-cache completeness (R-005) and upload-permit identity (R-007) are now
-fixed and covered by regressions.
-
-Discovery also surfaced and fixed defects that the previous gate never
-compiled: invalid JSON for embed footers and authors, required-empty upload
-error ordering, update-callback ephemeral error ordering, `parseHello` opcode
-ordering, a removed `std.Thread.Mutex` reference in the IPC shared writer, and
-several stale assertions. Those fixes are covered by the now-collected
-regressions.
-
-Treat the earlier candidate account above as historical evidence, not approval
-of the current SDK. Full behavioural parity, integrated recovery and the
-remaining correctness contracts remain under review.
-
-See [Coverage](/coverage), [Operations](/operations), [Performance](/performance)
-and [Security](/security) for the detailed evidence rules.
+- [Compatibility](/compatibility) - compiler, platform and protocol version.
+- [REST guide](/guides/rest) and [Gateway](/gateway) - practical entry points.
+- [Security](/security) - token and deployment requirements.
+- [Contributing](/contributing) - build, test and release gates for maintainers.

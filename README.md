@@ -11,71 +11,124 @@
 
 **Discord, the Zig way.**
 
-Diszig is a native Discord SDK for Zig. We're building the kind of library Zig developers should be able to reach for when they want to write a Discord bot: a client that handles the connection, typed events, builders for the things you send to Discord, and direct access to the API when you need it.
+Diszig is a native Discord SDK for Zig. It gives you a REST client, a Gateway
+session, typed events, builders for messages and components, signed interaction
+handling, a client facade and sharding without a Node.js runtime, database or
+hosted service.
 
-> **Beta 0.1.0.** Diszig now has a native REST transport with documented endpoint wrappers, shared protocol models, Gateway transport/recovery, typed events, message/embed/component builders, signed interactions, a client facade, and native/hybrid sharding. Optional voice has a real WebSocket/UDP/DAVE send path with an authorized live join and encrypted Opus send; receive/decrypt, move/rejoin and non-Windows packaging remain unverified. This beta is versioned `0.1.0-beta.1`; the source archive, checksums and release notes are attached to the tag. See [Project status](docs/status.mdx) and [Coverage](docs/coverage.mdx) for the exact boundary.
+The API follows Zig ownership rules: you pass an allocator and `std.Io`, you
+choose when network work starts, and returned values tell you whether they are
+borrowed or owned.
 
-## Why Diszig?
+> **Pre-release `0.1.0-beta.1`.** A tag and GitHub release archive exist, but
+> there is no package-registry entry and no production support commitment. Voice
+> is optional and partly verified. Read
+> [Support and maturity](docs/status.mdx) before
+> depending on a feature.
 
-Discord has a well-established library ecosystem in JavaScript, Rust and Go. Zig has had several interesting implementations too, but we want to build one that stays maintained as both Discord and Zig change.
+## Install
 
-The public interface takes inspiration from discord.js. Underneath, it's Zig: explicit allocation and ownership, errors that callers can handle, and a build that doesn't need another language runtime.
+Diszig requires Zig **0.17.1**. While the package is in beta, add the checkout as
+a path dependency:
 
-## What we're building
+```zon
+.dependencies = .{
+    .diszig = .{ .path = "../diszig" },
+},
+```
 
-- REST and Gateway support, with typed requests and events and direct access to documented APIs.
-- Application commands, interactions, embeds, legacy message components and Components V2.
-- Native sharding for a single process and hybrid sharding for bots that need several workers, without requiring Redis.
-- Configurable caching, predictable resource lifetimes and documented recovery behaviour.
-- Optional voice support, including modern Discord voice encryption.
-- A compatibility and coverage matrix that tells you what actually works.
+Then import the root module:
 
-See [ROADMAP.md](ROADMAP.md) and [COMPATIBILITY.md](COMPATIBILITY.md) for scope and status. The [handbook](docs/index.mdx) covers the project design and current limitations. [Protocol references](docs/references.mdx) records the pinned official Discord documentation baseline.
+```zig
+const diszig = @import("diszig");
+```
+
+See [Installation](docs/installation.mdx) and
+[Quickstart](docs/quickstart.mdx) for complete
+programs.
+
+## What is included
+
+- REST: bot/bearer auth, learned rate-limit admission, retries, multipart
+  uploads, pagination, audit reasons and v10 route wrappers.
+- Gateway: framing, `zlib-stream` compression, Identify/Resume, heartbeat, close
+  classification, bounded dispatch and typed events.
+- Interactions: command builders, sync preview, signed HTTP verification,
+  lifecycle and argument accessors.
+- Builders: messages, embeds, allowed mentions, legacy components, Components V2
+  and modals.
+- Client: REST-only or Gateway mode, bounded cache, fetch/mutation helpers,
+  collectors, pagination, transcripts, snapshots, giveaways and queue/player
+  state.
+- Sharding: native shards and a local supervisor/worker topology with ownership
+  fencing and shared REST/Identify budgets.
+- Optional voice: control, UDP/RTP, DAVE, Opus and audio primitives. Off by
+  default; no end-to-end player.
+
+## Documentation
+
+The full documentation lives in `docs/`. Start with:
+
+- [Installation](docs/installation.mdx)
+- [Quickstart](docs/quickstart.mdx)
+- [First bot](docs/guides/first-bot.mdx)
+- [REST guide](docs/guides/rest.mdx)
+- [API overview](docs/api.mdx)
+- [Examples](docs/examples.mdx)
 
 ## Development
 
-The SDK uses Zig's native build and package system. The current package targets Zig 0.17.1 and exposes a `diszig` module plus a lower-level `protocol` module. Run:
-
 ```bash
+git clone https://github.com/greyfoundry/diszig.git
+cd diszig
 zig build test
+zig build check
+zig build examples
 ```
 
-Tests pass in Debug and `-Doptimize=safe` on Windows x86-64. Linux, macOS and ARM64 remain unverified targets. `zig build check` runs the unit tests, package allowlist gate and archive consumer. `zig build docs` validates the handbook when Mintlify is installed. The CI workflow adds a format check and a `safe` run on Linux and Windows; hosted results are independent evidence, not a release claim. Examples are compiled rather than maintained as disconnected snippets.
+`zig build check` runs the unit tests, repository and package checks, coverage
+and drift checks, the external consumer and the documentation snippet checks.
+`zig build docs` also needs the Mintlify CLI.
 
-The current repository contains:
+Repository layout:
 
 ```text
-build.zig, build.zig.zon  Root package and module graph
-src/root.zig              Public entrypoint
-packages/protocol/        Snowflake, error context and JSON helpers
-.agents/skills/          Shared project workflows
-.claude/skills/          Claude pointers to the shared workflows
-.cursor/rules/          Cursor pointer to AGENTS.md
-.github/                Issue/PR templates and Copilot instructions
-.vscode/                Editor settings and extension recommendation
-docs/                   Mintlify handbook source
-tools/                  Repository metadata check
-AGENTS.md               Canonical engineering instructions
+build.zig, build.zig.zon   Root package and module graph
+src/root.zig               Public entrypoint
+packages/protocol/         Snowflakes, models, intents, permissions and JSON
+packages/rest/             HTTP transport, scheduler and endpoint wrappers
+packages/gateway/          WebSocket, recovery, dispatch and typed events
+packages/builders/         Message, embed and component builders
+packages/interactions/     Commands, verification and lifecycle
+packages/sharding/         Assignment, IPC, supervision and coordination
+packages/client/           Facade, cache and optional client modules
+packages/voice/            Optional voice components
+examples/                  Compiled examples
+docs/                      Mintlify documentation source
+tests/                     Public and integration tests
+tools/                     Maintenance checks
 ```
 
-The root Markdown files cover licensing, contribution, security, AI assistance, compatibility and the roadmap. See [architecture](docs/architecture.mdx) for the package layout and implemented surfaces and [gateway](docs/gateway.mdx) for the transport, heartbeat, recovery and dispatch boundary. REST endpoints, automatic Gateway reconnect orchestration, typed event payloads, client and examples will be added with tested implementation.
-
-With Python 3.10+ and Git available, run `python tools/check_repository.py` to check tracked-path exclusions, documentation navigation and skill metadata. This checks repository metadata only. Python is for maintenance tooling; it is not an SDK runtime requirement. The handbook validates locally with `mint validate` and `mint broken-links` in `docs/`.
+Platform status: Windows 11 x86-64 is tested natively; Ubuntu and Windows x86-64
+run in CI. Other targets are compile-only unless
+[Compatibility](docs/compatibility.mdx) says
+otherwise.
 
 ## Contributing
 
-Issues, pull requests and design discussions are welcome. If you're planning a substantial change, open a discussion first; it's easier to agree on the design before either of us spends a weekend implementing it.
+Issues, pull requests and design discussions are welcome. Discuss substantial
+API, transport or sharding changes before implementing them. AI-assisted work is
+welcome when disclosed and fully reviewed by a human.
 
-AI-assisted contributions are welcome. Read, understand and test the changes before submitting them, and disclose material AI involvement. See [CONTRIBUTING.md](CONTRIBUTING.md), [AI_POLICY.md](AI_POLICY.md) and [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md), [AI_POLICY.md](AI_POLICY.md) and
+[AI_DISCLOSURE.md](AI_DISCLOSURE.md).
 
 ## Security
 
-Please report vulnerabilities privately using the process in [SECURITY.md](SECURITY.md).
+Report vulnerabilities privately using [SECURITY.md](SECURITY.md). Do not post
+tokens, webhook URLs or private logs publicly.
 
 ## License
 
-[Apache-2.0](LICENSE). Diszig is an independent Greyfoundry project and is not affiliated with or endorsed by Discord.
-
-
-
-
+[Apache-2.0](LICENSE). Diszig is an independent Greyfoundry project and is not
+affiliated with or endorsed by Discord.

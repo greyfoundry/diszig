@@ -1717,6 +1717,7 @@ pub fn build(b: *std.Build) void {
 
     inline for (.{
         .{ "commands_example", "examples/commands.zig" },
+        .{ "first_bot_example", "examples/first_bot.zig" },
         .{ "rest_only_example", "examples/rest_only.zig" },
         .{ "modules_example", "examples/modules.zig" },
         .{ "recipes_storage_example", "examples/recipes_storage.zig" },
@@ -1730,6 +1731,14 @@ pub fn build(b: *std.Build) void {
         .{ "docs_quickstart_example", "examples/docs_quickstart.zig" },
         .{ "docs_gateway_example", "examples/docs_gateway.zig" },
         .{ "docs_proxy_example", "examples/docs_proxy.zig" },
+        .{ "docs_rest_example", "examples/docs_rest.zig" },
+        .{ "docs_interactions_example", "examples/docs_interactions.zig" },
+        .{ "docs_sharding_example", "examples/docs_sharding.zig" },
+        .{ "docs_builders_example", "examples/docs_builders.zig" },
+        .{ "docs_ownership_example", "examples/docs_ownership.zig" },
+        .{ "docs_parity_example", "examples/docs_parity.zig" },
+        .{ "docs_api_reference_example", "examples/docs_api-reference.zig" },
+        .{ "docs_client_example", "examples/docs_client.zig" },
         .{ "docs_voice_example", "examples/docs_voice.zig" },
     }) |item| {
         const example = b.addExecutable(.{

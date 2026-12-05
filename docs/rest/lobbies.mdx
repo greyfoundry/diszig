@@ -1,26 +1,33 @@
 ---
 title: 'Lobbies REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Create and manage lobbies, lobby members, and lobby messages.'
 ---
 
-All 15 reviewed **lobbies** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Lobbies group players for a shared activity. These routes create and update lobbies, manage membership, and read or send lobby messages. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/lobbies/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/lobbies/{}/members/@me` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/lobbies/{}/members/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/lobbies/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/lobbies/{}/messages` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/lobbies/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/lobbies/{}/channel-linking` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/lobbies` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/lobbies/{}/members/@me/invites` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/lobbies/{}/members/bulk` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/lobbies/{}/members/{}/invites` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/lobbies/{}/messages` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/lobbies` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/lobbies/{}/members/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/lobbies/{}/messages/{}/moderation-metadata` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `createLobby` | `POST` | `/lobbies` | Create a lobby. |
+| `putLobby` | `PUT` | `/lobbies` | Create a lobby (alternate form). |
+| `getLobby` | `GET` | `/lobbies/{}` | Fetch a lobby. |
+| `patchLobby` | `PATCH` | `/lobbies/{}` | Update a lobby. |
+| `deleteLobby` | `DELETE` | `/lobbies/{}` | Delete a lobby. |
+| `patchChannelLinking` | `PATCH` | `/lobbies/{}/channel-linking` | Update channel linking for a lobby. |
+| `leave` | `DELETE` | `/lobbies/{}/members/@me` | Leave a lobby. |
+| `putMember` | `PUT` | `/lobbies/{lobby_id}/members/{user_id}` | Add or replace a lobby member. |
+| `removeMember` | `DELETE` | `/lobbies/{lobby_id}/members/{user_id}` | Remove a lobby member. |
+| `inviteSelf` | `POST` | `/lobbies/{}/members/@me/invites` | Invite yourself to a lobby. |
+| `inviteMember` | `POST` | `/lobbies/{lobby_id}/members/{user_id}/invites` | Invite a user to a lobby. |
+| `bulkAddMembers` | `POST` | `/lobbies/{}/members/bulk` | Add members in bulk. |
+| `getMessages` | `GET` | `/lobbies/{}/messages` | List lobby messages. |
+| `createMessage` | `POST` | `/lobbies/{}/messages` | Send a lobby message. |
+| `putMessageModeration` | `PUT` | `/lobbies/{lobby_id}/messages/{message_id}/moderation-metadata` | Set moderation metadata on a message. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The message list accepts `limit` and `before`.
+- `DELETE /lobbies/{}/members/@me` removes the current user; the member routes with an explicit id act on another user.
+- `PUT /lobbies` is the alternate create form and sends a caller-supplied JSON body.
+- Mutating routes send the JSON body you provide.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

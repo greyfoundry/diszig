@@ -10,7 +10,7 @@ pub fn surfaceSnippet() void {
     const voice = diszig.voice;
 
     if (voice.isAvailable()) {
-        // never taken today
+        // capability gate is closed until a shipping transport is verified
     } else {
         _ = voice.require() catch |err| switch (err) {
             error.UnsupportedVoice => {}, // disable the feature

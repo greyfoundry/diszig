@@ -1,57 +1,143 @@
 ---
 title: 'First bot'
-description: 'Connect the client facade to the Gateway, handle events and shut down cleanly.'
+description: 'Connect to the Gateway, handle events and shut down cleanly.'
 ---
 
-This guide describes the supported building blocks. It does not require a live
-Discord connection to compile; the compiled `examples/basic_bot.zig` shows the
-current facade.
+This guide turns the REST quickstart into a Gateway bot. It uses the client
+facade: one `Client` owns the REST transport, the Gateway session and the
+resource cache.
 
-## Create the client
+## Before you start
 
-`diszig.client.Client.init` composes the REST client, a Gateway session and the
-optional voice controller. REST-only mode is the default. To use the Gateway,
-set `.gateway` explicitly. Its required fields are `.url` and `.identify`;
-the latter carries the token, intents and connection properties. The REST
-authentication option is configured separately. See the compiled examples
-and [Gateway transport](/gateway) for the current low-level setup.
+- Complete [Quickstart](/quickstart) so the dependency and bot token work.
+- Enable the intents you need in the [Discord Developer
+  Portal](https://discord.com/developers/applications). This example uses
+  `GUILDS`, `GUILD_MESSAGES` and the privileged `MESSAGE_CONTENT` intent.
+- Invite the bot with permission to read the channel you will test in.
 
-The URL, version and encoding are caller-owned. There is no hidden downgrade.
+## The program
+
+Read the token from the environment and create the client with
+`Client.initFromConfig`. The token is borrowed for the lifetime of the client.
+
+```zig
+const std = @import("std");
+const diszig = @import("diszig");
+
+pub fn main(init: std.process.Init) !void {
+    const token = init.environ_map.get("DISCORD_BOT_TOKEN") orelse
+        return error.MissingBotToken;
+
+    var client = try diszig.client.Client.initFromConfig(init.gpa, init.io, .{
+        .token = token,
+        .intents = diszig.intents.guilds |
+            diszig.intents.guild_messages |
+            diszig.intents.message_content,
+        // Set this only after enabling Message Content Intent in the portal.
+        .allow_privileged = true,
+    });
+    defer client.deinit();
+
+    try client.subscribe(&client, onEvent);
+
+    client.run(init.gpa) catch |err| switch (err) {
+        error.ReconnectRequired => std.debug.print("reconnect required\n", .{}),
+        else => return err,
+    };
+}
+
+fn onEvent(context: *anyopaque, event: diszig.gateway.events.Event) anyerror!void {
+    _ = context;
+    switch (event) {
+        .ready => |ready| {
+            if (ready.user) |user| {
+                std.debug.print("ready as {s}\n", .{user.username});
+            } else {
+                std.debug.print("ready\n", .{});
+            }
+        },
+        .message_create => |message| {
+            const content = message.content.get() orelse return;
+            std.debug.print("message {d}: {s}\n", .{ message.id.toU64(), content });
+        },
+        else => {},
+    }
+}
+```
+
+Run it with the token in the environment:
+
+```bash
+zig build run
+```
+
+When the bot connects you should see `ready as your-bot-name`. A message in a
+visible channel produces a line with its id and content.
+
+The compiled copy of this program is `examples/first_bot.zig`.
 
 ## Intents
 
-Intents are explicit. Privileged intents require an acknowledgement and must be
-enabled in the Discord Developer Portal. Invalid or unapproved intents fail
-explicitly; do not silently add them.
+Intents decide which events Discord sends. Requesting fewer intents reduces
+traffic and avoids privileged-access requirements.
 
-## Pump and dispatch
+| Intent | Needed for |
+| --- | --- |
+| `guilds` | Guild, channel, role and thread events |
+| `guild_messages` | Message create/update/delete in guilds |
+| `message_content` | Reading `content` from most messages (privileged) |
+| `guild_members` | Member join/update/remove events (privileged) |
+| `guild_presences` | Presence updates (privileged) |
 
-`Client.pump` reads one Gateway message and dispatches typed events. Unknown
-events are delivered as raw events, not dropped. Callback data is borrowed for the
-callback; call the event copy helper to retain it.
+`Client.initFromConfig` passes the same token and intents to both REST and
+Gateway Identify. An unknown bit makes Identify fail and tears down the session;
+validation happens after the WebSocket opens. A privileged bit requires
+`allow_privileged = true`, and Discord must also have the intent enabled for the
+application.
 
-The current facade invokes callbacks synchronously inside `Client.pump`, in
-registration order. A callback error stops that dispatch. Slow callbacks delay
-the next socket read, including receipt of heartbeat acknowledgements, even
-when heartbeat sending has its own thread. The separate bounded dispatch
-queue is not automatically connected to this facade; applications must account
-for callback work and borrowed event lifetimes explicitly.
+## Events and lifetimes
+
+`subscribe` registers a callback for every dispatch. `on` returns a listener id
+you can remove with `off`; `once` removes itself before the first call.
+
+The event passed to a callback is borrowed for that call. Decoding uses a
+per-dispatch arena, so typed slices are valid only until the callback returns.
+If you need data later, copy the fields you need with your own allocator. Raw
+events keep the original payload and follow the same rule.
+
+Callbacks run on the dispatch worker that `run` starts, in registration order.
+The queue is bounded. If it fills, `pump` reports `.overloaded` and the client
+does not grow or block the socket reader. Handlers do not block heartbeats,
+which have their own thread. If you call `pump` directly without
+`startDispatch`, dispatch is synchronous on the calling thread and a slow
+handler does delay message reads and heartbeat acknowledgement processing.
+
+## Connection lifecycle
+
+`run` pumps the Gateway and returns when:
+
+- the socket closes normally,
+- `Client.stop` is called from another thread,
+- or recovery policy decides a new connection is required
+  (`error.ReconnectRequired`).
+
+Diszig implements heartbeat, Identify, Resume and close-code classification,
+but it does not reconnect automatically. Call `deinit`, create a new client and
+connect again when policy allows. Fatal close codes and exhausted identify or
+resume budgets are not retryable. See [Gateway transport](/gateway) for the full
+policy.
 
 ## Shutdown
 
-Shutdown order is fixed: stop accepting work, wake waiters, close the transport,
-join owned work, then release memory. `deinit` is called once. See
-[Ownership and concurrency](/ownership).
-
-## Commands and interactions
-
-Application-command registration and interaction callbacks are in the REST
-endpoint layer. Signed interaction verification and response helpers are in the
-`interactions` module. Public-key verification happens before JSON parsing.
+`deinit` stops new dispatch, waits for any handler that is already running,
+joins owned threads, closes the Gateway socket and releases REST and cache
+memory. Call it exactly once after `run` and after any other thread has stopped
+using the client. Keep callback contexts alive until `deinit` returns; do not
+free them while a handler may still use them.
 
 ## Next steps
 
-- [Gateway transport](/gateway)
-- [Interactions](/interactions)
-- [Sharding](/sharding)
-- [Examples](/examples)
+- [Gateway transport](/gateway): framing, compression, heartbeats and recovery.
+- [Interactions](/interactions): verify and answer slash commands.
+- [Builders](/builders): embeds, buttons, selects and modals.
+- [REST guide](/guides/rest): send messages, upload files and handle errors.

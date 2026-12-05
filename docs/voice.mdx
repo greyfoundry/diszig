@@ -1,217 +1,65 @@
 ---
-title: Voice (optional, in progress)
-description: Current voice status, DAVE requirements and the libdave integration plan
+title: 'Voice (optional)'
+description: 'Voice status, DAVE requirements and the optional control and media components.'
 ---
 
-No live voice connection has been implemented or verified yet. Discord voice
-itself is fully supported; what Discord discontinued was the **legacy non-DAVE
-connection**. Ordinary calls now require DAVE end-to-end encryption, with
+Voice is optional and off by default. The default build links no WebSocket, UDP,
+Opus, libdave or audio code. A bot that never imports `diszig.voice` pays
+nothing for it.
+
+Discord voice itself is supported; Discord discontinued **legacy non-DAVE
+connections**. Ordinary calls require DAVE end-to-end encryption, with
 enforcement from 2026-03-02. Stage channels are exempt from the E2EE
 requirement.
 
-`diszig.voice` is currently an explicit capability report: `isAvailable()` is
-false, `require()` returns `error.UnsupportedVoice`, and the default build links
-no WebSocket, UDP, Opus or libdave code. This is a current implementation gap,
-not a platform limitation.
+## Availability
 
-## What exists today
+`diszig.voice.isAvailable()` is `false` and `require()` returns
+`error.UnsupportedVoice`. That gate is intentional: there is no end-to-end voice
+player that Diszig can recommend for production yet.
 
-- **Pinned official libdave**: v1.3.0 (`v1.3.0/cpp`), MIT, with Discord's own
-  shared-library release assets for Windows x64, Linux x64/ARM64 and macOS
-  x64/ARM64. Each asset is pinned by SHA-256 in `tools/fetch_libdave.py`.
-- **C ABI bindings**: `packages/voice/dave.zig` binds a small, real subset of
-  the C API (max protocol version, session create/destroy, group init, protocol
-  version, marshalled MLS key package).
-- **Optional ABI probe**: `zig build voice-probe -Dlibdave-dir=...` links the
-  official library, creates a session, initializes it, obtains a key package,
-  and exercises the encryptor/decryptor in passthrough mode. It is excluded from
-  the default build and `zig build check`. A formed MLS group needs
-  voice-server external-sender/proposal payloads.
-- **Control layer**: `packages/voice/gateway.zig` covers the documented voice
-  opcode inventory (including binary DAVE opcodes), close-code classification,
-  AEAD negotiation (AES preferred, XChaCha required) with no plaintext fallback, main-Gateway state/server
-  correlation in either order, endpoint normalization, Identify/Select Protocol/
-  Heartbeat/Resume/Speaking/Media Sink Wants builders, JSON payload parsing and
-  server binary framing. It opens no socket and sends no audio.
-- **Voice WebSocket transport**: `packages/voice/transport.zig` builds the
-  version 8 endpoint, reuses the vendored WebSocket client, supports text and
-  binary frames, and drives Hello/Ready/session-description/heartbeat/close
-  through the control state machine. UDP, live DAVE media and audio remain later
-  batches; no live voice session is claimed.
-- **Voice UDP transport**: `packages/voice/udp_transport.zig` adds bounded
-  discovery, RTP send/receive, AEAD encryption, source binding and keepalive over
-  the existing UDP/RTP primitives. Loopback tests cover round-trip decryption and
-  unexpected-source rejection. No live Discord UDP socket is claimed.
-- **Offline recovery tests**: `tests/voice/recovery.zig` covers fatal, resume and
-  unknown close outcomes, finite reconnect budgets, kick/stop behaviour, secret
-  clearing and the descriptive `error.UnsupportedVoice` path. These tests open no
-  socket and do not verify interoperability.
-- **Transport primitives**: `packages/voice/udp.zig` builds and validates the
-  74-byte IP-discovery packets with SSRC binding; `packages/voice/rtp.zig`
-  builds/parses the Opus RTP header (including CSRC/extension length) and
-  encrypts/decrypts `rtpsize` packets with AES-256-GCM or
-  XChaCha20-Poly1305 using Zig's audited AEADs. Nonce, tag and trailer layout
-  match Discord's documented modes; keys are zeroed on rotation and failed
-  authentication exposes no plaintext. No socket is opened.
-- **DAVE transitions**: `packages/voice/transitions.zig` is the opcode 21-31
-  state machine (epoch preparation, proposals, commit/welcome, ready, execute,
-  downgrade, immediate transition 0, explicit invalid-commit plus key-package
-  reset), with JSON codecs for opcodes 21-24/31 and binary framing for 25-30.
-  `packages/voice/dave.zig` binds the public libdave session transition calls and
-  exposes a `Driver` that copies key package/commit-welcome/epoch-authenticator
-  output into caller buffers, plus encryptor/decryptor handles with key-ratchet
-  assignment. The probe exercises session creation, key packages and passthrough
-  media frames. A formed MLS group, ratcheted media and live transitions require
-  voice-server payloads and remain pending authorized live verification.
-- **DAVE live coordinator**: `packages/voice/dave_live.zig` drives the binary
-  DAVE opcodes through a backend interface (external sender, key package,
-  proposals, commit/welcome, prepare/execute transitions) and encrypts/decrypts
-  media only after an epoch is applied. It rejects plaintext before the group is
-  active, drops frames during an epoch change, refuses a non-advancing epoch and
-  zeroes retained group payloads on close. Fake-backend tests cover ordering,
-  invalid commit/welcome, rekeying and close. The native libdave adapter
-  (`packages/voice/dave_native.zig`) is compiled and run only by the optional
-  `voice-probe` step; it creates a real session, produces a key package and
-  fails closed without a ratchet. A real MLS group still requires voice-server
-  payloads, so no live interoperability is claimed.
-- **Audio pipeline**: `packages/voice/audio.zig` provides 48 kHz stereo 20 ms
-  frame geometry, a 20 ms pacer with bounded catch-up, speaking/silence policy,
-  cancellation, a fixed-capacity jitter buffer with explicit loss policy,
-  receive consent, and encoder/decoder vtables. The default build links no codec;
-  tests use a deterministic fake.
-- **Optional native Opus**: `packages/voice/opus.zig` implements those vtables
-  with the pinned official Opus v1.5.2 sources, compiled by Zig. The optional
-  probe encodes and decodes a real 20 ms frame and is excluded from the default
-  build.
-- **PCM adapters and pipeline wiring**: `packages/voice/audio_io.zig` connects
-  application-supplied file or pipe PCM sources/sinks (raw little-endian 48 kHz
-  stereo 20 ms frames) to the existing pacer, speaking/silence policy, jitter
-  buffer and encoder/decoder vtables. Receive stays disabled until the
-  application calls `grantConsent()`; no audio device is opened by the package
-  and nothing is recorded. Queues are fixed-capacity, cancellation is explicit,
-  and source/codec/sink failures return typed errors. `examples/voice_echo.zig`
-  compiles the wiring with a deterministic stand-in codec; it is not a live
-  audio path.
-- `examples/voice.zig` demonstrates the isolated pipeline with no socket, audio
-  device or codec dependency.
-- **Recovery policy**: `packages/voice/recovery.zig` maps voice close codes to a
-  finite resume/reconnect budget with capped exponential backoff. Fatal codes
-  stop immediately; unknown codes are bounded reconnects; a successful
-  Ready/Resumed clears the budgets.
-- **Session orchestration**: `packages/voice/session.zig` enforces the voice
-  handshake order (Hello → Identify → Ready → Select Protocol → Session
-  Description), selects AEAD without fallback, copies the 32-byte key into owned
-  storage, tracks the heartbeat interval, delegates DAVE transitions, and fails
-  closed on bad keys/order. The caller still owns sockets and payload buffers.
-- **Bounded controller**: `packages/voice/controller.zig` correlates
-  `VOICE_STATE_UPDATE` and `VOICE_SERVER_UPDATE` in either order, tracks at most
-  four guild sessions, and returns explicit `join`, `rejoin` (move) and `stop`
-  actions. It owns leave/kick/move/recovery/shutdown bookkeeping, joins
-  application-attached work exactly once, and copies the session id, token and
-  endpoint into fixed buffers that are wiped when a session ends. It opens no
-  socket, starts no thread and has no native dependency.
-- **Client-facade seam**: `packages/client/voice.zig` forwards decoded voice
-  events from `Client.dispatch` to the controller and calls an application
-  handler for every action. `Client.Options.voice` is null by default; setting
-  it requires a Gateway session. `Client.pump` forwards the main-Gateway recovery
-  decision when it returns `.closed`/`.reconnect_required`, and
-  `Client.notifyGatewayReconnect(decision)` is available for a custom
-  reconnection loop. The facade does not open a voice transport; a `join` action is
-  a request for the application to start one and call
-  `controller.markEstablished`/`attachWork`. No live join is implied.
-- **UDP socket**: `packages/voice/udp.zig` also provides a bound `UdpSocket`
-  with send/receive timeouts and a bounded discovery exchange. A loopback test
-  covers real send/receive and response parsing; no Discord server is contacted.
-- **Media path**: `packages/voice/media.zig` wraps encoded Opus frames in the RTP
-  header and `rtpsize` AEAD, advancing sequence/timestamp with unsigned wrapping.
-  Receive authenticates and decrypts before exposing payload; tampering and a
-  wrong key fail closed.
-- On 2026-11-27 the Windows x64 probe ran against the verified v1.3.0 asset,
-  reported protocol 1 and produced a non-empty MLS key package (392-393 bytes
-  across runs). That proves ABI feasibility; it is not a voice connection and
-  not a support claim.
+The lower-level components exist and are usable by an application that owns the
+transport and media loop:
 
-```bash
-python tools/fetch_libdave.py
-zig build voice-probe -Dlibdave-dir=third_party/libdave/v1.3.0/windows-x64
-python tools/fetch_opus.py
-zig build voice-audio-probe -Dopus-dir=third_party/opus/v1.5.2/src/opus-1.5.2
-```
+- voice Gateway v8 control messages, close classification and AEAD negotiation;
+- bounded UDP discovery, RTP framing and `rtpsize` encryption;
+- DAVE transition handling through the pinned libdave ABI;
+- 48 kHz stereo 20 ms audio geometry, pacing, jitter buffer, consent and codec
+  vtables;
+- optional native Opus through pinned sources;
+- finite resume/reconnect budgets and a bounded controller for join, move, kick
+  and shutdown actions.
 
-### Pinned assets
+The client facade can forward voice events to the controller, but it does not
+open a voice transport. A `join` action asks your application to do that.
 
-| Platform | Asset | SHA-256 |
-| --- | --- | --- |
-| Windows x64 | `libdave-Windows-X64-boringssl.zip` | `82993c4a9e5836f1dca01b4f7afeba72454321034dc41fda74bc239f620be6a2` |
-| Linux x64 | `libdave-Linux-X64-boringssl.zip` | `096e2b4cb64f4c9a5551b954ff717a89db7c5fe94e901860c339dd98d6f2c15d` |
-| Linux ARM64 | `libdave-Linux-ARM64-boringssl.zip` | `024bb556da335c884471256bcb30e4871e19b0a63aaaf9eec9898f83d8e5f81c` |
-| macOS x64 | `libdave-macOS-X64-boringssl.zip` | `041140b9fe4059e777d512219f796d00c8a3e38e98eb14cd49c9c5804b64367a` |
-| macOS ARM64 | `libdave-macOS-ARM64-boringssl.zip` | `111e46c61f2fa7ef23c7a2f7840330e59bcdb75e77728d2244536a031e601e02` |
+## What has been verified
 
-Windows ARM64 has no official libdave asset and is not claimed. The archive
-bundles libdave (MIT), BoringSSL, mlspp and nlohmann-json licences; those texts
-are shipped under `packages/voice/licenses/` and summarised in
-`THIRD_PARTY_NOTICES.md`. No libdave binary is distributed by this repository.
-The optional Opus source is pinned separately; its licence ships as
-`packages/voice/licenses/opus.txt`.
+A limited live run on Windows x64 reached voice join, AES-256-GCM transport,
+DAVE welcome transition 0, encrypted Opus send and a clean leave. A later linger
+run observed a non-zero transition and treated voice close `4014` as a stop
+without a reconnect storm.
 
-## Why there is no partial voice path
+Not verified:
 
-- A UDP/RTP client without DAVE would be unusable for ordinary calls because
-  legacy non-DAVE connections were discontinued.
-- Voice still needs the voice gateway v8 handshake, heartbeat with `seq_ack`,
-  buffered resume, UDP IP discovery, one select-protocol per session, AEAD RTP
-  framing and a codec pipeline. DAVE handles MLS and the media encryption
-  context through libdave.
-- Shipping a stub or a silent no-op would be a false support claim, so the
-  package stays explicitly unavailable until the transport is real.
+- receive and decrypt (an undeafened run observed zero inbound UDP packets);
+- move and rejoin;
+- non-zero execute and media paths;
+- stage-channel behavior;
+- non-Windows packaging;
+- a complete player or resource-subscription API.
 
-## Implementation phases
+Do not describe voice as production-ready from the limited send-path evidence.
 
-1. **Dependency feasibility and ABI** (done): pinned official libdave release,
-   SHA-256 verification, Zig C-ABI bindings, optional probe, licence inventory.
-2. **Control and negotiation** (done, transport-agnostic): opcode inventory,
-   close classification, AEAD selection, state/server correlation and control
-   payload codecs in packages/voice/gateway.zig.
-3. **Optional integration package**: make libdave and Opus opt-in through a
-   build option, with a `voice` feature that defaults off; add the required
-   NOTICE entries and a platform support matrix. Default consumers still link
-   nothing voice-related.
-4. **Voice gateway transport** (state machine and UDP socket done): v8
-   handshake, Identify/Ready/Session Description, heartbeat interval, buffered
-   resume, close classification and bounded UDP discovery. Remaining: binding the
-   WebSocket transport and the full send/receive loop. Stage channels can connect
-   without the E2EE media path.
-5. **Transport and media** (done non-live): discovery framing with SSRC binding,
-   RTP header parsing with CSRC/extension length, AES-GCM/XChaCha rtpsize
-   encryption with key rotation, a bounded UDP socket, and encoded-frame media
-   wiring through RTP/AEAD. Remaining: WebSocket binding, RTCP and live pacing.
-6. **DAVE session lifecycle** (protocol state machine done): external sender,
-   proposals, commit/welcome, epoch transitions, key ratchets and
-   encryptor/decryptor handles through libdave. Live MLS group transitions need
-   authorization and real voice-server payloads. MLS state is never
-   reimplemented in Zig.
-7. **Audio** (done non-live): pacing, bounded jitter/loss policy, cancellation,
-   consent and codec vtables, plus optional native Opus via the pinned official
-   sources. Remaining: ratcheted media send/receive through RTP and live audio.
-8. **Recovery and packaging** (recovery policy done): finite resume/reconnect
-   budgets with backoff and fatal-stop rules. Remaining: per-target consumer
-   builds and full socket integration.
-9. **Client lifecycle** (done non-live): main-Gateway voice-state/server
-   correlation in either order, bounded join/move/kick/reconnect/shutdown
-   actions, joined application work, and an explicit client-facade seam. No
-   transport is opened by the facade and no live join is claimed.
-10. **Verification**: deterministic protocol/encryption/controller fixtures
-    first; live voice checks only with explicit authorization and dated
-    evidence. No operational voice claim before that.
+## Capability gate
 
-## Current surface
+Use the gate to disable optional voice UI when the shipping path is absent:
 
 ```zig
 const voice = diszig.voice;
 
 if (voice.isAvailable()) {
-    // never taken today
+    // capability gate is closed until a shipping transport is verified
 } else {
     _ = voice.require() catch |err| switch (err) {
         error.UnsupportedVoice => {}, // disable the feature
@@ -220,15 +68,19 @@ if (voice.isAvailable()) {
 ```
 
 `voice.reasons` records the DAVE requirement, the probe-only dependency state
-and the missing transport. `voice.documented_gateway_version` is 8 and
-`voice.encryption_modes` lists the two current AEAD modes. `voice.libdave_release`
-is `v1.3.0/cpp`.
+and the missing shipping transport. `voice.documented_gateway_version` is `8`,
+`voice.encryption_modes` lists the supported AEAD modes and
+`voice.libdave_release` is `v1.3.0/cpp`.
 
-The controller can also be driven directly, without the client facade:
+## Driving the controller
+
+If you build your own transport, the controller correlates
+`VOICE_STATE_UPDATE` and `VOICE_SERVER_UPDATE` in either order and returns
+actions:
 
 ```zig
 var controller = diszig.voice.controller.Controller.init(bot_user_id);
-const actions = try controller.onState(state_update);  // or onServer first
+const actions = try controller.onState(state_update); // or onServer first
 for (actions.slice()) |action| switch (action) {
     .join => |join| startOwnVoiceTransport(join), // not provided by Diszig
     .rejoin => |move| closeOwnVoiceTransport(move),
@@ -236,41 +88,44 @@ for (actions.slice()) |action| switch (action) {
 };
 ```
 
-Action slices borrow controller buffers until the next controller call. The
-application must copy anything it retains. `attachWork` registers the own voice
-loop so `shutdown` can stop and join it; the controller never creates threads.
+Action slices borrow controller buffers until the next controller call. Copy
+anything you retain. `attachWork` registers your voice loop so `shutdown` can
+stop and join it; the controller never creates threads.
 
-## Authorized live verification (post-beta)
+## DAVE and consent
 
-Discord requires a recognisable `User-Agent` on bot REST requests; without it the
-API returns 403 code 40333 even for valid tokens. The REST client sends a default
-`DiscordBot (...)` header, and any external probe must set one explicitly.
+- Ordinary calls require DAVE. Do not attempt a plaintext fallback.
+- MLS state is handled by libdave; Diszig does not reimplement the protocol.
+- The controller holds at most four guild sessions and copies session ids,
+  tokens and endpoints into fixed buffers that are wiped when a session ends.
+- Receive stays disabled until the application grants consent. No audio device
+  is opened and nothing is recorded by the package.
+- Voice tokens and server URLs are secrets. Do not log them.
 
-On 2026-12-02 an authorized live run on Windows x86-64 reached voice join,
-AES-256-GCM transport, DAVE welcome transition 0, encrypted Opus send and a clean
-leave. A later linger run observed a non-zero transition and handled voice close
-`4014` as `stop` with no reconnect storm. Receive/decrypt, move/rejoin,
-non-zero execute/media, stage-channel behaviour and non-Windows packaging remain
-unverified. A later undeafened run also reached DAVE-ready and sent encrypted
-audio, but observed **zero inbound UDP packets**, so receive/decrypt is explicitly
-not claimed.
+## Native dependencies
 
-1. **Join**: Gateway voice-state update, voice Identify, Ready, IP discovery,
-   one Select Protocol, Session Description. Confirm the close code is not 4017
-   and that the negotiated mode is one of the two current AEAD modes.
-2. **DAVE**: capture opcode 25 external sender, 27 proposals, 29/30 commit or
-   welcome, 23 ready and 22 execute. Record epoch authenticators and confirm
-   they agree with a second client.
-3. **Send**: speak a short Opus frame, verify RTP sequence/timestamp/SSRC,
-   AEAD trailer and that a listening client decodes it.
-4. **Receive**: confirm consent, jitter ordering under loss, and that the
-   decoder output is bounded; no recording is written.
-5. **Recovery**: force a close (4015 and a fatal code), confirm resume stops at
-   the budget, fatal codes do not reconnect, and budgets clear after Resumed.
-6. **Stage channel**: confirm stage connection behaviour with the documented
-   E2EE exemption.
+Native probes are separate build steps and are not part of `zig build check`:
 
-Record the date, authorization reference, exact artifact, guild/channel IDs
-(redacted as needed), close codes, epoch authenticators and pass/fail per item.
-Do not mark voice operational before this pass.
+```bash
+python tools/fetch_libdave.py
+zig build voice-probe -Dlibdave-dir=third_party/libdave/v1.3.0/windows-x64
+python tools/fetch_opus.py
+zig build voice-audio-probe -Dopus-dir=third_party/opus/v1.5.2/src/opus-1.5.2
+```
 
+The probes prove that the pinned libraries link and that a real Opus frame
+encodes and decodes. They do not prove a live voice session on your platform.
+
+libdave assets exist for Windows x64, Linux x64/ARM64 and macOS x64/ARM64.
+Windows ARM64 has no official asset and is not claimed. Licenses for libdave,
+BoringSSL, mlspp, nlohmann-json and Opus ship under `packages/voice/licenses/`
+and are summarized in `THIRD_PARTY_NOTICES.md`.
+
+## Limits
+
+- No production player, resource subscription or audio-device API.
+- No receive/decrypt claim.
+- No multi-host voice coordination.
+- No live verification outside the limited Windows x64 send path.
+
+See [Support and maturity](/status) and [Examples](/examples).

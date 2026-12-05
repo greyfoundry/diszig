@@ -6,8 +6,22 @@
 const std = @import("std");
 const diszig = @import("diszig");
 
-pub fn createClient(allocator: std.mem.Allocator, io: std.Io) !diszig.client.Client {
-    return diszig.client.Client.init(allocator, io, .{});
+pub fn main(init: std.process.Init) !void {
+    var client = try diszig.client.Client.init(init.gpa, init.io, .{});
+    defer client.deinit();
+
+    std.debug.print("rest-only={any}\n", .{client.isRestOnly()});
 }
 
-pub fn main() void {}
+pub fn buildSnippet(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    exe: *std.Build.Step.Compile,
+) void {
+    const diszig_dep = b.dependency("diszig", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    exe.root_module.addImport("diszig", diszig_dep.module("diszig"));
+}

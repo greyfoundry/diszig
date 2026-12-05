@@ -1,19 +1,29 @@
 ---
 title: 'REST proxy handler'
-description: 'Optional host-integrated forwarding over the same REST owner'
+description: 'Forward authenticated requests through one configured REST owner.'
 ---
 
-`diszig.rest.proxy` is an optional, opt-in HTTP handler. It is **not** a
-listener, daemon, hosted service or general-purpose URL forwarder. The host
-application owns the HTTP server, TLS, caller authentication and deployment;
-Diszig maps an already-authenticated request fragment onto one explicitly
-configured `rest.Client`.
+`diszig.rest.proxy` is an optional HTTP handler for applications that need to
+forward Discord REST calls through a service they control. It is not a listener,
+daemon, hosted proxy or arbitrary URL forwarder.
 
-This is the approved P19.2 scope: single service token, fixed Discord origin,
-bot-auth routes only. Multi-tenant credential brokerage and caller-token
-pass-through are not supported.
+Use it when a trusted application already has an HTTP server and wants every
+Discord request to share one bot token, one scheduler and one set of limits. If
+your bot can call Discord directly, use `diszig.rest.Client` and skip this
+layer.
 
-## Shape
+## How it fits
+
+```text
+client -> your HTTP listener and authentication -> proxy.Handler
+       -> configured diszig.rest.Client -> Discord
+```
+
+The handler does not authenticate callers. Your server must decide who may use
+the endpoint before it builds a `proxy.Request`. The handler also does not open
+a listener, terminate TLS, store tokens or create a second rate limiter.
+
+A handler borrows one `rest.Client`:
 
 ```zig
 const proxy = diszig.rest.proxy;
@@ -30,43 +40,91 @@ defer response.deinit();
 // The handler owns no state and needs no deinit; rest_owner must outlive it.
 ```
 
-`proxyRequests(&rest_owner, options)` returns the same handler. The host passes
-only an authenticated caller's request; the handler never authenticates a user.
+`proxyRequests(&rest_owner, options)` is an alias for `Handler.init`.
 
-## Enforced boundaries
+## Request rules
 
-- Origin-form targets under `/api/v10` only. Absolute URLs, authority form,
-  `CONNECT`, fragments, controls, traversal, double-encoding and non-v10
-  prefixes are rejected before any upstream request.
-- Header allowlist: `content-type`, `accept`, optional
-  `x-audit-log-reason`. Inbound `Authorization`/`Proxy-Authorization`, cookies,
-  framing and hop-by-hop headers are rejected or dropped.
-- Token-bearing classes are rejected in this slice: `/webhooks`, `/oauth2`,
-  `/interactions` and `/applications/*/activity-instances*`.
-- Explicit bounds: target (2 KiB), headers (32 / 8 KiB), body (1 MiB), response
-  (1 MiB), all lowerable but never above the hard ceilings.
-- One REST owner and its existing admission/scheduler. No second limiter, no
-  retries. 429 keeps status and a validated `Retry-After`; deadline maps to 504;
-  transport failures map to a sanitized 502; 204/304 never gain a body.
-- Bodies are buffered within the limits; streaming parity is not claimed.
+The handler accepts only origin-form targets under `/api/v10`. It rejects
+absolute URLs, authority form, `CONNECT`, fragments, control characters,
+backslashes, repeated slashes, `.`/`..` segments, encoded or double-encoded
+traversal and non-v10 prefixes before any upstream request is made.
 
-## Deployment restriction
+The target is forwarded as path and query. It cannot change the Discord origin.
 
-Direct clients and proxied clients that use the same token must share one REST
-owner/scheduler. If they do not, the host must provide equivalent token-global
-coordination; the handler does not create cross-process coordination. A lost or
-uncertain owner fails closed rather than falling back to direct HTTP.
+Only these headers are forwarded:
 
-## Unsupported modes
+- `content-type`
+- `accept`
+- `x-audit-log-reason` when audit reasons are enabled
 
-Caller-token pass-through, multi-tenant isolation, OAuth2 token exchange,
-webhook/interaction-token proxying, arbitrary origins and automatic listeners
-are explicit exclusions. Attempting them is rejected or unsupported rather
-than silently elevated.
+Inbound `Authorization` and `Proxy-Authorization` are rejected: the handler uses
+the token already configured on the REST owner. Cookies, `Host`, connection
+headers, transfer framing and hop-by-hop headers are dropped. Duplicate
+`content-type`, `accept` or audit-reason headers are rejected.
 
-## Verification
+## Routes
 
-The loopback fixture covers safe GET/write, audit reason, 429 `Retry-After`,
-timeout 504, and negative targets/headers/routes with zero upstream requests.
-No live Discord call is made. See
-`.local/externalplans/diszig-p19/DECISION-APPROVED.md` for the scope decision.
+This mode serves bot-authenticated routes. Requests that carry a different
+credential in the path are rejected:
+
+- `/webhooks`
+- `/oauth2`
+- `/interactions`
+- `/applications/*/activity-instances*`
+
+If you need webhook, interaction-token or OAuth2 proxying, do not enable this
+handler and assume it will work. Use the corresponding Diszig module directly,
+or design a separate service with its own authentication and credential model.
+
+## Configuration
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `max_target_bytes` | 2048 | Maximum request target |
+| `max_header_count` | 32 | Maximum forwarded headers |
+| `max_header_bytes` | 8192 | Maximum total header bytes |
+| `max_body_bytes` | 1 MiB | Maximum request body |
+| `max_response_bytes` | 1 MiB | Maximum buffered response body |
+| `allow_audit_reason` | `true` | Forward `x-audit-log-reason` |
+
+Options can be lowered but not raised above the hard ceilings. `Handler.init`
+rejects a client that is not v10, does not use a `Bot` credential, or points at
+an origin other than Discord or an explicit local test origin.
+
+## Responses and errors
+
+The handler returns the upstream status and a bounded response body. It does
+not retry and does not invent success.
+
+| Situation | Response |
+| --- | --- |
+| Discord success | Upstream status and body |
+| Discord 429 | Status 429, body preserved, valid `Retry-After` in whole seconds |
+| Request exceeds the deadline | 504 |
+| Transport failure | 502 with a sanitized body |
+| Admission or shutdown | 503 |
+| Route, header or target rejected locally | 400 before any upstream call |
+
+A 204 or 304 response never gains a body. Response bodies are buffered within
+`max_response_bytes`; streaming responses are not supported.
+
+## Deployment
+
+Direct clients and proxied clients that use the same bot token must share one
+REST scheduler. Otherwise rate-limit coordination is split and Discord may see
+conflicting limits. Diszig does not coordinate separate processes for you.
+
+If your clients run in different processes, your application must provide
+equivalent coordination for every request using that token. If the designated
+scheduler is unavailable or its ownership cannot be confirmed, fail the request
+rather than falling back to direct HTTP.
+
+## Limitations
+
+- Single service token; no multi-tenant isolation or caller-token pass-through.
+- No OAuth2 token exchange, webhook or interaction-token proxying.
+- No arbitrary origins, redirects or automatic listener.
+- No streaming response bodies.
+- No cross-process rate-limit coordinator.
+
+These are security and ownership boundaries, not missing configuration flags.

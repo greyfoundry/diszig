@@ -1,19 +1,26 @@
 ---
 title: 'Messages REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Send, read, edit, delete, search, and crosspost channel messages.'
 ---
 
-All 8 reviewed **messages** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes cover channel messages and guild message search. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/channels/{}/messages/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/messages` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/messages/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/messages/search` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/channels/{}/messages/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/messages` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/messages/bulk-delete` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/messages/{}/crosspost` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listMessages` | `GET` | `/channels/{}/messages` | List messages in a channel. |
+| `getMessage` | `GET` | `/channels/{channel_id}/messages/{message_id}` | Fetch one message. |
+| `createMessage` | `POST` | `/channels/{}/messages` | Send a message. |
+| `updateMessage` | `PATCH` | `/channels/{channel_id}/messages/{message_id}` | Edit a message. |
+| `deleteMessage` | `DELETE` | `/channels/{channel_id}/messages/{message_id}` | Delete a message. |
+| `bulkDelete` | `POST` | `/channels/{}/messages/bulk-delete` | Delete several messages at once. |
+| `crosspost` | `POST` | `/channels/{channel_id}/messages/{message_id}/crosspost` | Crosspost a message to following channels. |
+| `searchMessages` | `GET` | `/guilds/{}/messages/search` | Search messages in a guild. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The message list accepts `around`, `before`, `after`, and `limit`. Discord returns newest-first pages, so use the oldest returned id as the next `before` cursor.
+- `POST /channels/{}/messages` takes a caller-supplied body and content type. For file uploads, use the upload helpers described in the [REST guide](/guides/rest) instead of hand-building multipart bodies.
+- Bulk delete sends the message ids in the request body.
+- Message search requires `content` and accepts filters such as `channel_id`, `author_id`, `mentions`, `has`, `pinned`, `before`, `after`, `around`, and `limit`.
+
+See the [REST guide](/guides/rest) for retry behavior and response ownership.

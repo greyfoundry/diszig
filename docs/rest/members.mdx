@@ -1,21 +1,28 @@
 ---
-title: 'Members REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Guild members REST API'
+description: 'Read, search, add, and moderate guild members and their roles.'
 ---
 
-All 10 reviewed **members** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes read guild members, search them, add a member, edit member settings, and add or remove roles. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/members/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/guilds/{}/members/{}/roles/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/members` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/members/search` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/members/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/members/@me` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/members/@me/nick` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/members/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/guilds/{}/members/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/guilds/{}/members/{}/roles/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listMembers` | `GET` | `/guilds/{}/members` | List guild members. |
+| `searchMembers` | `GET` | `/guilds/{}/members/search` | Search guild members by name. |
+| `getMember` | `GET` | `/guilds/{guild_id}/members/{user_id}` | Fetch one member. |
+| `addMember` | `PUT` | `/guilds/{guild_id}/members/{user_id}` | Add a user to the guild. |
+| `updateMember` | `PATCH` | `/guilds/{guild_id}/members/{user_id}` | Update a member. |
+| `deleteMember` | `DELETE` | `/guilds/{guild_id}/members/{user_id}` | Remove a member from the guild. |
+| `updateMe` | `PATCH` | `/guilds/{}/members/@me` | Update the current member. |
+| `updateMeNick` | `PATCH` | `/guilds/{}/members/@me/nick` | Change the current member's nickname. |
+| `addMemberRole` | `PUT` | `/guilds/{guild_id}/members/{user_id}/roles/{role_id}` | Add a role to a member. |
+| `deleteMemberRole` | `DELETE` | `/guilds/{guild_id}/members/{user_id}/roles/{role_id}` | Remove a role from a member. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The member list accepts `limit` and `after`, and returns pages in id order.
+- The search route requires `query` and also accepts `limit`.
+- `PUT /guilds/{}/members/{}` adds a member with the JSON body you provide.
+- The `@me` routes act on the bot user; the nickname route changes only the nickname.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

@@ -1,17 +1,23 @@
 ---
 title: 'Applications REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Read and update application records, activity instances, and attachments.'
 ---
 
-All 6 reviewed **applications** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+The applications routes read the bot's own application, look up another application by id, and manage activity instances and attachment uploads. All routes use the client's bot token and return a raw `Response`; decode the body with the matching protocol model.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/applications/@me` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/activity-instances/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/applications/@me` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/applications/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/applications/{}/attachment` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getCurrent` | `GET` | `/applications/@me` | Fetch the application bound to the bot token. |
+| `getApplication` | `GET` | `/applications/{}` | Fetch an application by id. |
+| `getActivityInstance` | `GET` | `/applications/{application_id}/activity-instances/{instance_id}` | Fetch one activity instance. |
+| `updateCurrent` | `PATCH` | `/applications/@me` | Update the current application. |
+| `updateApplication` | `PATCH` | `/applications/{}` | Update an application by id. |
+| `createAttachment` | `POST` | `/applications/{}/attachment` | Upload an attachment for an application. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- `POST /applications/{}/attachment` sends the body and content type you pass in; it does not read a file path.
+- Activity instance ids are opaque strings, not snowflakes.
+- `PATCH` routes send the JSON body unchanged.
+
+See the [REST guide](/guides/rest) for request, retry, and response ownership details.

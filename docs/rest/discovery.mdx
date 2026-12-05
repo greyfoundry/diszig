@@ -1,13 +1,18 @@
 ---
-title: 'Discovery REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Gateway discovery REST API'
+description: 'Fetch the Gateway URL and the bot-specific Gateway URL.'
 ---
 
-All 2 reviewed **discovery** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These two routes tell a client where to connect. `/gateway` is public; `/gateway/bot` uses the client's bot token.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/gateway` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/gateway/bot` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getGateway` | `GET` | `/gateway` | Fetch the base Gateway URL. |
+| `getGatewayBot` | `GET` | `/gateway/bot` | Fetch the bot-specific Gateway URL. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- `GET /gateway` needs no credential.
+- `GET /gateway/bot` requires the bot token and returns the connection details for that bot.
+
+See the [Gateway guide](/gateway) for the connection lifecycle, and the [REST guide](/guides/rest) for transport behavior.

@@ -1,23 +1,30 @@
 ---
 title: 'Invites REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Resolve and manage invites, including target-user invites.'
 ---
 
-All 12 reviewed **invites** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes create and resolve invites, list the invites attached to a channel or guild, and manage target-user invites. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/invites/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/invites/{}/target-users/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/invites` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/invites` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/invites/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/invites/{}/target-users` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/invites/{}/target-users/job-status` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/invites` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/invites/{}/target-users/bulk-add` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/invites/{}/target-users/bulk-delete` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/invites/{}/target-users` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/invites/{}/target-users/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getInvite` | `GET` | `/invites/{}` | Resolve an invite code. |
+| `deleteInvite` | `DELETE` | `/invites/{}` | Delete an invite. |
+| `getChannelInvites` | `GET` | `/channels/{}/invites` | List invites for a channel. |
+| `createInvite` | `POST` | `/channels/{}/invites` | Create an invite for a channel. |
+| `getGuildInvites` | `GET` | `/guilds/{}/invites` | List invites for a guild. |
+| `getTargetUsers` | `GET` | `/invites/{}/target-users` | List target users for an invite. |
+| `getTargetUsersJob` | `GET` | `/invites/{}/target-users/job-status` | Check a target-user bulk job. |
+| `bulkAddTargetUsers` | `POST` | `/invites/{}/target-users/bulk-add` | Add target users in bulk. |
+| `bulkDeleteTargetUsers` | `POST` | `/invites/{}/target-users/bulk-delete` | Remove target users in bulk. |
+| `putTargetUsers` | `PUT` | `/invites/{}/target-users` | Replace the target-user set. |
+| `putTargetUser` | `PUT` | `/invites/{code}/target-users/{user_id}` | Set one target user. |
+| `deleteTargetUser` | `DELETE` | `/invites/{code}/target-users/{user_id}` | Remove one target user. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- Invite codes are opaque path segments, so they are never parsed as snowflakes.
+- Resolving an invite accepts `with_counts`, `guild_scheduled_event_id`, `target_channel_id`, and `target_message_id`.
+- Deleting an invite accepts an optional audit-log reason.
+- The `PUT` and `POST .../target-users...` routes change the target-user set; the `GET` routes are read-only.
+
+See the [REST guide](/guides/rest) for authentication and retry behavior.

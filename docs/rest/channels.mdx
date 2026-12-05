@@ -1,19 +1,25 @@
 ---
 title: 'Channels REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Fetch, update, and delete channels and manage recipients, followers, typing, and voice status.'
 ---
 
-All 8 reviewed **channels** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes cover channel records and a few channel-scoped actions. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/channels/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/channels/{}/recipients/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/channels/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/followers` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/typing` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/channels/{}/recipients/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/channels/{}/voice-status` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getChannel` | `GET` | `/channels/{}` | Fetch a channel. |
+| `updateChannel` | `PATCH` | `/channels/{}` | Update a channel. |
+| `deleteChannel` | `DELETE` | `/channels/{}` | Delete a channel. |
+| `addRecipient` | `PUT` | `/channels/{channel_id}/recipients/{user_id}` | Add a user to a group DM. |
+| `removeRecipient` | `DELETE` | `/channels/{channel_id}/recipients/{user_id}` | Remove a user from a group DM. |
+| `follow` | `POST` | `/channels/{}/followers` | Follow an announcement channel. |
+| `typing` | `POST` | `/channels/{}/typing` | Trigger a typing indicator. |
+| `setVoiceStatus` | `PUT` | `/channels/{}/voice-status` | Set the current user's voice status. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- `PATCH` and `PUT` routes send the JSON body you provide; the recipient and voice-status routes require one.
+- `POST /channels/{}/followers` expects the target channel id in the body.
+- `POST /channels/{}/typing` has no body.
+
+See the [REST guide](/guides/rest) for authentication and error handling.

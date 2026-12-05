@@ -1,17 +1,23 @@
 ---
 title: 'Reactions REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Add and remove message reactions and list the users who reacted.'
 ---
 
-All 6 reviewed **reactions** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes add a reaction, remove one or all reactions, and list the users behind an emoji. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/channels/{}/messages/{}/reactions` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/channels/{}/messages/{}/reactions/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/channels/{}/messages/{}/reactions/{}/@me` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/channels/{}/messages/{}/reactions/{}/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/messages/{}/reactions/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/channels/{}/messages/{}/reactions/{}/@me` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `putOwn` | `PUT` | `/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me` | Add a reaction as the bot. |
+| `deleteOwn` | `DELETE` | `/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me` | Remove the bot's own reaction. |
+| `deleteEmoji` | `DELETE` | `/channels/{channel_id}/messages/{message_id}/reactions/{emoji}` | Remove all reactions for one emoji. |
+| `deleteAll` | `DELETE` | `/channels/{channel_id}/messages/{message_id}/reactions` | Remove every reaction from a message. |
+| `deleteUser` | `DELETE` | `/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/{user_id}` | Remove another user's reaction. |
+| `getUsers` | `GET` | `/channels/{channel_id}/messages/{message_id}/reactions/{emoji}` | List users who reacted with an emoji. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The emoji is one path segment and uses Discord's `name:id` form for custom emoji or the unicode character itself.
+- The user list accepts `after`, `limit`, and `type`.
+- `@me` targets the bot's own reaction; the trailing user-id route removes a specific user's reaction.
+
+See the [REST guide](/guides/rest) for authentication and error handling.

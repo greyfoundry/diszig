@@ -1,19 +1,26 @@
 ---
 title: 'Users REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Read users and current-user guilds and connections, and manage direct messages.'
 ---
 
-All 8 reviewed **users** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes read user records and the current user's guilds and connections, update the current user, leave guilds, and open direct messages. Most use the client's bot token; the current member route uses a bearer token.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/users/@me/guilds/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/users/@me` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/users/@me/connections` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/users/@me/guilds` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/users/@me/guilds/{}/member` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/users/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/users/@me` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/users/@me/channels` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getCurrent` | `GET` | `/users/@me` | Fetch the current user. |
+| `updateCurrent` | `PATCH` | `/users/@me` | Update the current user. |
+| `getConnections` | `GET` | `/users/@me/connections` | List the current user's connections. |
+| `getGuilds` | `GET` | `/users/@me/guilds` | List the current user's guilds. |
+| `getMember` | `GET` | `/users/@me/guilds/{}/member` | Fetch the current user's member record in a guild. |
+| `leaveGuild` | `DELETE` | `/users/@me/guilds/{}` | Leave a guild. |
+| `getUser` | `GET` | `/users/{}` | Fetch a user by id. |
+| `createDm` | `POST` | `/users/@me/channels` | Open a direct message channel. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- `GET /users/@me/guilds` accepts `before`, `after`, `limit`, `shard`, and `with_counts`.
+- `GET /users/@me/guilds/{}/member` uses a bearer user token; the other routes use the bot token.
+- Leaving a guild is idempotent.
+- Opening a DM is a `POST` and is not replayed after an ambiguous failure.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

@@ -1,17 +1,24 @@
 ---
 title: 'Entitlements REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'List, create, consume, and delete application entitlements.'
 ---
 
-All 6 reviewed **entitlements** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Entitlements record a user's or guild's access to a paid SKU. These routes read and manage them; application routes use the client's bot token, and the user-facing list uses a bearer token.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/applications/{}/entitlements/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/entitlements` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/entitlements/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/users/@me/applications/{}/entitlements` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/applications/{}/entitlements` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/applications/{}/entitlements/{}/consume` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `list` | `GET` | `/applications/{}/entitlements` | List entitlements for an application. |
+| `get` | `GET` | `/applications/{application_id}/entitlements/{entitlement_id}` | Fetch one entitlement. |
+| `create` | `POST` | `/applications/{}/entitlements` | Create an entitlement. |
+| `delete` | `DELETE` | `/applications/{application_id}/entitlements/{entitlement_id}` | Delete an entitlement. |
+| `consume` | `POST` | `/applications/{application_id}/entitlements/{entitlement_id}/consume` | Consume a one-time entitlement. |
+| `listForUser` | `GET` | `/users/@me/applications/{}/entitlements` | List the current user's entitlements. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The application list query accepts `sku_ids`, `exclude_ended`, `exclude_deleted`, `only_active`, `before`, `after`, `limit`, `guild_id`, and `user_id`.
+- The user list adds `exclude_consumed`.
+- `GET /users/@me/applications/{}/entitlements` requires a bearer user token; the other routes use the bot token.
+- Consuming and creating are `POST` calls and are not replayed after an ambiguous failure.
+
+See the [REST guide](/guides/rest) for authentication and error handling.

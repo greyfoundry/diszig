@@ -5,17 +5,17 @@ description: 'Threat model, reporting expectations and release gates for the cur
 
 Diszig has no supported production release. This page records the security
 boundaries the code is expected to preserve and the checks that must pass before
-a candidate can be called releasable. It is not a claim of audit coverage.
+a release. It is not a claim of audit coverage.
 
 ## Reporting
 
 Do not publish tokens, webhook or interaction URLs, OAuth secrets, user data,
 screenshots of private guilds or full logs in a public issue.
 
-Use GitHub private vulnerability reporting, which is enabled and was verified via
-the GitHub API on 2026-12-02. The project does not invent an email address,
-response-time promise or bug-bounty programme. If reporting is ever disabled,
-release remains blocked until maintainers restore and verify a private channel.
+Use GitHub private vulnerability reporting, which is enabled for this
+repository. The project does not invent an email address, response-time promise
+or bug-bounty programme. If reporting is ever disabled, release remains blocked
+until maintainers restore a private channel.
 
 Include the affected commit, impact, minimal reproduction, environment and a
 suggested fix. Redact every credential and identifier that is not needed to
@@ -23,10 +23,11 @@ reproduce the issue.
 
 ## Supported versions
 
-There is no released version and no long-term support branch. The pinned Zig
-compiler is 0.17.1. Protocol support targets the reviewed Discord REST v10
-baseline; v9 and undocumented behaviour are not promised. Compatibility claims
-and their evidence are tracked in `COMPATIBILITY.md` and the coverage manifest.
+There is no stable or production release and no long-term support branch. The
+pre-release `0.1.0-beta.1` is available for evaluation. The pinned Zig compiler
+is 0.17.1. Protocol support targets the published Discord REST v10 baseline;
+v9 and undocumented behaviour are not promised. Compatibility claims are tracked
+in `COMPATIBILITY.md` and the coverage manifest.
 
 ## Boundaries
 
@@ -78,12 +79,12 @@ self-bot or permission-escalation path is provided.
 
 - Third-party source is pinned by revision or content hash and documented in
   `THIRD_PARTY_NOTICES.md`.
-- The package allowlist excludes `.private`, `.local`, caches, coverage output and
+- The package allowlist excludes private local plans, caches, coverage output and
   credential-shaped files.
 - CI uses read-only repository permissions, immutable action pins and no
   repository secrets.
-- A candidate requires human review of the complete diff and the security
-  findings. An agent review is not human approval.
+- A release requires human review of the complete diff and the security
+  findings before publication.
 
 ## Automated analysis and dependency updates
 
@@ -110,7 +111,8 @@ upstream/provenance review and the existing integrity checks. See
 
 ## Residual risks
 
-- Private vulnerability reporting must be enabled and verified before release.
+- Private vulnerability reporting must remain enabled and be re-verified before
+  each release.
 - Inherited worker stderr is a potential disclosure path if worker code logs a
   credential; review worker output before shipping a hybrid deployment.
 - Offline tests cover parsers and ownership, but no live Discord security test has

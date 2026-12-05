@@ -1,81 +1,59 @@
 ---
-title: 'API reference'
-description: 'Public modules, ownership boundaries and endpoint entrypoints in the current source checkout.'
+title: 'API overview'
+description: 'Public modules and how they fit together.'
 ---
 
-This page is a map of the public Zig surface. It describes only symbols that
-exist in the repository; generated symbol documentation remains a later release
-step.
+`@import("diszig")` exposes the public modules below. You can also depend on the
+`rest` and `protocol` modules directly when you do not need Gateway or client
+code.
 
-## Root import
-
-`@import("diszig")` exposes the following namespaces:
-
-| Namespace | Purpose |
+| Module | Purpose |
 | --- | --- |
-| `protocol` | Snowflakes, timestamps, permissions, errors, intents, JSON helpers and shared models |
-| `rest` | HTTP transport, scheduler, retry policy, multipart, pagination, audit reasons, OAuth2 builders, CDN helpers and endpoint wrappers |
-| `gateway` | WebSocket transport, compression, heartbeat, session payloads, recovery policy, dispatch queue, send builders and typed events |
-| `client` | Facade that composes REST, Gateway, dispatch and sharding ownership |
-| `builders` | Message, embed, mention and component builders |
-| `interactions` | Signed request verification, lifecycle and response helpers |
+| `protocol` | Snowflakes, timestamps, permissions, intents, errors, JSON helpers and wire models |
+| `rest` | HTTP transport, scheduler, retries, multipart, pagination, audit reasons, OAuth2 builders, CDN helpers and endpoint wrappers |
+| `gateway` | WebSocket transport, compression, heartbeat, session recovery, dispatch queue, send builders and typed events |
+| `client` | Facade that composes REST, Gateway, cache, optional modules and sharding ownership |
+| `builders` | Message, embed, mention, legacy component, Components V2 and modal builders |
+| `interactions` | Command definitions, signed request verification, lifecycle and argument access |
 | `sharding` | Shard identities, budgets, ownership, IPC and supervisor/worker topology |
-| `voice` | Capability report and optional libdave probe; no active voice transport |
+| `voice` | Optional voice control, transport and native media components |
 
-## REST
+## Choosing a layer
 
-Construct a client with an explicit allocator and `std.Io`, then call endpoint
-wrappers or the raw request methods:
+Start with `client` for a bot. It owns the REST client, optional Gateway session,
+resource cache and listener dispatch.
 
-| Entrypoint | Contract |
-| --- | --- |
-| `rest.client.Client.init` | Returns a fully initialized client or releases everything on failure |
-| `Client.send` | One request through the shared scheduler; response body is caller-owned |
-| `Client.sendRetry` | Scheduler plus the finite retry policy and explicit idempotency class |
-| `rest.endpoints.*` | Typed route metadata, encoded path/query builders and thin wrappers |
-| `rest.request.PathBuilder` | Percent-encodes one segment at a time |
-| `rest.request.QueryBuilder` | Percent-encodes query names and values |
-| `rest.routes.Route` | Method, template, major bucket and auth domain |
+Use `rest` alone for scripts and HTTP services. Use `gateway` alone when you
+want to drive the socket, heartbeat and recovery decision yourself. Use
+`protocol` for models and validation without networking.
 
-Endpoint wrappers never place a token in a route template, never bypass the
-scheduler and never retry an ambiguous non-idempotent write. Response bodies stay
-raw unless a documented typed parser is recorded for that operation.
+The networking and client layers take an explicit allocator and `std.Io`. None
+of them start network work at import time.
 
-Discord rejects bot requests that lack a recognisable `User-Agent` with HTTP 403
-and code 40333 (`internal network error`). `rest.client.Options.user_agent`
-defaults to `DiscordBot (https://github.com/greyfoundry/diszig, 0.1.0-beta.1)`; empty,
-CR/LF or NUL values are rejected. Any external live probe (including PowerShell)
-must send the same header explicitly.
+## Ownership at a glance
 
-## Gateway and client
+- REST responses and typed decodes own their bodies; call `deinit`.
+- Gateway callback data is borrowed for the callback.
+- The client owns its REST client, cache and optional Gateway session.
+- Builders borrow caller strings and write into a caller-owned writer.
 
-`gateway.Connection` owns the socket, compression state and heartbeat. `next`
-returns complete messages only. `gateway.recovery` classifies close codes and
-resume eligibility; `gateway.dispatch` is the bounded callback queue. The client
-facade composes these pieces and keeps REST-only initialization free of a
-WebSocket connection.
+See [Ownership and concurrency](/ownership) for the full contract and
+[Client facade](/client) for symbol-level guidance.
 
-Event data passed to callbacks is borrowed for that callback. Call the event's
-copy helper to retain it. Callback and shutdown ordering are defined in
-[Ownership and concurrency](/ownership).
+## User-Agent
 
-## Builders and interactions
+Discord rejects bot requests without a recognisable `User-Agent` with HTTP 403
+and code 40333. `rest.client.Options.user_agent` defaults to
+`DiscordBot (https://github.com/greyfoundry/diszig, 0.1.0-beta.1)`. Empty,
+CR/LF or NUL values are rejected.
 
-`builders.Message` validates content, embed, attachment and mention bounds before
-serialization. `builders.scanMentions` returns an owned slice. Interaction
-verification checks the Ed25519 signature over the exact timestamp and body;
-rejection is explicit and does not fall back to unsigned handling.
+If you override it, use a real product URL and version. Any external probe,
+including PowerShell or curl, must send the same header explicitly.
 
-## Sharding
+## Related
 
-Native and hybrid modes share the same Gateway logic, identify budget and REST
-coordination. One live owner exists per shard. The hybrid control channel is a
-versioned, length-delimited IPC frame with bounded payloads; unknown versions,
-kinds or flags fail closed.
-
-## Voice status
-
-`voice.isAvailable()` reports whether the optional native dependency and active
-transport are present. It is false in the default build. `voice.require()`
-returns `error.UnsupportedVoice`; callers disable voice rather than starting a
-partial session.
+- [REST guide](/guides/rest)
+- [Gateway](/gateway)
+- [Client facade](/client)
+- [REST endpoint index](/api-reference)
+- [Builders](/builders)

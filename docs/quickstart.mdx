@@ -1,62 +1,112 @@
 ---
 title: 'Quickstart'
-description: 'Build Diszig, create a client, and make the first safe request.'
+description: 'Send your first Discord message from a Zig program.'
 ---
 
-This quickstart uses the current source checkout. There is no published package
-yet, so use the path dependency described in [Installation](/installation).
+In this quickstart you will create a REST client, build a message payload and
+send it to a channel. The program reads credentials from the environment.
 
-## Requirements
+## Before you start
 
-- Zig **0.17.1**
-- Git
-- Python 3 for the repository gates
-- A Discord bot token only when you are ready to make a real request
+- [Install Diszig](/installation) and confirm `zig build test` passes.
+- Create a Discord application and bot in the [Discord Developer
+  Portal](https://discord.com/developers/applications).
+- Invite the bot to a server with permission to view the target channel and send
+  messages.
+- Enable **Message Content Intent** only if your bot needs to read message
+  content. Sending a message does not require it.
+- Put the bot token and a channel id in your environment. Never commit a token.
 
-## Build and test
+PowerShell:
 
-```bash
-git clone https://github.com/greyfoundry/diszig.git
-cd diszig
-zig build test
-zig build check
+```powershell
+$env:DISCORD_BOT_TOKEN = "your-bot-token"
+$env:DISCORD_CHANNEL_ID = "123456789012345678"
 ```
 
-`zig build check` runs the unit tests plus the repository, package, coverage,
-drift, consumer and documentation gates.
+POSIX shells:
 
-## Create a REST-only client
+```bash
+export DISCORD_BOT_TOKEN="your-bot-token"
+export DISCORD_CHANNEL_ID="123456789012345678"
+```
 
-The smallest useful object is a REST client with an explicit allocator and
-`std.Io`. It performs no network request until you call an endpoint.
+## Create the project
+
+```bash
+mkdir hello-diszig
+cd hello-diszig
+zig init
+```
+
+Add the Diszig dependency as described in [Installation](/installation), then
+replace `src/main.zig` with this program:
 
 ```zig
+const std = @import("std");
 const diszig = @import("diszig");
 
-pub fn createClient(allocator: std.mem.Allocator, io: std.Io) !diszig.client.Client {
-    return diszig.client.Client.init(allocator, io, .{});
+pub fn main(init: std.process.Init) !void {
+    const token = init.environ_map.get("DISCORD_BOT_TOKEN") orelse
+        return error.MissingBotToken;
+    const channel_text = init.environ_map.get("DISCORD_CHANNEL_ID") orelse
+        return error.MissingChannelId;
+    const channel_id = try diszig.Snowflake.parse(channel_text);
+
+    var client = try diszig.client.Client.init(init.gpa, init.io, .{
+        .rest = .{ .auth = .{ .bot = token } },
+    });
+    defer client.deinit();
+
+    var body_buffer: [2048]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&body_buffer);
+    try (diszig.builders.Message{
+        .content = .{ .value = "Hello from Diszig" },
+    }).writeJson(&writer);
+
+    var message = try client.sendMessage(channel_id, writer.buffered(), .{});
+    defer message.deinit(init.gpa);
+
+    std.debug.print("sent message {d}\n", .{message.id.toU64()});
 }
 ```
 
-The caller owns the client and calls `deinit` exactly once.
+Run it:
 
-## Make a request
-
-Use a documented endpoint wrapper or the raw `send` API. Credentials belong in
-your environment or secret store, never in source:
-
-```text
-Authorization: Bot <token>
-User-Agent: DiscordBot (https://github.com/greyfoundry/diszig, 0.0.0)
+```bash
+zig build run
 ```
 
-Discord rejects bot requests without a recognisable `User-Agent` with HTTP 403
-code 40333. Diszig sends a default header; do not override it with an empty value.
+You should see the new message in the channel and output like:
+
+```text
+sent message 1284938274650193920
+```
+
+## What the program does
+
+- `Client.init` creates a REST owner with the bot token. It does not connect to
+  the Gateway.
+- `builders.Message` validates the payload and writes JSON into a fixed buffer.
+  Make the buffer large enough for the payload. `ContentTooLong` and the embed
+  errors mean the payload exceeded a Discord limit; `NoSpaceLeft` means the
+  fixed writer was too small.
+- `sendMessage` goes through the shared scheduler and returns an owned
+  `managers.Message`. `deinit` releases its copied text.
+- The `defer` calls release the message and client even when a later step fails.
+
+## Common problems
+
+| Symptom | Likely cause |
+| --- | --- |
+| `error.MissingBotToken` | `DISCORD_BOT_TOKEN` is not set in the shell running the program. |
+| HTTP 401 | The token is wrong, revoked or from another application. |
+| HTTP 403 | The bot cannot view the channel or send messages, or the `User-Agent` was overridden incorrectly. |
+| HTTP 404 | `DISCORD_CHANNEL_ID` is not a channel the bot can see. |
+| `error.InvalidCharacter` | The channel id is not a decimal snowflake. |
 
 ## Next steps
 
-- [First bot](/guides/first-bot): Gateway connection, intents and events.
-- [REST guide](/guides/rest): scheduler, retries, rate limits and errors.
-- [API map](/api): every public module and ownership rule.
-- [REST API reference](/api-reference): all reviewed v10 operations.
-- [Examples](/examples): compiled examples in the repository.
+- [First bot](/guides/first-bot): connect to the Gateway and handle events.
+- [REST guide](/guides/rest): retries, rate limits, pagination and uploads.
+- [Builders](/builders): embeds, components and allowed mentions.

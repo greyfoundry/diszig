@@ -1,36 +1,73 @@
 ---
 title: 'Examples'
-description: 'Compiled examples shipped with the source checkout.'
+description: 'Compiled programs and snippets in the source checkout.'
 ---
 
-Every example is compiled by `zig build examples` and `zig build check`. They make
-no live Discord request unless their comments say otherwise.
+`zig build examples` compiles every example and installs it under
+`zig-out/bin/`. It does not run them.
+
+```bash
+zig build examples
+./zig-out/bin/basic_bot_example
+```
+
+On Windows the executable ends in `.exe`. Print a specific program's output with
+`./zig-out/bin/first_bot_example`; set `DISCORD_BOT_TOKEN` first because that
+example connects to Discord.
+
+Most examples are offline. They construct payloads, parse fixtures or exercise
+state machines without a token. Read the comment at the top of each file before
+running it.
+
+## Programs
 
 | Example | Shows |
 | --- | --- |
 | `examples/basic_bot.zig` | Client facade, REST-only mode and shard identity |
 | `examples/rest_only.zig` | Explicit REST-only client |
-| `examples/modules.zig` | One-client collector/paginator/transcript/snapshot/queue integration, offline |
+| `examples/first_bot.zig` | Gateway client, intents, listener and `run` |
+| `examples/modules.zig` | One-client collector, paginator, transcript, snapshot and queue integration |
 | `examples/recipes_storage.zig` | CAS lifecycle, queue and snapshot recipe over the in-memory store |
-| `examples/advanced_config.zig` | Config/Options, REST-only versus Gateway values, cache limits, allocator/Io and FileStore setup |
+| `examples/advanced_config.zig` | Config/Options, cache limits, allocator/Io and FileStore setup |
 | `examples/workflows.zig` | Scoped ticket transcript, paginator control id and fake publish result |
 | `examples/snapshot_plan.zig` | Snapshot merge/removal plans, null remap and journaled apply runner |
 | `examples/module_showcase.zig` | One client with collector, player audio sink, giveaway lifecycle and webhook snapshot |
-| `examples/reference_dump.zig` | Canonical builder/formatter output for the discord.js differential harness |
-| `examples/oauth2.zig` | OAuth2 URL/form builders and redaction |
-| `examples/http_interactions.zig` | Signed interaction verification and response construction |
-| `examples/commands.zig` | Command and response payload construction |
-| `examples/components_v2.zig` | Components V2 builders |
-| `examples/native_shards.zig` | Native sharding ownership and budgets |
+| `examples/oauth2.zig` | OAuth2 URL and form builders with redaction |
+| `examples/http_interactions.zig` | Interaction classification and PONG response |
+| `examples/commands.zig` | Command registry, permissions and acknowledgement |
+| `examples/components_v2.zig` | Legacy and Components V2 payloads |
+| `examples/native_shards.zig` | Native sharding fleet states |
 | `examples/hybrid_shards.zig` | Local hybrid supervisor/worker topology |
 | `examples/proxy.zig` | Host-integrated REST proxy handler construction and bounds |
 | `examples/voice.zig` | Optional voice capability report |
 | `examples/voice_echo.zig` | File/pipe PCM capture and playback with a stand-in codec |
-| `examples/docs_installation.zig` | Compiles the installation snippet |
-| `examples/docs_quickstart.zig` | Compiles the quickstart snippet |
-| `examples/docs_gateway.zig` | Compiles the Gateway documentation snippet |
-| `examples/docs_proxy.zig` | Compiles the REST proxy documentation snippet |
-| `examples/docs_voice.zig` | Compiles the voice documentation snippet |
+| `examples/worker_fixture.zig` | Child process used by the hybrid process test |
 
-Run them with `zig build examples`. Do not place a real token in source; read it
-from the environment when you adapt an example.
+## Documentation snippets
+
+These files exist so the snippet checker can compile documentation code:
+
+| Example | Page |
+| --- | --- |
+| `examples/docs_installation.zig` | [Installation](/installation) |
+| `examples/docs_quickstart.zig` | [Quickstart](/quickstart) |
+| `examples/docs_gateway.zig` | [Gateway](/gateway) |
+| `examples/docs_rest.zig` | [REST guide](/guides/rest) |
+| `examples/docs_interactions.zig` | [Interactions](/interactions) |
+| `examples/docs_builders.zig` | [Message builders](/builders) |
+| `examples/docs_sharding.zig` | [Sharding](/sharding) |
+| `examples/docs_proxy.zig` | [REST proxy handler](/proxy) |
+| `examples/docs_voice.zig` | [Voice](/voice) |
+| `examples/docs_api-reference.zig` | [REST endpoint index](/api-reference) |
+| `examples/docs_client.zig` | [Client facade](/client) |
+| `examples/docs_ownership.zig` | [Ownership and concurrency](/ownership) |
+| `examples/docs_parity.zig` | [Coming from discord.js](/parity) |
+
+## Credentials
+
+Examples that contact Discord read credentials from the environment. Never put
+a real token in an example or commit it. If a token leaks, revoke it in the
+Developer Portal and issue a new one.
+
+Some examples are deliberately compile-only and make no request. The file
+comment states which kind it is.

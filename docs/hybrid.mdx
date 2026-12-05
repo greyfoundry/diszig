@@ -1,145 +1,125 @@
-# Hybrid
+---
+title: 'Hybrid supervisor'
+description: 'Run shards as supervised worker processes on one host.'
+---
 
-`sharding.ipc` provides the versioned control channel used by hybrid and native
-supervisors. It is a framing layer only: process launch, handshake and ownership
-fencing arrive in later packages.
+Hybrid mode runs one supervisor process and one or more worker processes on the
+same host. It is for deployments that want shard isolation without Redis or a
+distributed coordinator.
+
+Use native sharding if one process can host all shards. Use hybrid mode when
+you want independent worker lifetimes, bounded restart behavior or process-level
+separation between shards.
+
+`examples/hybrid_shards.zig` compiles a four-worker example with a typed
+broadcast, shared REST/Identify coordination, redacted health and a graceful
+drain. It runs offline.
+
+## Worker launch
+
+`sharding.supervisor.Worker` launches a child with only the executable path, a
+generation argument and non-secret caller arguments in `argv`. Credentials
+travel in the first `hello` frame over the child's stdin pipe; they never appear
+in `argv`, the environment or logs.
+
+The worker replies with `ready` carrying the same generation and correlation id.
+A mismatch or any other frame fails before session ownership is granted.
+
+`sharding.worker.serve` reads exactly one handshake, discards the credential,
+then serves command/result and heartbeat frames. Closing the parent's stdin end
+gives the child EOF, which is the shutdown signal. If the parent dies, the OS
+closes the pipe and the child exits the same way.
+
+`shutdown` closes stdin and reaps the child. `deinit` kills a worker that never
+completed the handshake.
 
 ## Frame format
 
-Every frame has a fixed 28-byte little-endian header:
+`sharding.ipc` is a versioned, length-delimited control channel. Every frame has
+a fixed 28-byte little-endian header:
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | version | u8 | exactly `1` |
 | kind | u8 | hello, ready, event, command, result, heartbeat, drain, shutdown, error, raw |
-| flags | u16 | must be zero; reserved for future compatible flags |
+| flags | u16 | must be zero |
 | worker generation | u32 | fencing token |
 | correlation id | u64 | non-zero for pending requests |
-| deadline | u64 | absolute monotonic ms; zero means none |
+| deadline | u64 | absolute monotonic milliseconds; zero means none |
 | payload length | u32 | bytes following the header |
 
 Payloads are opaque bytes. No eval, bytecode, serialized closures or function
-pointers are accepted or produced. Control frames (`hello`, `ready`,
-`heartbeat`, `drain`, `shutdown`, `error`) are limited to 64 KiB; large
-attachment bytes must use a dedicated data channel, not this queue.
+pointers are accepted. Control frames are limited to 64 KiB. Large attachment
+bytes belong on a dedicated data channel, not this queue.
 
-## Bounds and validation
+`encode` and `decode` reject invalid versions, unknown kinds, non-zero flags,
+truncated or trailing bytes and oversized frames. `Assembler` accepts partial
+headers and bodies, rejects overflow by closing the stream, and keeps trailing
+bytes for the next call. A returned payload borrows the assembly buffer until
+the next call.
 
-`encode`/`decode` reject invalid versions, unknown kinds, non-zero flags,
-truncated or trailing bytes, oversized frames and oversized control payloads.
-`Assembler` incrementally accepts partial headers and bodies into caller-owned
-storage, returns `null` until a frame is complete, rejects overflow by closing
-the stream, and keeps any trailing bytes for the next `tryNext`. A returned
-payload borrows the assembly buffer until the next call.
-
-`Mailbox` is a bounded FIFO of owned frame copies: push copies, pop transfers
-ownership, and a full queue is an explicit error. `SharedWriter` serializes
-concurrent producers with a mutex over a caller-sized buffer. `Pending` tracks
-correlation ids in fixed storage, rejects duplicates, stale generations,
+`Mailbox` is a bounded FIFO of owned frame copies. A full queue is an explicit
+error. `SharedWriter` serializes concurrent producers over caller-sized storage.
+`Pending` tracks correlation ids and rejects duplicates, stale generations,
 expired deadlines and unknown ids.
 
-## Worker launch and handshake
+## Ownership and restarts
 
-`sharding.supervisor.Worker` launches a real child process with only the
-executable path, generation argument and caller-supplied non-secret args in
-argv. The credential travels inside the first `hello` frame over the child's
-stdin pipe and is never placed in argv or the environment. The worker replies
-with `ready` carrying the same generation and correlation id; a mismatch or any
-other frame fails before session ownership is granted.
+`sharding.ownership.Fence` grants at most one live owner per shard. Ownership
+moves through `beginStart` then `confirmReady`; a ready from a retired or older
+generation is stale.
 
-`sharding.worker.serve` reads exactly one handshake, discards the credential
-without logging it, then serves command/result and heartbeat frames. Closing the
-parent's stdin end gives the child EOF, which is the shutdown signal; if the
-parent dies, the OS closes the pipe and the child exits the same way. Calling
-`shutdown` closes stdin and reaps the child, while `deinit` kills a worker that
-never completed the handshake.
+A live owner blocks a new start. A draining owner blocks it until
+`confirmExit` proves the exact generation exited. An uncertain worker blocks
+replacement with `error.OwnershipUncertain`. Use
+`Worker.shutdownConfirmed` before confirming exit.
 
-`examples/worker_fixture.zig` is the real child used by the process test. Tests
-spawn it, complete a generation handshake, verify a bad executable produces no
-ready worker, and confirm a wrong generation is rejected. No test credentials
-appear in argv or logs.
+Each crash charges a restart budget and schedules exponential backoff up to a
+cap. Exhausted budgets fail closed. A stable live period resets the counter.
 
-## Ownership fencing and crash budgets
+A shard-count change uses `Rolling`: every old owner drains and exits, and the
+fence must be empty before new shards spawn.
 
-`sharding.ownership.Fence` grants at most one live owner per shard. A generation
-is only a label: ownership moves through `beginStart` then `confirmReady`, and a
-ready from a retired or older generation is rejected as stale. A live owner
-blocks a new start; a draining owner blocks it until `confirmExit` proves the
-exact generation exited.
+## Shared REST and Identify
 
-An uncertain worker (unkillable, missing exit confirmation or a crashed start)
-blocks replacement with `error.OwnershipUncertain`. Only an external exit
-confirmation for that exact generation moves it to retired. Supervisor callers
-should use `Worker.shutdownConfirmed`, which requires a successful process
-termination, before confirming exit.
+`sharding.rest_coordinator.Coordinator` is the authoritative local limiter for
+workers in one supervisor: one token-global bucket map, global 429 pause,
+Identify budget and ambiguous-write ledger. Callers serialize access.
 
-Restarts are bounded: each crash charges the budget and schedules exponential
-backoff up to a cap; exhausted budgets fail closed, and a stable live period
-resets the counter. Shard-count changes use `Rolling`: every old owner must
-drain and exit and the fence must be empty before new shards may spawn, so
-rolling reassignment cannot create duplicate live sessions.
+- `grantRest` refills learned buckets at their reset window.
+- `reportGlobal429` pauses every route.
+- `grantIdentify` shares the per-shard session-start budget.
+- `close` makes every new governed request fail closed.
 
-## Shared REST and Identify coordination
-
-`sharding.rest_coordinator.Coordinator` is the authoritative local-limiter option
-for workers in one supervisor: one token-global bucket map, global 429 pause,
-Identify budget and ambiguous-write ledger. Callers serialize access (one
-supervisor thread or a mutex). `grantRest` refills learned buckets at their reset
-window, `reportGlobal429` pauses every route, and `grantIdentify` shares the
-existing per-shard session-start budget. `close` makes every new governed request
-fail closed.
-
-Ambiguous writes are recorded in a bounded ledger: a lost reply makes the key
+Ambiguous writes enter a bounded ledger. A lost reply makes the key
 non-retriable until an authoritative read reconciles it. If the ledger cannot
-remember another key it fails closed globally instead of risking a duplicate
-POST. Uploads only take a bounded concurrency slot; payload bytes never enter the
-coordinator or the control bus, and completion or cancellation reclaims the slot.
+remember another key, it fails closed globally instead of risking a duplicate
+POST.
 
-Independently deployed consumers that share a token are not coordinated by this
-in-process state. They must be placed behind one supervisor/coordinator domain
-(or another equivalent authority); otherwise Discord's token-global limits still
-apply but learned buckets and pauses are not shared.
+`sharding.rest_sync` carries this state over the control channel with versioned
+`rest_report`, `rest_request` and `rest_response` frames. Stale generations,
+expired deadlines and malformed payloads are rejected. A missing handler or an
+error frame is denial; there is no fabricated admission.
 
-`sharding.rest_sync` carries this state between processes over the bounded IPC:
-versioned `rest_report`, `rest_request` and `rest_response` control frames cover
-global 429s, bucket observations and admission decisions. `WorkerLink` keeps
-in-flight admissions in the existing bounded pending table and rejects stale
-generations, expired deadlines and malformed payloads; `CoordinatorLink` applies
-observations before answering and fails closed when the coordinator is closed.
-The frame contract and both endpoints are tested; route keys are still
-caller-supplied rather than derived from REST metadata.
+## Health, broadcast and drain
 
-`supervisor.Worker.pumpOnce` reads exactly one bounded frame and answers a
-`rest_request` through a caller-supplied `rest_sync.CoordinatorLink`; other kinds
-are returned untouched. `worker.serve` accepts an optional `rest_admission`
-callback and answers `rest_request` frames, failing closed with an `error_frame`
-when the handler is missing, errors or sees a stale generation. A peer treats
-an error frame or expiry as denial; there is no fabricated admission.
+`sharding.cluster.Cluster` registers a caller-sized worker set for multiple
+shards and rejects two live registrations for one shard.
 
-## Typed broadcast, health and drain
+Typed custom messages are opt-in and bounded. Broadcasts fill one result per
+worker: a sender failure, deadline expiry or non-ready worker becomes an
+explicit `failed`, `timed_out` or `skipped` partial result.
 
-`sharding.cluster.Cluster` registers up to a caller-sized worker set for multiple
-shards and rejects two live registrations for one shard until the old slot
-leaves. Typed custom messages are opt-in, bounded by the payload cap and by the
-caller's result slice. Broadcasts fill one result per worker: a sender failure,
-deadline expiry or non-ready worker becomes an explicit `failed`, `timed_out` or
-`skipped` partial result instead of being hidden.
+Requests and RPCs have per-worker outstanding limits and deadlines. Drain marks
+workers draining, cancels outstanding requests and refuses new work. Completion
+requires the worker to stop first. Health exposes counts and states only, never
+tokens, URLs or payloads.
 
-Requests/RPCs have per-worker outstanding limits and deadlines. Drain marks
-workers draining, cancels outstanding requests and refuses new work; completion
-requires the worker to stop first. `health` exposes only counts and states
-(starting, live, draining, failed, stopped, outstanding) and never tokens, URLs
-or payloads. The supervisor does not invoke bot callbacks during drain.
+## Limits
 
-`examples/hybrid_shards.zig` compiles four workers across multiple shards with
-one typed broadcast, the shared handler boundary used by native and hybrid
-paths, redacted health and a graceful drain. It runs offline.
+- Local-only coordination; no multi-host failover.
+- No exactly-once event delivery.
+- No external queue or database requirement.
+- Workers and the supervisor must be deployed together.
 
-## Status
-
-Framing, queueing, real worker launch, handshake, EOF shutdown, fencing, crash
-budgets, the shared REST/Identify coordinator, typed broadcast, health and drain
-are implemented and tested. This is a local-only coordination boundary: there is
-no multi-host failover and no exactly-once delivery claim.
-
-
+Next: [Sharding](/sharding) or [Operations](/operations).

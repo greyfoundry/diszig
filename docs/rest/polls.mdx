@@ -1,13 +1,20 @@
 ---
 title: 'Polls REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Read poll answer voters and end a running poll.'
 ---
 
-All 2 reviewed **polls** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Polls live on messages. These routes read the users behind one answer and expire a poll early. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/channels/{}/polls/{}/answers/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/polls/{}/expire` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getAnswer` | `GET` | `/channels/{channel_id}/polls/{message_id}/answers/{answer_id}` | List users who chose one answer. |
+| `expirePoll` | `POST` | `/channels/{channel_id}/polls/{message_id}/expire` | End the poll immediately. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The poll id is the message id that carries the poll.
+- Answer ids are small integers, not snowflakes.
+- The answer list accepts `after` and `limit`.
+- Expiring a poll is a `POST` that is safe to repeat.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

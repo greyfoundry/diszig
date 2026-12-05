@@ -1,16 +1,22 @@
 ---
-title: 'Role Connections REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Role connections REST API'
+description: 'Manage role-connection metadata and the authenticated user connection.'
 ---
 
-All 5 reviewed **role-connections** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Role connections link an external account to a Discord role. These routes manage the application's metadata and the current user's connection. Metadata routes use the bot token; user routes use a bearer token.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/users/@me/applications/{}/role-connection` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/role-connections/metadata` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/users/@me/applications/{}/role-connection` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/applications/{}/role-connections/metadata` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/users/@me/applications/{}/role-connection` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getMetadata` | `GET` | `/applications/{}/role-connections/metadata` | Fetch role-connection metadata. |
+| `putMetadata` | `PUT` | `/applications/{}/role-connections/metadata` | Replace role-connection metadata. |
+| `getUserConnection` | `GET` | `/users/@me/applications/{}/role-connection` | Fetch the current user's connection. |
+| `putUserConnection` | `PUT` | `/users/@me/applications/{}/role-connection` | Update the current user's connection. |
+| `deleteUserConnection` | `DELETE` | `/users/@me/applications/{}/role-connection` | Delete the current user's connection. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The `/users/@me/...` routes use a bearer user token; the `/applications/...` routes use the bot token.
+- `@me` is a literal segment and always refers to the authenticated user.
+- The metadata and connection routes send the JSON body you provide.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

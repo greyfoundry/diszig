@@ -1,22 +1,30 @@
 ---
-title: 'Scheduled REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Scheduled events REST API'
+description: 'Create and manage guild scheduled events, subscribers, and recurrence exceptions.'
 ---
 
-All 11 reviewed **scheduled** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Scheduled events describe upcoming voice or stage events in a guild. These routes manage events, their subscriber lists, and per-occurrence exceptions. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/scheduled-events/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/guilds/{}/scheduled-events/{}/exceptions/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/scheduled-events` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/scheduled-events/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/scheduled-events/{}/users` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/scheduled-events/{}/users/counts` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/scheduled-events/{}/{}/users` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/scheduled-events/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/scheduled-events/{}/exceptions/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/scheduled-events` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/scheduled-events/{}/exceptions` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `list` | `GET` | `/guilds/{}/scheduled-events` | List scheduled events. |
+| `get` | `GET` | `/guilds/{guild_id}/scheduled-events/{event_id}` | Fetch one event. |
+| `createEvent` | `POST` | `/guilds/{}/scheduled-events` | Create an event. |
+| `patch` | `PATCH` | `/guilds/{guild_id}/scheduled-events/{event_id}` | Update an event. |
+| `delete` | `DELETE` | `/guilds/{guild_id}/scheduled-events/{event_id}` | Delete an event. |
+| `getUsers` | `GET` | `/guilds/{guild_id}/scheduled-events/{event_id}/users` | List event subscribers. |
+| `getCounts` | `GET` | `/guilds/{guild_id}/scheduled-events/{event_id}/users/counts` | Count event subscribers. |
+| `createException` | `POST` | `/guilds/{guild_id}/scheduled-events/{event_id}/exceptions` | Create a recurrence exception. |
+| `patchException` | `PATCH` | `/guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}` | Update a recurrence exception. |
+| `deleteException` | `DELETE` | `/guilds/{guild_id}/scheduled-events/{event_id}/exceptions/{exception_id}` | Delete a recurrence exception. |
+| `getExceptionUsers` | `GET` | `/guilds/{guild_id}/scheduled-events/{event_id}/{exception_id}/users` | List subscribers for an exception. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The list and single-event reads accept `with_user_count`.
+- Subscriber lists accept `limit`, `with_member`, `before`, and `after`.
+- The counts route accepts `guild_scheduled_event_exception_ids`.
+- Create, update, and delete of events accept an optional audit-log reason.
+- Exceptions override individual occurrences of a recurring event.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

@@ -1,12 +1,17 @@
 ---
-title: 'Skus REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'SKUs REST API'
+description: 'List the SKUs offered by an application.'
 ---
 
-All 1 reviewed **skus** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+SKUs are the products an application sells. This route lists them; it uses the client's bot token.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/applications/{}/skus` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listSkus` | `GET` | `/applications/{}/skus` | List an application's SKUs. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The response is a JSON array of SKU objects, not a single object.
+- The client-level `Client.listSkus` helper parses the array into a typed list.
+
+See the [REST guide](/guides/rest) for response decoding and error handling.

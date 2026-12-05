@@ -1,27 +1,34 @@
 ---
-title: 'Commands REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Application commands REST API'
+description: 'Register global and guild application commands and manage command permissions.'
 ---
 
-All 16 reviewed **commands** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Application commands are registered globally or per guild, then offered to users in the command picker. These routes create, list, update, and delete them, and read or replace guild command permissions. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/applications/{}/commands/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/applications/{}/guilds/{}/commands/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/commands` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/commands/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/guilds/{}/commands` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/guilds/{}/commands/permissions` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/guilds/{}/commands/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/guilds/{}/commands/{}/permissions` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/applications/{}/commands/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/applications/{}/guilds/{}/commands/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/applications/{}/commands` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/applications/{}/guilds/{}/commands` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/applications/{}/commands` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/applications/{}/guilds/{}/commands` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/applications/{}/guilds/{}/commands/permissions` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/applications/{}/guilds/{}/commands/{}/permissions` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listGlobal` | `GET` | `/applications/{}/commands` | List global commands. |
+| `getGlobal` | `GET` | `/applications/{application_id}/commands/{command_id}` | Fetch a global command. |
+| `createGlobal` | `POST` | `/applications/{}/commands` | Create a global command. |
+| `updateGlobal` | `PATCH` | `/applications/{application_id}/commands/{command_id}` | Update a global command. |
+| `deleteGlobal` | `DELETE` | `/applications/{application_id}/commands/{command_id}` | Delete a global command. |
+| `bulkOverwriteGlobal` | `PUT` | `/applications/{}/commands` | Overwrite all global commands. |
+| `listGuild` | `GET` | `/applications/{application_id}/guilds/{guild_id}/commands` | List a guild's commands. |
+| `getGuild` | `GET` | `/applications/{application_id}/guilds/{guild_id}/commands/{command_id}` | Fetch a guild command. |
+| `createGuild` | `POST` | `/applications/{application_id}/guilds/{guild_id}/commands` | Create a guild command. |
+| `updateGuild` | `PATCH` | `/applications/{application_id}/guilds/{guild_id}/commands/{command_id}` | Update a guild command. |
+| `deleteGuild` | `DELETE` | `/applications/{application_id}/guilds/{guild_id}/commands/{command_id}` | Delete a guild command. |
+| `bulkOverwriteGuild` | `PUT` | `/applications/{application_id}/guilds/{guild_id}/commands` | Overwrite all commands in a guild. |
+| `listGuildPermissions` | `GET` | `/applications/{application_id}/guilds/{guild_id}/commands/permissions` | List permissions for all guild commands. |
+| `getGuildCommandPermissions` | `GET` | `/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions` | Read one command's permissions. |
+| `putGuildPermissions` | `PUT` | `/applications/{application_id}/guilds/{guild_id}/commands/permissions` | Replace permissions for all guild commands. |
+| `putGuildCommandPermissions` | `PUT` | `/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions` | Replace one command's permissions. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The two list endpoints accept `with_localizations`, which includes localized names and descriptions.
+- The global and guild scopes are independent; commands created in one do not appear in the other.
+- Bulk overwrite uses `PUT` with a JSON array and replaces the existing command set.
+- Permission updates send the permission array in the request body.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

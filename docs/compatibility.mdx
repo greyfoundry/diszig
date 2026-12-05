@@ -1,41 +1,69 @@
 ---
 title: 'Compatibility'
+description: 'Supported compiler, platforms, Discord API versions and optional dependencies.'
 ---
 
-Zig 0.17.1 is the initial research baseline. The actual compiler support range will be established by tested builds and examples. Linux, Windows and macOS on x86-64 and ARM64 are targets, not verified support claims. A focused standard-library probe and the root package's unit tests currently pass in Debug and `-Doptimize=safe` on Windows 11 x86-64; that is build evidence for one host, not SDK platform support.
+## Compiler
 
-## Test discovery
+Diszig targets **Zig 0.17.1**. Earlier and later compilers are not tested, and
+the build may use standard-library APIs that change between Zig releases.
 
-`zig build test` collects each core package's inline tests through a `std.testing.refAllDecls` aggregator in the package root, plus the public tests under `tests/`. A module root alone collects none because Zig does not descend into imports for tests. Optional native voice probes (`voice-probe`, `voice-audio-probe`, `voice-live`) are separate steps and require an explicit `-Dlibdave-dir` or `-Dopus-dir`; the normal gate never links them. Canonical optimize spellings in Zig 0.17.1 are `debug`, `safe`, `fast` and `small`.
+Diszig and Zig have independent version numbers. Future Zig upgrades are a
+maintenance goal, not a promise that current source builds on an unreleased
+compiler.
 
-## Discord REST versions
+## Platforms
 
-- **v10 is the default and full implementation target.**
-- **v9 is explicit opt-in.** The transport can target v9, but endpoint-by-endpoint v9 compatibility is not claimed until tested. Shared behavior is reused; genuine v9 differences must be recorded before support is announced.
-- **v8 and older are unsupported.** Discontinued versions are not sent requests.
-- **v11+ is a future target.** No fictional endpoints, types or fallbacks are added before Discord publishes a stable version and a reviewed source baseline.
-
-Selecting a version never changes Gateway, Voice, DAVE, OpenAPI or Diszig SDK versions. There is no silent downgrade, implicit fallback or retry against another API version.
-
-## Evidence matrix
-
-| Target | Evidence |
+| Target | Status |
 | --- | --- |
-| Windows 11 x86-64 | Native Debug/`safe` tests, package fetch, HTTP transport fixture |
-| Ubuntu x86-64 | Hosted CI tests and package/transport gates |
-| Windows x86-64 (CI) | Hosted CI tests and package/transport gates |
-| Linux x86-64/aarch64, macOS x86-64/aarch64, Windows aarch64 | Compile-only `cross-check` of protocol and REST modules |
-| Live Discord | Not tested |
-| libdave v1.3.0 ABI probe | Windows x86-64 only, 2026-11-27: protocol 1 with a generated MLS key package |
-| Opus v1.5.2 probe | Windows x86-64 only, 2026-11-27: 20 ms frame encoded to 3 bytes and decoded to 1920 samples |
-| Voice transport | Optional WS/UDP/DAVE/Opus components; live join and encrypted send recorded. Receive/decrypt, move/rejoin and non-Windows packaging are unverified. |
+| Windows 11 x86-64 | Tested natively in Debug and `safe` modes |
+| Ubuntu x86-64 | Tested in hosted CI |
+| Windows x86-64 (CI) | Tested in hosted CI |
+| macOS x86-64/ARM64 | Compile-only checks; not run |
+| Linux ARM64 | Compile-only checks; not run |
+| Windows ARM64 | Not verified |
 
-Compile-only targets are not runtime support claims. No macOS or ARM64 native run has been made.
+Compile-only checks cover the protocol and REST modules. A successful
+cross-compile is not runtime support.
 
-Official libdave v1.3.0 release assets exist for Windows x64, Linux x64/ARM64 and
-macOS x64/ARM64; there is no Windows ARM64 asset. The optional `voice-probe`
-step links the verified asset for the host platform and is not part of
-`zig build check`. No voice connection, audio path or DAVE session with a remote
-peer has been verified.
+## Discord API versions
 
-Diszig targets Discord's documented v10 API initially. Official protocol documentation takes priority over the preview OpenAPI schema. Diszig and Zig have independent version numbers; Zig 1.0 migration is a design goal, not a promise that current code works on an unreleased compiler.
+- **v10** is the default and the supported REST and Gateway version.
+- **v9** is explicit opt-in at the transport layer. Endpoint-by-endpoint v9
+  compatibility is not claimed.
+- **v8 and older** are unsupported and are not sent requests.
+- **v11 and later** will be evaluated when Discord publishes a stable version
+  and a published reference baseline.
+
+REST, Gateway, voice, DAVE, OpenAPI and Diszig SDK versions are independent.
+Selecting one does not silently change another. There is no downgrade or retry
+against a different API version.
+
+## Voice dependencies
+
+Voice is optional and off by default. The default build links no libdave, Opus,
+UDP or audio library.
+
+When enabled, native voice uses pinned official libdave v1.3.0 assets for
+Windows x64, Linux x64/ARM64 and macOS x64/ARM64. There is no Windows ARM64
+libdave asset. Native probes are separate build steps and are not part of
+`zig build check`.
+
+A limited Windows x64 live join and encrypted Opus send were recorded.
+Receive/decrypt, move/rejoin, non-zero media paths and non-Windows packaging
+are not verified. See [Voice](/voice) and [Support and maturity](/status).
+
+## Test environment
+
+`zig build test` runs package tests plus the public tests under `tests/`.
+Optional native voice probes (`voice-probe`, `voice-audio-probe`, `voice-live`)
+require explicit `-Dlibdave-dir` or `-Dopus-dir` and are never linked by the
+default gate.
+
+See [Contributing](/contributing) for the full command list.
+
+## Discord documentation
+
+Official Discord documentation takes priority over the preview OpenAPI schema.
+The schema is an inventory aid, not proof that an API is stable or permitted.
+See [References](/references) for the pinned sources.

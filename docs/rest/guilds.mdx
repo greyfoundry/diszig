@@ -1,35 +1,45 @@
 ---
 title: 'Guilds REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Fetch guilds and manage channels, integrations, onboarding, widgets, requests, and pruning.'
 ---
 
-All 24 reviewed **guilds** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes read and change guild-level settings: channel lists and ordering, integrations, welcome and onboarding screens, widgets, join requests, previews, and prune operations. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/integrations/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/channels` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/integrations` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/new-member-welcome` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/onboarding` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/preview` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/prune` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/regions` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/requests` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/vanity-url` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/welcome-screen` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/widget` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/widget.json` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/widget.png` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/channels` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/requests/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/welcome-screen` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/widget` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/channels` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/prune` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/guilds/{}/incident-actions` | Route wrapper; encoded path/query; shared retry class |
-| `PUT` | `/guilds/{}/onboarding` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getGuild` | `GET` | `/guilds/{}` | Fetch a guild. |
+| `updateGuild` | `PATCH` | `/guilds/{}` | Update guild settings. |
+| `deleteGuild` | `DELETE` | `/guilds/{}` | Delete a guild owned by the bot. |
+| `getChannels` | `GET` | `/guilds/{}/channels` | List the guild's channels. |
+| `createChannel` | `POST` | `/guilds/{}/channels` | Create a channel. |
+| `updateChannelPositions` | `PATCH` | `/guilds/{}/channels` | Reorder or reposition channels. |
+| `getIntegrations` | `GET` | `/guilds/{}/integrations` | List integrations. |
+| `deleteIntegration` | `DELETE` | `/guilds/{guild_id}/integrations/{integration_id}` | Delete an integration. |
+| `getWelcome` | `GET` | `/guilds/{}/new-member-welcome` | Fetch the new-member welcome screen. |
+| `getOnboarding` | `GET` | `/guilds/{}/onboarding` | Fetch onboarding settings. |
+| `putOnboarding` | `PUT` | `/guilds/{}/onboarding` | Replace onboarding settings. |
+| `getPreview` | `GET` | `/guilds/{}/preview` | Fetch the guild preview. |
+| `getPrune` | `GET` | `/guilds/{}/prune` | Preview a member prune. |
+| `beginPrune` | `POST` | `/guilds/{}/prune` | Start a member prune. |
+| `getRegions` | `GET` | `/guilds/{}/regions` | List voice regions for the guild. |
+| `getRequests` | `GET` | `/guilds/{}/requests` | List membership join requests. |
+| `updateJoinRequest` | `PATCH` | `/guilds/{guild_id}/requests/{request_id}` | Update one join request. |
+| `getVanity` | `GET` | `/guilds/{}/vanity-url` | Fetch the vanity URL. |
+| `getWelcomeScreen` | `GET` | `/guilds/{}/welcome-screen` | Fetch the welcome screen. |
+| `patchWelcomeScreen` | `PATCH` | `/guilds/{}/welcome-screen` | Update the welcome screen. |
+| `getWidget` | `GET` | `/guilds/{}/widget` | Fetch widget settings. |
+| `patchWidget` | `PATCH` | `/guilds/{}/widget` | Update widget settings. |
+| `getWidgetJson` | `GET` | `/guilds/{}/widget.json` | Fetch the public widget JSON. |
+| `getWidgetPng` | `GET` | `/guilds/{}/widget.png` | Fetch the public widget image. |
+| `incidentActions` | `PUT` | `/guilds/{}/incident-actions` | Apply incident actions to the guild. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- `GET /guilds/{}` accepts `with_counts`.
+- The prune query uses `days`, `include_roles`, and `compute_prune_count`.
+- The join-request list accepts `status`, `limit`, `before`, and `after`.
+- `GET /guilds/{}/widget.json` and `GET /guilds/{}/widget.png` are public and need no credential. The PNG route accepts a `style` of `shield` or `banner1` through `banner4`.
+- Guild update, channel reordering, channel creation, widget update, and prune start accept an optional audit-log reason.
+- Discord allows `DELETE /guilds/{}` only for guilds owned by the bot, so Diszig does not replay that delete after an ambiguous failure.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

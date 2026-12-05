@@ -1,16 +1,21 @@
 ---
-title: 'Automod REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'AutoMod REST API'
+description: 'Create, read, update, and delete guild auto-moderation rules.'
 ---
 
-All 5 reviewed **automod** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes manage a guild's auto-moderation rules. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/auto-moderation/rules/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/auto-moderation/rules` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/auto-moderation/rules/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/auto-moderation/rules/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/auto-moderation/rules` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listRules` | `GET` | `/guilds/{}/auto-moderation/rules` | List the guild's rules. |
+| `getRule` | `GET` | `/guilds/{guild_id}/auto-moderation/rules/{rule_id}` | Fetch one rule. |
+| `createRule` | `POST` | `/guilds/{}/auto-moderation/rules` | Create a rule. |
+| `modifyRule` | `PATCH` | `/guilds/{guild_id}/auto-moderation/rules/{rule_id}` | Update a rule. |
+| `deleteRule` | `DELETE` | `/guilds/{guild_id}/auto-moderation/rules/{rule_id}` | Delete a rule. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- Create, update, and delete accept an optional audit-log reason, which the wrapper encodes into `X-Audit-Log-Reason`.
+- Rule ids are snowflakes and appear as the final path segment.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

@@ -1,12 +1,19 @@
 ---
-title: 'Audit REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Audit log REST API'
+description: 'Read guild audit log entries with a typed response.'
 ---
 
-All 1 reviewed **audit** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+The audit log route reads entries for a guild. Unlike most endpoint modules, it returns parsed data rather than a raw `Response`, so you do not decode the body yourself.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/guilds/{}/audit-logs` | Route wrapper; encoded path/query; shared retry class |
+It uses the client's bot token.
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getAuditLog` | `GET` | `/guilds/{}/audit-logs` | Read audit log entries for a guild. |
+
+## Notes
+
+- The query filters are `user_id`, `target_id`, `action_type`, `before`, `after`, and `limit`.
+- The call returns a `Result` that owns an arena and a parsed `GuildAuditLogResponse`. Call `deinit` when you are done with it.
+
+See the [REST guide](/guides/rest) for authentication and error handling.

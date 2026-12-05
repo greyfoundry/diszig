@@ -1,11 +1,104 @@
 ---
 title: 'Sharding'
+description: 'Run multiple Gateway shards with explicit ownership and budgets.'
 ---
 
-Two modes are planned for the first functional client release. Native sharding runs several Gateway sessions in one process and is the default. Hybrid sharding groups shards into supervised worker processes on one host. Shard assignment and guild routing are implemented: (guild_id >> 22) % total, explicit subsets with duplicate/range validation, and shard 0 for events without a guild id. Starting sessions and supervision remain runtime work. A shared Identify budget enforces max_concurrency bucket spacing, session-start totals and reset windows using caller-supplied monotonic time; Resume never charges it and unknown post-restart usage pauses Identify until revalidation. Native shards report starting/ready/draining/failed states; the fleet is ready only when every owned shard is ready, and one failed shard leaves the rest serving as a partial fleet. Drain marks live shards draining, stops failed ones, and completes only after all owned sessions stop; xamples/native_shards.zig shows the lifecycle without opening a connection.
+Discord requires sharding once a bot is in enough guilds. Each shard is a
+separate Gateway session with its own Identify budget. Diszig supports two
+local modes:
 
-Both modes use the same Gateway implementation. The supervisor coordinates startup budgets, shard ownership and shared REST limits across workers. Failed workers must not start competing sessions, and unknown ownership or coordinator loss must be handled conservatively. Local hybrid mode is intended to require no Redis or external coordinator.
+- **Native** - several shard sessions in one process.
+- **Hybrid** - a supervisor process and worker processes for shards.
 
-Workers receive credentials over an inherited stdin pipe as a bounded frame, never through argv or logs. A worker treats stdin EOF as coordinator loss and stops its governed work. Replacement waits for confirmed process exit; an unknown owner is not started alongside a possibly live worker.
+Both use the same Gateway implementation, identify budget and REST coordinator.
+Neither provides multi-host failover or exactly-once event delivery.
 
-Multi-host coordination is a separate future integration. No exactly-once event delivery or distributed failover guarantee is made. Configuration and working examples will be documented after implementation and verification.
+## When to shard
+
+Use the shard count Discord recommends for your application. The guild-to-shard
+rule is `(guild_id >> 22) % total`. Events without a guild id belong to shard 0.
+
+Diszig validates shard id/total pairs and explicit shard subsets, including
+duplicates and range errors. It does not decide the recommended shard count for
+your application.
+
+## Native mode
+
+A native deployment runs one `Client` per shard in a single process. Keep one
+live owner per shard; do not start a replacement until the previous session has
+stopped.
+
+`sharding.Native` tracks fleet health:
+
+```zig
+pub fn startFleet() !void {
+    const sharding = diszig.sharding;
+    var native = sharding.Native.init(try sharding.ShardSet.all(2));
+    try native.markReady(0);
+    try native.markReady(1);
+    std.debug.print("ready={any}\n", .{native.overall() == .ready});
+}
+```
+
+The fleet reports starting, ready, draining, failed and stopped states. It is
+ready only when every owned shard is ready. A failed shard leaves the rest
+serving a partial fleet. Drain marks live shards draining, stops failed ones and
+completes only after every owned session stops.
+
+`examples/native_shards.zig` shows the lifecycle without opening a connection.
+
+## Hybrid mode
+
+Hybrid mode runs a supervisor and child workers on one host. The supervisor
+coordinates startup budgets, shard ownership and shared REST limits.
+
+Workers receive credentials over an inherited stdin pipe as a bounded frame,
+never through argv or logs. EOF on stdin means coordinator loss and stops
+governed work. A replacement waits for confirmed process exit; an unknown owner
+is not started beside a possibly live worker.
+
+See [Hybrid supervisor](/hybrid) for the process and IPC contract.
+
+## Identify budgets
+
+A shared Identify budget enforces Discord's `max_concurrency` bucket spacing,
+session-start totals and reset windows. Resume does not charge the budget.
+Unknown post-restart usage pauses Identify until the state is revalidated.
+
+Do not bypass the budget by starting sessions in another process without shared
+coordination. Discord's limits are token-global.
+
+## REST coordination
+
+`sharding.rest_coordinator.Coordinator` provides one token-global bucket map,
+global 429 pause, Identify budget and ambiguous-write ledger for workers in one
+supervisor. Callers serialize access.
+
+Uploads take a bounded concurrency slot; payload bytes never enter the
+coordinator or the control bus.
+
+Separately deployed processes that share a token are not coordinated by this
+in-process state. Put them behind one supervisor/coordinator domain or another
+equivalent authority.
+
+## Ownership rules
+
+- One live owner per shard.
+- A draining owner blocks a replacement until the exact generation is confirmed
+  exited.
+- An uncertain owner blocks replacement with `error.OwnershipUncertain`.
+- Restarts are bounded by a crash budget with exponential backoff.
+- A shard-count change drains every old owner before new shards start.
+
+Failed workers must not start competing sessions. Unknown ownership or
+coordinator loss is handled conservatively: fail closed rather than duplicate a
+session.
+
+## Limits
+
+- Local only. No Redis or external coordinator is required.
+- No multi-host coordination or distributed failover.
+- No exactly-once event delivery guarantee.
+- No automatic shard-count calculation or deployment.
+
+Next: [Hybrid supervisor](/hybrid) or [Gateway](/gateway).

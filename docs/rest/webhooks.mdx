@@ -1,22 +1,31 @@
 ---
 title: 'Webhooks REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Manage webhooks, read and edit their messages, and execute GitHub or Slack compatible webhooks.'
 ---
 
-All 11 reviewed **webhooks** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes create and manage webhooks, work with messages a webhook posted, and run the GitHub and Slack compatible execution forms. Management routes use the bot token; routes with a token in the path use that webhook token.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/webhooks/{}` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/webhooks/{}/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/channels/{}/webhooks` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/webhooks` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/webhooks/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/webhooks/{}/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/webhooks/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/webhooks/{}/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/webhooks` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/webhooks/{}/{}/github` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/webhooks/{}/{}/slack` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getChannelWebhooks` | `GET` | `/channels/{}/webhooks` | List a channel's webhooks. |
+| `createWebhook` | `POST` | `/channels/{}/webhooks` | Create a webhook for a channel. |
+| `getGuildWebhooks` | `GET` | `/guilds/{}/webhooks` | List a guild's webhooks. |
+| `getWebhook` | `GET` | `/webhooks/{}` | Fetch a webhook by id. |
+| `updateWebhook` | `PATCH` | `/webhooks/{}` | Update a webhook by id. |
+| `deleteWebhook` | `DELETE` | `/webhooks/{}` | Delete a webhook by id. |
+| `getWebhookWithToken` | `GET` | `/webhooks/{webhook_id}/{token}` | Fetch a webhook using its token. |
+| `updateWebhookWithToken` | `PATCH` | `/webhooks/{webhook_id}/{token}` | Update a webhook using its token. |
+| `deleteWebhookWithToken` | `DELETE` | `/webhooks/{webhook_id}/{token}` | Delete a webhook using its token. |
+| `getWebhookMessage` | `GET` | `/webhooks/{webhook_id}/{token}/messages/{message_id}` | Fetch a message posted by the webhook. |
+| `updateWebhookMessage` | `PATCH` | `/webhooks/{webhook_id}/{token}/messages/{message_id}` | Edit a message posted by the webhook. |
+| `github` | `POST` | `/webhooks/{webhook_id}/{token}/github` | Execute the webhook in GitHub format. |
+| `slack` | `POST` | `/webhooks/{webhook_id}/{token}/slack` | Execute the webhook in Slack format. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The token is an opaque path segment, not a header. Keep it out of logs, diagnostics, and cached route templates.
+- Bot-authenticated create, update, and delete accept an optional audit-log reason.
+- The GitHub and Slack execution routes accept `wait` and `thread_id`.
+- Generic `POST /webhooks/{}/{}` execution and interaction callbacks are covered on the [Interactions page](/rest/interactions).
+
+See the [REST guide](/guides/rest) for request and retry behavior. Discord reference: [Webhooks](https://discord.com/developers/docs/resources/webhook).

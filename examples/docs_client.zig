@@ -1,0 +1,16 @@
+//! Compiled excerpt for `docs/client.mdx`.
+
+const std = @import("std");
+const diszig = @import("diszig");
+
+pub fn initClient(init: std.process.Init, token: []const u8) !void {
+    var client = try diszig.client.Client.initFromConfig(init.gpa, init.io, .{
+        .token = token,
+        .intents = diszig.intents.guilds,
+    });
+    defer client.deinit();
+}
+
+pub fn main() void {
+    std.debug.print("client example compiles\n", .{});
+}

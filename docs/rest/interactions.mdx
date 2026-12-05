@@ -1,19 +1,27 @@
 ---
 title: 'Interactions REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Send interaction callbacks and manage messages created by an interaction or webhook.'
 ---
 
-All 8 reviewed **interactions** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Use these routes to answer an interaction and to read, edit, or delete the message it produced. The callback uses an interaction token; the message routes use a webhook token. Both tokens are path segments, not headers.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/webhooks/{}/{}/messages/@original` | Route wrapper; encoded path/query; shared retry class |
-| `DELETE` | `/webhooks/{}/{}/messages/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/webhooks/{}/{}/messages/@original` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/webhooks/{}/{}/messages/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/webhooks/{}/{}/messages/@original` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/webhooks/{}/{}/messages/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/interactions/{}/{}/callback` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/webhooks/{}/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `callback` | `POST` | `/interactions/{interaction_id}/{token}/callback` | Send an interaction response. |
+| `execute` | `POST` | `/webhooks/{webhook_id}/{token}` | Execute a webhook. |
+| `getOriginal` | `GET` | `/webhooks/{webhook_id}/{token}/messages/@original` | Fetch the original interaction response. |
+| `patchOriginal` | `PATCH` | `/webhooks/{webhook_id}/{token}/messages/@original` | Edit the original interaction response. |
+| `deleteOriginal` | `DELETE` | `/webhooks/{webhook_id}/{token}/messages/@original` | Delete the original interaction response. |
+| `getMessage` | `GET` | `/webhooks/{webhook_id}/{token}/messages/{message_id}` | Fetch a follow-up message. |
+| `patchMessage` | `PATCH` | `/webhooks/{webhook_id}/{token}/messages/{message_id}` | Edit a follow-up message. |
+| `deleteMessage` | `DELETE` | `/webhooks/{webhook_id}/{token}/messages/{message_id}` | Delete a follow-up message. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The callback accepts `with_response`, which asks Discord to return the response object.
+- Webhook execution accepts `wait`, `thread_id`, and `with_components`.
+- Message edits accept `thread_id` and `with_components`; reads and deletes accept `thread_id`.
+- `@original` refers to the initial interaction response, not a message id.
+- Keep interaction and webhook tokens out of logs, diagnostics, and cached route templates.
+
+See the [interactions guide](/interactions) for the response lifecycle and the [REST guide](/guides/rest) for transport behavior.

@@ -109,7 +109,7 @@ pub fn main(init: std.process.Init) !void {
     const now_ns = std.Io.Timestamp.now(init.io, .real).nanoseconds;
     const temp_path = try std.fmt.bufPrint(
         &temp_path_buffer,
-        ".local/tmp/advanced-config-{d}",
+        "diszig-tmp/advanced-config-{d}",
         .{now_ns},
     );
     const cwd = std.Io.Dir.cwd();

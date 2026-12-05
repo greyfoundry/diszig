@@ -1,15 +1,22 @@
 ---
-title: 'Oauth REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'OAuth2 REST API'
+description: 'Read the current OAuth2 authorization, application settings, keys, and userinfo.'
 ---
 
-All 4 reviewed **oauth** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes read OAuth2 state. Two require a bearer user token, one requires the bot token, and one is public.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/oauth2/@me` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/oauth2/applications/@me` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/oauth2/keys` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/oauth2/userinfo` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getCurrent` | `GET` | `/oauth2/@me` | Fetch the current OAuth2 authorization. |
+| `getApplication` | `GET` | `/oauth2/applications/@me` | Fetch the application's OAuth2 settings. |
+| `getKeys` | `GET` | `/oauth2/keys` | Fetch the public OAuth2 signing keys. |
+| `getUserinfo` | `GET` | `/oauth2/userinfo` | Fetch the current user's OAuth2 userinfo. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- `GET /oauth2/@me` and `GET /oauth2/userinfo` use a bearer user token.
+- `GET /oauth2/applications/@me` uses the bot token.
+- `GET /oauth2/keys` is public and needs no credential.
+- `@me` is a literal path segment, not a user id.
+
+See the [OAuth2 guide](/oauth2) for the authorization flow and the [REST guide](/guides/rest) for transport behavior. Discord reference: [OAuth2](https://discord.com/developers/docs/topics/oauth2).

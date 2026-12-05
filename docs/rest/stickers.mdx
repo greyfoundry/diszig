@@ -1,19 +1,25 @@
 ---
 title: 'Stickers REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Manage guild stickers and read sticker packs and standard stickers.'
 ---
 
-All 8 reviewed **stickers** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes manage stickers owned by a guild and read the sticker packs and standard stickers that are available to everyone. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/stickers/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/stickers` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/stickers/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/sticker-packs` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/sticker-packs/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/stickers/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/stickers/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/stickers` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listGuildStickers` | `GET` | `/guilds/{}/stickers` | List a guild's stickers. |
+| `getGuildSticker` | `GET` | `/guilds/{guild_id}/stickers/{sticker_id}` | Fetch one guild sticker. |
+| `createSticker` | `POST` | `/guilds/{}/stickers` | Create a guild sticker. |
+| `patchSticker` | `PATCH` | `/guilds/{guild_id}/stickers/{sticker_id}` | Update a guild sticker. |
+| `deleteSticker` | `DELETE` | `/guilds/{guild_id}/stickers/{sticker_id}` | Delete a guild sticker. |
+| `listPacks` | `GET` | `/sticker-packs` | List sticker packs. |
+| `getPack` | `GET` | `/sticker-packs/{}` | Fetch one sticker pack. |
+| `getSticker` | `GET` | `/stickers/{}` | Fetch a standard sticker. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- Guild create, update, and delete accept an optional audit-log reason.
+- The sticker-pack and standard-sticker routes are global and not tied to a guild.
+- Create and update send the JSON body you provide.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

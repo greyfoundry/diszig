@@ -1,16 +1,22 @@
 ---
-title: 'Identities REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+title: 'Application identities REST API'
+description: 'Read linked identities and game profiles, update a profile, and delete an identity link.'
 ---
 
-All 5 reviewed **identities** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes work with the external identities and game profiles linked to an application. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/applications/{}/application-identities/{}/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/applications/{}/users/{}/identities/{}/profile` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/users/{}/application-identities/{}` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/applications/{}/users/{}/identities/{}/profile` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/users/{}/application-identities/{}/{}/{}/delete` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getIdentity` | `GET` | `/applications/{application_id}/application-identities/{provider_type}/{provider_issued_user_id}` | Fetch one linked identity. |
+| `getProfile` | `GET` | `/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile` | Fetch a user's game profile. |
+| `updateProfile` | `PATCH` | `/applications/{application_id}/users/{user_id}/identities/{provider_issued_user_id}/profile` | Update a game profile. |
+| `getUserIdentity` | `GET` | `/users/{user_id}/application-identities/{application_id}` | Fetch a user's identity for an application. |
+| `deleteIdentity` | `POST` | `/users/{user_id}/application-identities/{application_id}/{provider_type}/{provider_issued_user_id}/delete` | Delete a linked identity. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- Provider type and provider-issued user id are opaque strings, not snowflakes.
+- The profile routes identify a user by both the Discord user id and the provider-issued user id.
+- Removing a link uses `POST` with a trailing `delete` segment, matching the route shape.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

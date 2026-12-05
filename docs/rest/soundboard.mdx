@@ -1,18 +1,24 @@
 ---
 title: 'Soundboard REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'Manage guild soundboard sounds, read default sounds, and send a sound.'
 ---
 
-All 7 reviewed **soundboard** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+These routes manage a guild's soundboard and the sounds you can send into a voice channel. They use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `DELETE` | `/guilds/{}/soundboard-sounds/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/soundboard-sounds` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/guilds/{}/soundboard-sounds/{}` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/soundboard-default-sounds` | Route wrapper; encoded path/query; shared retry class |
-| `PATCH` | `/guilds/{}/soundboard-sounds/{}` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/channels/{}/send-soundboard-sound` | Route wrapper; encoded path/query; shared retry class |
-| `POST` | `/guilds/{}/soundboard-sounds` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `getDefaultSounds` | `GET` | `/soundboard-default-sounds` | List Discord's default sounds. |
+| `listSounds` | `GET` | `/guilds/{}/soundboard-sounds` | List a guild's sounds. |
+| `getSound` | `GET` | `/guilds/{guild_id}/soundboard-sounds/{sound_id}` | Fetch one guild sound. |
+| `createSound` | `POST` | `/guilds/{}/soundboard-sounds` | Create a guild sound. |
+| `patchSound` | `PATCH` | `/guilds/{guild_id}/soundboard-sounds/{sound_id}` | Update a guild sound. |
+| `deleteSound` | `DELETE` | `/guilds/{guild_id}/soundboard-sounds/{sound_id}` | Delete a guild sound. |
+| `sendSound` | `POST` | `/channels/{}/send-soundboard-sound` | Send a sound into a voice channel. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- `GET /soundboard-default-sounds` is global and not tied to a guild.
+- Guild create, update, and delete accept an optional audit-log reason.
+- Sending a sound is channel-scoped and sends the JSON body you provide.
+
+See the [REST guide](/guides/rest) for request and retry behavior.

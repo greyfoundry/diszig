@@ -1,86 +1,96 @@
 ---
-title: 'discord.js parity'
-description: 'Class-level capability map against discord.js 14.28.1'
+title: 'Coming from discord.js'
+description: 'Map familiar discord.js concepts to Diszig and see what is deliberately different.'
 ---
 
-Diszig is a server-side Zig SDK, not a port of discord.js. Parity here means
-capability coverage: a documented Discord operation has a callable Diszig
-surface, an owned result and tests. It does not mean identical class names,
-constructors, cache managers or client-side helpers.
+Diszig follows discord.js for developer experience where it fits Zig, but it is
+not a drop-in port. The biggest difference is ownership: JavaScript objects are
+garbage-collected and lazily cached; Zig values have explicit allocators,
+lifetimes and cleanup.
 
-Reference: `discord.js@14.28.1` (latest stable at the time of the audit),
-Apache-2.0, typings from
-`https://unpkg.com/discord.js@14.28.1/typings/index.d.ts`. The pinned review
-baseline in this repository is 14.28.0; the delta is a patch release.
+## Concept map
 
-## Status vocabulary
-
-| Status | Meaning |
+| discord.js | Diszig |
 | --- | --- |
-| Equivalent | The capability exists with an explicit Diszig API and tests. |
-| Partial | Some members/overloads exist; the named gaps are not shipped. |
-| Different | Diszig deliberately exposes the operation as explicit REST/snapshot functions instead of a cache-backed class. |
-| External | Client-only/discord.js-runtime behavior that a server SDK does not emulate. |
+| `new Client(options)` | `diszig.client.Client.init` or `initFromConfig` |
+| `client.on('event', fn)` | `client.subscribe`, `on`, `once` and `off` |
+| `client.login(token)` | Gateway options on `Client.init`, then `run` |
+| `client.destroy()` | `Client.deinit` |
+| `client.users.cache` | `client.managers()` resource cache |
+| `channel.messages.fetch()` | `client.fetchMessage` or REST wrappers |
+| `message.reply()` | `builders.Message` with `reply`, then `sendMessage` |
+| `EmbedBuilder` | `diszig.builders.embed` and `builders.Message` |
+| `ActionRowBuilder` | `diszig.builders.legacy` and `builders.v2` |
+| `ModalBuilder` | `diszig.builders.modal` |
+| `Collection` | explicit slices/lists; collectors and paginators where useful |
+| `client.shard` | `diszig.sharding` |
+| `@discordjs/rest` | `diszig.rest` |
+| `@discordjs/proxy` | optional `diszig.rest.proxy` handler |
+| `@discordjs/voice` | optional `diszig.voice`; no end-to-end player |
 
-## Class-level map
+## Events
 
-Counts are discord.js public members extracted from the 14.28.1 typings; Diszig
-does not promise that many members for each class.
+discord.js emits events to any number of listeners. Diszig gives each callback
+the decoded event for that dispatch only. Copy fields you need to keep.
 
-| discord.js | Diszig surface | Status | Notes |
-| --- | --- | --- | --- |
-| `Client` (39) | `client.Client` | Partial | init/run/stop, cache, audit log, bans, current-user guilds, thread members, default sounds, application emoji, poll end, SKU list, guild vanity/delete, webhook-message fetch/edit, template create-guild. No presence, sweepers or shard manager. |
-| `ClientUser` (11) | `fetchCurrentUser` | Different | Owned snapshot; no editable self presence. |
-| `User` (33) | `Managers.User` | Partial | id, username, global name, bot; no banner/accent/flags accessors beyond raw models. |
-| `Guild` (100) | `Managers.Guild` + facade | Partial | fetch/edit/leave, roles, channels, emoji/soundboard/stickers/templates/scheduled events; no audit-log, automod, onboarding, welcome-screen, widget, integration or prune helpers. |
-| `GuildMember` (50) | `Managers.Member` + facade | Partial | fetch, roles, kick/ban/unban, timeout; no nickname/voice move/role hierarchy checks. |
-| `Message` (72) | `Managers.Message` + facade | Partial | fetch/send/edit/delete/reply-builder/react/pin/crosspost/bulk; no attachment upload helper, poll create/end, thread creation from message is raw-body. |
-| `Role` (25) | `Managers.Role` + facade | Partial | fetch/create/edit/delete, permission bits; no position bulk edit helper. |
-| `Emoji` / `GuildEmoji` (11/9) | `Managers.Emoji` | Partial | fetch/create/delete guild emoji; no application emoji facade. |
-| `Sticker` (22) | `Managers.Sticker` | Partial | guild fetch/list; no create/edit/delete or packs. |
-| `Webhook` (22) | `Managers.Webhook` | Partial | fetch/token fetch/create/edit/execute/delete; token never retained. No webhook message edit/fetch. |
-| `Invite` (33) | endpoint wrappers | Different | Route wrappers exist; no typed invite snapshot yet. |
-| `ApplicationCommand` (36) | `interactions.Command` + `sync` | Partial | validation/serialization/diff; permissions payload helpers exist; no deploy apply. |
-| `Embed` (17) | `builders.Embed` | Equivalent | Limits, fields, assets, timestamp validation. |
-| `Attachment` (16) | endpoint/multipart wrappers | Different | Upload transport exists; no facade upload helper. |
-| `Collector` / `InteractionCollector` (19/16) | `client.Collector` | Partial | bounded collect/filter/timeout/decode; no await-helper API. |
-| `BaseInteraction`/`CommandInteraction`/`MessageComponentInteraction` (42/28/27) | `protocol` + `interactions` | Partial | typed parsing, ACK lifecycle, option accessors; no component collector/await. |
-| `GuildScheduledEvent` (58) | `Managers.ScheduledEvent` | Partial | fetch/create/edit/delete; no user list/exception management facade. |
-| `Application`/`ClientApplication` (15/31) | `Managers.Application` | Partial | current application snapshot; no team/install/OAuth2 flow facade. |
-| `GuildTemplate` (20) | `Managers.GuildTemplate` | Partial | public get/create/delete; no sync/edit. |
-| `SKU`/`Entitlement`/`Subscription` (6/19/13) | `Managers.Sku`/`Entitlement`/`Subscription` | Partial | SKU list, entitlement fetch/consume, subscription fetch; no SKU edit. |
-| `ThreadChannel` (47) | `Managers.Channel` + thread helpers | Partial | start/from-message/join/leave/archive; no member list/pagination facade. |
-| `SoundboardSound` (14) | `Managers.SoundboardSound` | Partial | list/fetch/create/edit/delete/send; no default-sounds list facade. |
-| `VoiceState` (24) | gateway events | Different | Typed event model; no client-side voice state manager. |
-| `ActionRow`/BUILDERS | `builders` | Partial | legacy and V2 component builders; not the discord.js class hierarchy. |
+`Client.run` starts a bounded dispatch worker. Direct `Client.pump` without
+`startDispatch` dispatches synchronously on the calling thread.
 
-## Intentionally not shipped
+Unknown Gateway events are delivered as `.raw` rather than dropped. Typed events
+are added as models are reviewed; the raw payload remains available.
 
-These discord.js surfaces are client-runtime or cache-orchestration features
-that conflict with Diszig's explicit, allocator-owned design:
+## Cache
 
-- Cache managers (`ChannelManager`, `GuildManager`, `UserManager`, message
-  managers, reaction managers) and sweepers.
-- Presence/activity setters and the websocket shard manager.
-- Client-side collectors with implicit event wiring; Diszig has an explicit
-  `Collector` fed by the owner.
-- Voice adapters, `VoiceStateManager` and audio-player classes; Diszig ships a
-  native voice stack with a separate capability boundary.
-- The class-per-structure hierarchy and builder subclass graph; Diszig uses
-  value structs, builders and explicit endpoint functions.
+Discord.js caches many objects and fetches them lazily. Diszig uses an explicit,
+bounded cache:
 
-## Verification boundary
+- `FetchOptions{ .cache = true, .force = false }` is the default.
+- A cached value is returned only when it is present and complete.
+- `force = true` ignores the cache.
+- The cache is per client and per process. It is not shared between shards or
+  processes.
 
-A member-level audit of 28 core classes (797 unique members, overloads
-collapsed) records 390 implemented, 254 different-explicit, 153 external and 0
-missing. "External" covers client-runtime cache/manager/presence/voice-adapter
-members that a server SDK does not emulate; "different-explicit" means the
-capability exists as an explicit REST/snapshot function instead of a class
-member exactly matching discord.js.
+Do not assume a cached object exists after a restart. Fetch what you need or
+handle a missing result.
 
-The `zig build check` documentation gate verifies that documented members exist
-in the compiled examples/snippets; it does not execute against a discord.js
-runtime. Paired differential fixtures still require the reference runtime.
+## Builders
 
-See [Coverage](/coverage), [Project status](/status) and
-[Migrations](/migrations).
+Builders validate and serialize. They borrow your strings and write into a
+writer you own. They do not build an object graph with methods.
+
+```zig
+var buffer: [2048]u8 = undefined;
+var writer = std.Io.Writer.fixed(&buffer);
+try (diszig.builders.Message{
+    .content = .{ .value = "hello" },
+}).writeJson(&writer);
+```
+
+See [Message builders](/builders).
+
+## What is not emulated
+
+Diszig intentionally does not reproduce:
+
+- presence or activity managers;
+- automatic sweepers and cache eviction policies beyond its bounded cache;
+- a shard manager that starts sessions for you;
+- an event emitter with arbitrary listener ordering across processes;
+- a media player or resource subscription pipeline;
+- a full 1:1 member API.
+
+These are marked external or different rather than stubbed. If your code depends
+on one of them, plan the Zig equivalent or keep that part in another service.
+
+## Migration checklist
+
+1. Replace the client constructor with `Client.init` or `initFromConfig`.
+2. Replace event listeners with `subscribe`/`on`; copy borrowed event data.
+3. Replace lazy cache access with explicit fetches and `FetchOptions`.
+4. Replace builders with `diszig.builders` and serialize into a writer.
+5. Replace `@discordjs/rest` calls with `diszig.rest` wrappers or `send`.
+6. Add explicit `deinit` for clients, responses and parsed values.
+7. Decide where reconnect, sharding and rate-limit coordination live.
+
+For a first working program, see [Quickstart](/quickstart) and [First
+bot](/guides/first-bot).

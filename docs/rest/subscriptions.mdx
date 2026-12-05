@@ -1,13 +1,19 @@
 ---
 title: 'Subscriptions REST API'
-description: 'Route wrappers and encoded paths for the reviewed Discord v10 operations.'
+description: 'List and fetch SKU subscriptions.'
 ---
 
-All 2 reviewed **subscriptions** operations below are exposed through the shared REST scheduler. Routes are Discord API v10 unless an explicit transport version is selected. Response bodies are raw unless a typed parser is documented for that operation; these tables record path/method coverage, not live verification.
+Subscriptions track a user's recurring access to a SKU. These read-only routes use the client's bot token and return raw `Response` bodies.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| `GET` | `/skus/{}/subscriptions` | Route wrapper; encoded path/query; shared retry class |
-| `GET` | `/skus/{}/subscriptions/{}` | Route wrapper; encoded path/query; shared retry class |
+| Wrapper | Method | Path | Purpose |
+| --- | --- | --- | --- |
+| `listSubscriptions` | `GET` | `/skus/{}/subscriptions` | List subscriptions for a SKU. |
+| `getSubscription` | `GET` | `/skus/{sku_id}/subscriptions/{subscription_id}` | Fetch one subscription. |
 
-Source: [Discord API documentation](https://discord.com/developers/docs/intro). See [Coverage](/coverage) and [API map](/api) for ownership and evidence rules.
+## Notes
+
+- The list query accepts `before`, `after`, `limit`, and `user_id`.
+- The single-subscription route accepts only `user_id`.
+- SKU and subscription ids are snowflakes.
+
+See the [REST guide](/guides/rest) for pagination and error handling.
