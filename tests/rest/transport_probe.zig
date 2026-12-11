@@ -85,7 +85,7 @@ pub fn main(init: std.process.Init) !void {
         var second = (try facade.fetchMessage(channel, message, .{})) orelse return error.MissingMessage;
         defer second.deinit(init.gpa);
         try stdout.interface.print("message={s}\n", .{first.content.get().?});
-    } else if (std.mem.eql(u8, mode, "fetch-channel")) {
+    } else if (std.mem.eql(u8, mode, "fetch-channel") or std.mem.eql(u8, mode, "fetch-obfuscated-channel")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{
                 .base_url = base,
@@ -95,8 +95,24 @@ pub fn main(init: std.process.Init) !void {
         });
         defer facade.deinit();
         const channel = try diszig.Snowflake.parse("2");
+        if (std.mem.eql(u8, mode, "fetch-obfuscated-channel")) {
+            const parsed = try std.json.parseFromSlice(diszig.protocol.events.channels.Channel, init.gpa,
+                \\{"id":"2","type":0,"guild_id":"1","flags":131072,"name":"___hidden___"}
+            , .{ .ignore_unknown_fields = true });
+            defer parsed.deinit();
+            try facade.managers().applyGatewayEvent(.{ .channel_update = parsed.value }, 0);
+            var path_buffer: [64]u8 = undefined;
+            var channels = try diszig.rest.endpoints.guilds.getChannels(&facade.rest, &path_buffer, try diszig.Snowflake.parse("1"));
+            defer channels.deinit();
+            if (channels.status != 200 or !std.mem.eql(u8, channels.body, "[]")) return error.UnexpectedChannelList;
+            if (facade.managers().channelStatus(channel, 0) != .partial) return error.HiddenChannelLost;
+        }
         var value = (try facade.fetchChannel(channel, .{})) orelse return error.MissingChannel;
         defer value.deinit(init.gpa);
+        if (value.isObfuscated()) return error.HiddenChannelNotRefreshed;
+        var cached = (try facade.fetchChannel(channel, .{})) orelse return error.MissingChannel;
+        defer cached.deinit(init.gpa);
+        if (cached.isObfuscated()) return error.HiddenChannelNotRefreshed;
         try stdout.interface.print("channel={s}\n", .{value.name.?});
     } else if (std.mem.eql(u8, mode, "fetch-guild")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{

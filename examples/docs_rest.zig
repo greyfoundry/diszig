@@ -107,6 +107,20 @@ pub fn uploadReport(
     std.debug.print("upload status {d}\n", .{response.status});
 }
 
+pub fn updateEventWebhook(client: *diszig.rest.Client, allocator: std.mem.Allocator) !void {
+    const form: diszig.protocol.models.applications.ApplicationUpdateFormPartial = .{
+        .event_webhooks_status = .enabled,
+    };
+    const body = try std.json.Stringify.valueAlloc(allocator, form, .{ .emit_null_optional_fields = false });
+    defer allocator.free(body);
+    var path_buffer: [64]u8 = undefined;
+    var response = try diszig.rest.endpoints.applications.updateCurrent(client, &path_buffer, body);
+    defer response.deinit();
+    if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+}
+
 pub fn main() void {
+    // Analyze the documented request helper without sending a request.
+    std.mem.doNotOptimizeAway(&updateEventWebhook);
     std.debug.print("rest examples compile\n", .{});
 }

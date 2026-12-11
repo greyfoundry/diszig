@@ -705,7 +705,9 @@ pub const Client = struct {
     /// Fetches a channel over REST and caches the authoritative result.
     pub fn fetchChannel(self: *Client, channel_id: Snowflake, options: FetchOptions) !?managers_mod.Channel {
         if (options.cache and !options.force) {
-            if (self.resources.channel(channel_id)) |cached| return try cached.clone(self.allocator);
+            if (self.resources.channelStatus(channel_id, self.nowMs()) == .present) {
+                if (self.resources.channel(channel_id)) |cached| return try cached.clone(self.allocator);
+            }
         }
 
         var path_buffer: [64]u8 = undefined;

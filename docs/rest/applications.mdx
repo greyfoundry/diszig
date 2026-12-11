@@ -19,5 +19,12 @@ The applications routes read the bot's own application, look up another applicat
 - `POST /applications/{}/attachment` sends the body and content type you pass in; it does not read a file path.
 - Activity instance ids are opaque strings, not snowflakes.
 - `PATCH` routes send the JSON body unchanged.
+- `ApplicationUpdateFormPartial.event_webhooks_status` uses
+  `ApplicationEventWebhooksUpdateStatus`: only `disabled` (1) and `enabled` (2)
+  are writable and serialize as numbers. `disabled_by_discord` (3) remains a
+  valid inbound `ApplicationEventWebhooksStatus`, but cannot be sent through
+  this typed update form. Existing callers assigning the response enum must
+  select the update enum instead; inferred `.enabled` and `.disabled` literals
+  continue to work. Raw JSON callers must enforce the same restriction.
 
 See the [REST guide](/guides/rest) for request, retry, and response ownership details.

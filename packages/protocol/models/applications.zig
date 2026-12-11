@@ -15,6 +15,16 @@ pub const ApplicationEventWebhooksStatus = enum(u8) {
 
 pub const InboundApplicationEventWebhooksStatus = json.InboundEnum(ApplicationEventWebhooksStatus);
 
+/// Developer-writable statuses; disabled_by_discord is response-only.
+pub const ApplicationEventWebhooksUpdateStatus = enum(u8) {
+    disabled = 1,
+    enabled = 2,
+
+    pub fn jsonStringify(self: @This(), writer: anytype) !void {
+        try writer.write(@backingInt(self));
+    }
+};
+
 pub const ApplicationExplicitContentFilterTypes = enum(u8) {
     inherit = 0,
     always = 1,
@@ -286,7 +296,7 @@ pub const ApplicationUpdateFormPartial = struct {
     cover_image: ?[]const u8 = null,
     custom_install_url: ?[]const u8 = null,
     description: ?[]const u8 = null,
-    event_webhooks_status: ?ApplicationEventWebhooksStatus = null,
+    event_webhooks_status: ?ApplicationEventWebhooksUpdateStatus = null,
     event_webhooks_types: ?[]const []const u8 = null,
     event_webhooks_url: ?[]const u8 = null,
     explicit_content_filter: ?ApplicationExplicitContentFilterTypes = null,
