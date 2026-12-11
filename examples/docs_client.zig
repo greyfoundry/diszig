@@ -12,6 +12,8 @@ pub fn initClient(init: std.process.Init, token: []const u8) !void {
 }
 
 pub fn main() void {
+    // An unused helper body would otherwise escape compilation.
+    std.mem.doNotOptimizeAway(&cachedChannelObfuscation);
     std.debug.print("client example compiles\n", .{});
 }
 

@@ -120,5 +120,7 @@ pub fn updateEventWebhook(client: *diszig.rest.Client, allocator: std.mem.Alloca
 }
 
 pub fn main() void {
+    // Analyze the documented request helper without sending a request.
+    std.mem.doNotOptimizeAway(&updateEventWebhook);
     std.debug.print("rest examples compile\n", .{});
 }
