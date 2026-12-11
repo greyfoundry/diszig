@@ -128,6 +128,25 @@ Borrowed values are valid until the next cache mutation or `deinit`. Use
 insertion that may evict it. All cache values own their strings; event arenas
 can be released immediately after `applyGatewayEvent`.
 
+Gateway channels with the `CHANNEL_OBFUSCATED` flag are cached as `partial`.
+Their owned snapshots retain ids, kind and raw flags, while names, overwrites
+and forum tags are unavailable. A later unobfuscated channel update restores
+the complete snapshot. Use the flag, not a placeholder name, to detect this:
+
+```zig
+pub fn cachedChannelObfuscation(client: *diszig.client.Client, id: diszig.Snowflake) ?bool {
+    const channel = client.managers().channel(id) orelse return null;
+    return channel.isObfuscated();
+}
+```
+
+The wire flag is `protocol.events.channels.channel_obfuscated`. Unknown flag
+bits are retained. `effectivePermissions` returns `error.MissingChannel` for a
+partial channel rather than calculating from redacted overwrites.
+`fetchChannel` fetches a fresh REST result when the cached channel is partial
+or stale. HTTP channel-list omission does not by itself mean deletion, and
+interaction-specific channel data or permissions do not update this cache.
+
 ## Event application
 
 `applyGatewayEvent` applies typed guild, channel, thread create/delete, member,

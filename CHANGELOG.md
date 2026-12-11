@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Preserve Gateway channel obfuscation in partial cache entries, omit redacted
+  metadata, and refresh partial or stale channels through REST.
+- Restrict typed application webhook updates to developer-writable statuses
+  and serialize them as numbers; server-disabled status remains readable.
+
 - Added optional `diszig.rest.proxy` host-integrated handler for one configured
   REST owner, with fixed-origin validation, bounded forwarding and explicit
   429/502/503/504 mapping.

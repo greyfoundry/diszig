@@ -9,6 +9,9 @@ const std = @import("std");
 const json = @import("../json.zig");
 const Snowflake = @import("../snowflake.zig").Snowflake;
 
+/// Gateway-only metadata visibility flag; never infer visibility from a name.
+pub const channel_obfuscated: u64 = 1 << 17;
+
 pub const ChannelType = enum(u8) {
     text = 0,
     dm = 1,

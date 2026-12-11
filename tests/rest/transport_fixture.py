@@ -501,6 +501,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, MESSAGE_JSON)
         elif self.path == "/channels/2":
             self._send(200, b'{"id":"2","type":0,"guild_id":"1","name":"general"}')
+        elif self.path == "/guilds/1/channels":
+            self._send(200, b"[]")
         elif self.path == "/global-429":
             self._send(
                 429,
@@ -613,6 +615,13 @@ def main():
             failures.append("channel")
         if records[p1] != [("/channels/2", "Bearer abc")]:
             failures.append("channel-cache")
+
+        records[p1] = []
+        result = run("fetch-obfuscated-channel", p1)
+        if result.returncode != 0 or "channel=general" not in result.stdout:
+            failures.append("obfuscated-channel")
+        if records[p1] != [("/guilds/1/channels", "Bearer abc"), ("/channels/2", "Bearer abc")]:
+            failures.append("obfuscated-channel-refresh-and-cache")
 
         records[p1] = []
         result = run("fetch-guild", p1)

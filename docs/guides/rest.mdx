@@ -210,5 +210,30 @@ credentials: do not log or cache them.
 - Request bodies, extra headers and upload bytes are borrowed for the duration
   of the call.
 
+## Application webhooks
+
+Use the typed application update form to choose a developer-writable webhook
+status. The update enum serializes to the documented integer rather than its
+Zig tag name:
+
+```zig
+pub fn updateEventWebhook(client: *diszig.rest.Client, allocator: std.mem.Allocator) !void {
+    const form: diszig.protocol.models.applications.ApplicationUpdateFormPartial = .{
+        .event_webhooks_status = .enabled,
+    };
+    const body = try std.json.Stringify.valueAlloc(allocator, form, .{ .emit_null_optional_fields = false });
+    defer allocator.free(body);
+    var path_buffer: [64]u8 = undefined;
+    var response = try diszig.rest.endpoints.applications.updateCurrent(client, &path_buffer, body);
+    defer response.deinit();
+    if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
+}
+```
+
+`.disabled` sends 1 and `.enabled` sends 2. Status 3 (`disabled_by_discord`)
+is response-only; inbound decoding continues to accept it. See the
+[applications reference](/rest/applications) for the enum migration and raw
+request restrictions.
+
 Next: [Gateway transport](/gateway) or [Builders](/builders). The compiled
 versions of these snippets are in `examples/docs_rest.zig`.

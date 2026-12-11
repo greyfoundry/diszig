@@ -734,9 +734,14 @@ pub const Channel = struct {
     id: Snowflake,
     guild_id: ?Snowflake = null,
     type: ?u16 = null,
+    flags: u64 = 0,
     name: ?[]u8 = null,
     overwrites: ?[]Overwrite = null,
     tags: ?[]ForumTag = null,
+
+    pub fn isObfuscated(self: Channel) bool {
+        return self.flags & protocol.events.channels.channel_obfuscated != 0;
+    }
 
     /// Documented channel capability kind. Unknown inbound numbers stay
     /// `.unknown` rather than being coerced into a text channel.
@@ -766,6 +771,7 @@ pub const Channel = struct {
             .id = self.id,
             .guild_id = self.guild_id,
             .type = self.type,
+            .flags = self.flags,
             .name = try cloneText(allocator, self.name),
         };
         errdefer copy.deinit(allocator);
@@ -1176,8 +1182,9 @@ pub const Managers = struct {
                     }
                     if (event_guild.channels) |rows| {
                         for (rows) |row| {
-                            const cached_channel = try channelFrom(row, self.allocator);
-                            self.channels.put(row.id.toU64(), cached_channel, .present, now_ms);
+                            var cached_channel = try channelFrom(row, self.allocator);
+                            cached_channel.guild_id = row.guild_id orelse event_guild.id;
+                            self.channels.put(row.id.toU64(), cached_channel, if (cached_channel.isObfuscated()) .partial else .present, now_ms);
                         }
                     }
                     if (event_guild.members) |rows| {
@@ -1195,7 +1202,8 @@ pub const Managers = struct {
                 }
             },
             .channel_create, .channel_update => |event_channel| {
-                self.channels.put(event_channel.id.toU64(), try channelFrom(event_channel, self.allocator), .present, now_ms);
+                const value = try channelFrom(event_channel, self.allocator);
+                self.channels.put(event_channel.id.toU64(), value, if (value.isObfuscated()) .partial else .present, now_ms);
             },
             .channel_delete => |event_channel| {
                 self.channels.put(event_channel.id.toU64(), try channelFrom(event_channel, self.allocator), .deleted, now_ms);
@@ -1382,8 +1390,10 @@ fn channelFrom(channel: protocol.events.channels.Channel, allocator: std.mem.All
         .id = channel.id,
         .guild_id = channel.guild_id,
         .type = knownChannelType(channel.type),
+        .flags = channel.flags orelse 0,
     };
     errdefer value.deinit(allocator);
+    if (value.isObfuscated()) return value;
     if (channel.name.get()) |name| value.name = try allocator.dupe(u8, name);
     if (channel.permission_overwrites) |overwrites| {
         value.overwrites = try allocator.alloc(Overwrite, overwrites.len);
@@ -1598,6 +1608,74 @@ test "message partial update preserves absent fields and clears explicit null" {
     try managers.applyMessagePatch(try Snowflake.parse("1"), .{ .content = .clear }, 20);
     const cleared = managers.message(try Snowflake.parse("1")).?;
     try std.testing.expect(cleared.content.get() == null);
+}
+
+test "obfuscated Gateway channels invalidate complete cached metadata" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+    const id = try Snowflake.parse("2");
+    const visible = try std.json.parseFromSlice(protocol.events.channels.Channel, std.testing.allocator,
+        \\{"id":"2","type":0,"guild_id":"1","name":"visible","flags":1099511627776,"permission_overwrites":[{"id":"1","type":0,"allow":"1024","deny":"0"}]}
+    , .{ .ignore_unknown_fields = true });
+    defer visible.deinit();
+    try managers.applyGatewayEvent(.{ .channel_create = visible.value }, 0);
+    try std.testing.expectEqual(Lookup.present, managers.channelStatus(id, 0));
+
+    const hidden = try std.json.parseFromSlice(protocol.events.channels.Channel, std.testing.allocator,
+        \\{"id":"2","type":0,"guild_id":"1","name":"___hidden___","flags":131072,"permission_overwrites":[{"id":"1","type":0,"allow":"0","deny":"1024"}]}
+    , .{ .ignore_unknown_fields = true });
+    defer hidden.deinit();
+    try managers.applyGatewayEvent(.{ .channel_update = hidden.value }, 1);
+    try std.testing.expectEqual(Lookup.partial, managers.channelStatus(id, 1));
+    try std.testing.expectEqual(protocol.events.channels.channel_obfuscated, managers.channel(id).?.flags);
+    var snapshot = (try managers.channels.snapshot(id.toU64(), std.testing.allocator)).?;
+    defer snapshot.deinit(std.testing.allocator);
+    try std.testing.expect(snapshot.isObfuscated());
+    try std.testing.expect(managers.channel(id).?.name == null);
+    try std.testing.expect(managers.channel(id).?.overwrites == null);
+
+    try managers.applyGatewayEvent(.{ .channel_update = visible.value }, 2);
+    try std.testing.expectEqual(Lookup.present, managers.channelStatus(id, 2));
+    try std.testing.expectEqualStrings("visible", managers.channel(id).?.name.?);
+    try std.testing.expectEqual(@as(u64, 1) << 40, managers.channel(id).?.flags);
+    try std.testing.expect(!managers.channel(id).?.isObfuscated());
+    try managers.applyGatewayEvent(.{ .channel_delete = hidden.value }, 3);
+    try std.testing.expectEqual(Lookup.deleted, managers.channelStatus(id, 3));
+}
+
+test "obfuscated guild channels remain partial across interaction permissions" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+    const guild_id = try Snowflake.parse("1");
+    const channel_id = try Snowflake.parse("2");
+    const user_id = try Snowflake.parse("11");
+    const guild = try std.json.parseFromSlice(protocol.events.guilds.Guild, std.testing.allocator,
+        \\{"id":"1","owner_id":"11","channels":[{"id":"2","type":0,"flags":131072,"name":"not-a-visibility-signal","available_tags":[{"id":"3","name":"redacted","moderated":false}]}]}
+    , .{ .ignore_unknown_fields = true });
+    defer guild.deinit();
+    try managers.applyGatewayEvent(.{ .guild_create = guild.value }, 0);
+    try std.testing.expectEqual(Lookup.partial, managers.channelStatus(channel_id, 0));
+    try std.testing.expectEqual(guild_id, managers.channel(channel_id).?.guild_id.?);
+    try std.testing.expect(managers.channel(channel_id).?.name == null);
+    try std.testing.expect(managers.channel(channel_id).?.tags == null);
+    managers.members.put(memberKey(guild_id, user_id), .{ .guild_id = guild_id, .user_id = user_id }, .present, 0);
+    try std.testing.expectError(error.MissingChannel, managers.effectivePermissions(guild_id, channel_id, user_id, 0));
+
+    const payloads = [_][]const u8{
+        \\{"id":"3","application_id":"9","type":2,"token":"fixture","version":1,"app_permissions":"1024","user":{"id":"11","username":"one"},"channel":{"id":"2","type":0,"name":"interaction-visible","flags":0}}
+        ,
+        \\{"id":"4","application_id":"9","type":2,"token":"fixture","version":1,"app_permissions":"0","user":{"id":"12","username":"two"},"channel":{"id":"2","type":0,"name":"other-interaction","flags":0}}
+        ,
+    };
+    for (payloads, [_]u64{ 1024, 0 }) |payload, expected_permissions| {
+        const interaction = try std.json.parseFromSlice(protocol.events.interactions.Interaction, std.testing.allocator, payload, .{ .ignore_unknown_fields = true });
+        defer interaction.deinit();
+        try std.testing.expectEqual(expected_permissions, interaction.value.app_permissions.?.bits);
+        try managers.applyGatewayEvent(.{ .interaction_create = interaction.value }, 1);
+        try std.testing.expectEqual(Lookup.partial, managers.channelStatus(channel_id, 1));
+        try std.testing.expect(managers.channel(channel_id).?.isObfuscated());
+        try std.testing.expect(managers.channel(channel_id).?.name == null);
+    }
 }
 
 test "guild unavailable is not deletion and cache misses do not fetch" {

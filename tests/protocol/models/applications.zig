@@ -4,6 +4,30 @@ const std = @import("std");
 const diszig = @import("diszig");
 const applications = diszig.protocol.models.applications;
 
+test "application webhook updates reject server-only status and write numbers" {
+    const Form = applications.ApplicationUpdateFormPartial;
+    if (std.json.parseFromSlice(Form, std.testing.allocator, "{\"event_webhooks_status\":3}", .{})) |parsed| {
+        parsed.deinit();
+        return error.ServerOnlyWebhookStatusAccepted;
+    } else |err| {
+        try std.testing.expectEqual(error.InvalidEnumTag, err);
+    }
+    const disabled = try std.json.Stringify.valueAlloc(std.testing.allocator, Form{ .event_webhooks_status = .disabled }, .{ .emit_null_optional_fields = false });
+    defer std.testing.allocator.free(disabled);
+    try std.testing.expectEqualStrings("{\"event_webhooks_status\":1}", disabled);
+    const enabled = try std.json.Stringify.valueAlloc(std.testing.allocator, Form{ .event_webhooks_status = .enabled }, .{ .emit_null_optional_fields = false });
+    defer std.testing.allocator.free(enabled);
+    try std.testing.expectEqualStrings("{\"event_webhooks_status\":2}", enabled);
+
+    const inbound = try std.json.parseFromSlice(applications.InboundApplicationEventWebhooksStatus, std.testing.allocator, "3", .{});
+    defer inbound.deinit();
+    try std.testing.expectEqual(applications.ApplicationEventWebhooksStatus.disabled_by_discord, inbound.value.known().?);
+    const unknown = try std.json.parseFromSlice(applications.InboundApplicationEventWebhooksStatus, std.testing.allocator, "99", .{});
+    defer unknown.deinit();
+    try std.testing.expect(unknown.value.known() == null);
+    try std.testing.expectEqual(@as(i64, 99), unknown.value.raw.integer);
+}
+
 test "every listed schema is exported" {
     _ = applications.ApplicationEventWebhooksStatus;
     _ = applications.ApplicationExplicitContentFilterTypes;

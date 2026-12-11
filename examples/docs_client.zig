@@ -14,3 +14,8 @@ pub fn initClient(init: std.process.Init, token: []const u8) !void {
 pub fn main() void {
     std.debug.print("client example compiles\n", .{});
 }
+
+pub fn cachedChannelObfuscation(client: *diszig.client.Client, id: diszig.Snowflake) ?bool {
+    const channel = client.managers().channel(id) orelse return null;
+    return channel.isObfuscated();
+}
