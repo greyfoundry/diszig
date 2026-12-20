@@ -1590,6 +1590,8 @@ pub fn build(b: *std.Build) void {
 
     const reconnect_fixture = b.addSystemCommand(&.{ "python", "tests/client/reconnect_fixture.py" });
     reconnect_fixture.addArtifactArg(client_runtime_probe);
+    const reconnect_step = b.step("client-reconnect-fixture", "Run managed Gateway recovery fixtures");
+    reconnect_step.dependOn(&reconnect_fixture.step);
 
     const check_step = b.step("check", "Run tests and repository/package gates");
     check_step.dependOn(test_step);
