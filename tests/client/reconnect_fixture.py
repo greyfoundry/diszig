@@ -90,6 +90,12 @@ def run_case(exe, mode):
             if mode == 'cancel':
                 assert time.monotonic() - started < 3, 'backoff cancellation was delayed'
             print(f'PASS: managed reconnect {mode}: {out.strip()}')
+        except Exception:
+            if process.poll() is None:
+                process.kill()
+            out, err = process.communicate(timeout=5)
+            print(f'FAIL: managed reconnect {mode}: stdout={out!r} stderr={err!r}', flush=True)
+            raise
         finally:
             if process.poll() is None:
                 process.kill()

@@ -506,15 +506,19 @@ pub const Client = struct {
         defer self.stopDispatch();
         self.stop_requested.store(false, .release);
         while (!self.stop_requested.load(.acquire)) {
-            const result = self.pump(allocator) catch |err| switch (err) {
-                error.Closed, error.ConnectionResetByPeer, error.Unexpected => blk: {
-                    const session = self.gateway orelse return err;
-                    const decision = session.lastDecision() orelse session.onTransportLost();
-                    self.ready.store(false, .release);
-                    try self.notifyGatewayReconnect(decision);
-                    break :blk PumpResult.reconnect_required;
-                },
-                else => return err,
+            const result = self.pump(allocator) catch |err| blk: {
+                if (self.stop_requested.load(.acquire)) return;
+                if (err == error.Canceled) return err;
+                const session = self.gateway orelse return err;
+                // A heartbeat abort produces different read errors across OSes.
+                if (!session.isZombie() and !session.driverFailed()) switch (err) {
+                    error.Closed, error.ConnectionResetByPeer, error.Unexpected => {},
+                    else => return err,
+                };
+                const decision = session.lastDecision() orelse session.onTransportLost();
+                self.ready.store(false, .release);
+                try self.notifyGatewayReconnect(decision);
+                break :blk PumpResult.reconnect_required;
             };
             if (result == .overloaded) return error.DispatchOverloaded;
             if (result != .closed and result != .reconnect_required) continue;
