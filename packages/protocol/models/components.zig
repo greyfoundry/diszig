@@ -58,6 +58,10 @@ pub const MessageComponentTypes = enum(u8) {
     overflow_menu = 25,
     menu_action_item = 26,
     color_picker = 28,
+
+    pub fn jsonStringify(self: @This(), writer: anytype) !void {
+        try writer.write(@backingInt(self));
+    }
 };
 
 pub const InboundMessageComponentTypes = json.InboundEnum(MessageComponentTypes);
@@ -793,5 +797,8 @@ test "new inbound component types and thumbnail sizes retain future values" {
     const encoded = try std.json.Stringify.valueAlloc(allocator, ThumbnailSize.small, .{});
     defer allocator.free(encoded);
     try std.testing.expectEqualStrings("4", encoded);
+    const component_type = try std.json.Stringify.valueAlloc(allocator, MessageComponentTypes.color_picker, .{});
+    defer allocator.free(component_type);
+    try std.testing.expectEqualStrings("28", component_type);
     try std.testing.expectEqual(@as(?ThumbnailSize, null), std.enums.fromInt(ThumbnailSize, 99));
 }
