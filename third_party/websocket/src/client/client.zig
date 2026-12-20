@@ -11,9 +11,6 @@ const posix = std.posix;
 const tls = std.crypto.tls;
 const log = std.log.scoped(.websocket);
 
-// The pinned stdlib exposes native AFD handles; Winsock shutdown cannot own them.
-extern "kernel32" fn CancelIoEx(handle: std.os.windows.HANDLE, overlapped: ?*anyopaque) callconv(.winapi) std.os.windows.BOOL;
-
 const Reader = proto.Reader;
 const Allocator = std.mem.Allocator;
 const Bundle = std.crypto.Certificate.Bundle;
@@ -408,12 +405,35 @@ pub const Client = struct {
             try self._read_lock.lock(self.io);
             defer self._read_lock.unlock(self.io);
             if (self.isClosed()) return error.Closed;
-            break :result self.readLocked();
+            break :result if (@import("builtin").os.tag == .windows) self.readCancelable() else self.readLocked();
         };
         return result catch |err| {
             if (err != error.Canceled) self.close(.{ .code = 1002 }) catch {};
             return err;
         };
+    }
+
+    fn readCancelable(self: *Client) !?proto.Message {
+        const Read = struct {
+            fn run(client: *Client, done: *Io.Event) !?proto.Message {
+                defer done.set(client.io);
+                return client.readLocked();
+            }
+        };
+        var done: Io.Event = .unset;
+        var future = try self.io.concurrent(Read.run, .{ self, &done });
+        defer _ = future.cancel(self.io) catch null;
+        while (!done.isSet()) {
+            if (self.isClosed()) return error.Closed;
+            done.waitTimeout(self.io, .{ .duration = .{
+                .raw = .fromMilliseconds(20),
+                .clock = .awake,
+            } }) catch |err| switch (err) {
+                error.Timeout => {},
+                else => return err,
+            };
+        }
+        return future.await(self.io);
     }
 
     fn readLocked(self: *Client) !?proto.Message {
@@ -622,12 +642,8 @@ pub const Stream = struct {
 
     fn shutdownSocket(self: *Stream) void {
         if (@atomicLoad(bool, &self.socket_closed, .acquire)) return;
-        if (@import("builtin").os.tag == .windows) {
-            // AFD shutdown can wait behind a blocked read; cancel it before joining.
-            _ = CancelIoEx(self.stream.socket.handle, null);
-        } else {
-            self.stream.shutdown(self.io, .both) catch {};
-        }
+        // Windows reads cancel/join through their owned Io future before close.
+        if (@import("builtin").os.tag != .windows) self.stream.shutdown(self.io, .both) catch {};
     }
 
     fn abort(self: *Stream) void {

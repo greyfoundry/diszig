@@ -65,11 +65,14 @@ and the 52 DER trust fixtures are not copied.
    change.
 
 6. Managed-recovery regression tests exposed a Windows close deadlock with a
-   pending read and an unresponsive peer. The Windows abort path now calls
-   `CancelIoEx` before acquiring the reader/writer locks, then closes the native
-   AFD handle once those operations have joined. It avoids the pinned stdlib's
-   blocking AFD shutdown on that path. POSIX shutdown and framing/TLS validation
-   are unchanged. The loopback heartbeat/reconnect fixtures cover the teardown.
+   pending read and an unresponsive peer. Windows reads now use one owned
+   `Io.concurrent` task, cancelled and joined when the atomic close flag is set.
+   The abort path acquires reader/writer locks and closes the native AFD handle
+   after that read completes. It avoids blocking AFD shutdown and the pinned
+   stdlib's unreachable branch on externally cancelled reads. POSIX reads and
+   shutdown, framing, and TLS validation are unchanged. The loopback heartbeat
+   and reconnect fixtures cover the teardown. Windows I/O providers must support
+   concurrent tasks; unsupported providers return an explicit error.
 
 Client framing, masking and fragmentation retain the upstream implementation.
 
