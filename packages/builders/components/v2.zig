@@ -5,7 +5,7 @@
 //! cannot be removed once set. Legacy content/embeds/stickers/polls are rejected
 //! with V2 instead of being stripped or downgraded. Placement is enforced by
 //! types where possible (a Section child is only a Text Display; an accessory is
-//! only a Button or Thumbnail) and by validation for counts and media.
+//! a Button, Thumbnail or Overflow Menu) and by validation for counts and media.
 
 const std = @import("std");
 const protocol = @import("protocol");

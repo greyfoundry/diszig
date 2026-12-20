@@ -434,8 +434,8 @@ pub const Modal = struct {
     }
 };
 
-/// One submitted value. JSON `value` is a string for text/radio and a boolean
-/// for checkboxes, so both forms are kept distinct from absence.
+/// Text/radio strings, checkbox booleans and color integers/null remain distinct
+/// from an absent submitted value.
 pub const Value = union(enum) {
     absent,
     text: []const u8,

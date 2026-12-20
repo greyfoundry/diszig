@@ -149,6 +149,13 @@ and at most eight actions altogether. Link actions require a URL and cannot
 carry a custom ID; other actions require a custom ID and cannot carry a URL.
 Menus also work as section accessories. They require Components V2.
 
+A clicked non-link action arrives as a normal message-component interaction
+with `component_type: 26` and its `custom_id`. The typed data shape is
+`protocol.models.components.MenuActionItemInteractionData`; the existing
+`interactions.access.customId` helper also reads its ID from raw interaction
+data. Link actions do not produce interactions, and disabled items cannot be
+activated by the client.
+
 `v2.Collapsible` holds 1-10 labelled items, each with at least one
 `CollapsibleItemChild`. Items accept rows, sections, text, galleries, files and
 separators; containers and further collapsibles are excluded by type. A

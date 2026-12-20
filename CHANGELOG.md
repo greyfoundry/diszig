@@ -10,7 +10,7 @@ supported baseline; optional voice and media retain their documented limits.
 - Added overflow menus and menu actions, mixed action rows, collapsibles,
   thumbnail sizing and modal color pickers, with whole-message component and
   identifier validation.
-- Added AVIF CDN URLs and Gateway poll-result typing while retaining unknown
+- Added AVIF CDN URLs, Gateway shared-theme models and poll-result typing while retaining unknown
   inbound values and original poll references.
 - Added opt-in managed Gateway reconnect with bounded attempts, cancellation
   during backoff and shared Identify coordination.

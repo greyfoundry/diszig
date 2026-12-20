@@ -124,6 +124,14 @@ event delivery exactly once, and handlers must tolerate replay.
 
 ## Dispatch and backpressure
 
+Message events recognize `.poll_result` (type 46) and retain the original poll's
+message reference, including its guild ID when supplied. The optional
+`shared_client_theme` field uses `protocol.models.messages.SharedClientThemeResponse`:
+colors, gradient angle, base mix and an optional base-theme value. Unknown future
+base themes remain readable through the inbound enum wrapper. REST message
+responses retain their raw theme representation, which can be decoded with the
+same canonical type.
+
 `diszig.gateway.dispatch.Queue` is a fixed-capacity FIFO for one shard.
 
 - `tryPush` copies the event name, sequence and payload.
