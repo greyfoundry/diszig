@@ -508,7 +508,7 @@ pub const Client = struct {
         while (!self.stop_requested.load(.acquire)) {
             const result = self.pump(allocator) catch |err| blk: {
                 if (self.stop_requested.load(.acquire)) return;
-                if (err == error.Canceled) return err;
+                try self.io.checkCancel();
                 const session = self.gateway orelse return err;
                 // A heartbeat abort produces different read errors across OSes.
                 if (!session.isZombie() and !session.driverFailed()) switch (err) {

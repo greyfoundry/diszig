@@ -64,8 +64,14 @@ and the 52 DER trust fixtures are not copied.
    fixtures. Porting the vendored unit tests requires a separate, reviewed
    change.
 
-Nothing else in the copied files is edited. Client framing, masking,
-fragmentation, TLS and error mapping are upstream code.
+6. Managed-recovery regression tests exposed a Windows close deadlock with a
+   pending read and an unresponsive peer. The Windows abort path now calls
+   `CancelIoEx` before acquiring the reader/writer locks, then closes the native
+   AFD handle once those operations have joined. It avoids the pinned stdlib's
+   blocking AFD shutdown on that path. POSIX shutdown and framing/TLS validation
+   are unchanged. The loopback heartbeat/reconnect fixtures cover the teardown.
+
+Client framing, masking and fragmentation retain the upstream implementation.
 
 A mechanical replacement of Unicode em dashes with plain hyphens was applied to
 comments in `client.zig` and `server/handshake.zig` to satisfy the repository's

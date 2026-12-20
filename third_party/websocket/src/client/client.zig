@@ -11,6 +11,9 @@ const posix = std.posix;
 const tls = std.crypto.tls;
 const log = std.log.scoped(.websocket);
 
+// The pinned stdlib exposes native AFD handles; Winsock shutdown cannot own them.
+extern "kernel32" fn CancelIoEx(handle: std.os.windows.HANDLE, overlapped: ?*anyopaque) callconv(.winapi) std.os.windows.BOOL;
+
 const Reader = proto.Reader;
 const Allocator = std.mem.Allocator;
 const Bundle = std.crypto.Certificate.Bundle;
@@ -618,12 +621,18 @@ pub const Stream = struct {
     }
 
     fn shutdownSocket(self: *Stream) void {
-        if (!@atomicLoad(bool, &self.socket_closed, .acquire)) self.stream.shutdown(self.io, .both) catch {};
+        if (@atomicLoad(bool, &self.socket_closed, .acquire)) return;
+        if (@import("builtin").os.tag == .windows) {
+            // AFD shutdown can wait behind a blocked read; cancel it before joining.
+            _ = CancelIoEx(self.stream.socket.handle, null);
+        } else {
+            self.stream.shutdown(self.io, .both) catch {};
+        }
     }
 
     fn abort(self: *Stream) void {
         if (!@atomicRmw(bool, &self.socket_closed, .Xchg, true, .acq_rel)) {
-            self.stream.shutdown(self.io, .both) catch {};
+            if (@import("builtin").os.tag != .windows) self.stream.shutdown(self.io, .both) catch {};
             self.stream.close(self.io);
         }
     }

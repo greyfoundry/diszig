@@ -14,6 +14,8 @@ supported baseline; optional voice and media retain their documented limits.
   inbound values and original poll references.
 - Added opt-in managed Gateway reconnect with bounded attempts, cancellation
   during backoff and shared Identify coordination.
+- Fix Windows WebSocket abort waiting behind a blocked read after a missed
+  heartbeat; cancel pending I/O before joining and closing the socket.
 - Preserve omitted member nicknames and distinguish omitted/null member avatar
   decorations. See migration notes for new union cases and presence handling.
 - Run heavy verification in hosted CI, including a pinned advisory development
