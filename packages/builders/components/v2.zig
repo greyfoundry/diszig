@@ -38,6 +38,7 @@ pub const Error = error{
     DuplicateComponentId,
     DuplicateCustomId,
     InvalidComponentId,
+    InvalidPlacement,
 };
 
 /// Validation may surface legacy component errors from embedded rows/buttons.
@@ -420,7 +421,7 @@ pub const TopLevel = union(enum) {
             .action_row => |row| try row.validate(),
             .text => |text| try text.validate(),
             .section => |section| try section.validate(),
-            .thumbnail => |thumbnail| try thumbnail.validate(),
+            .thumbnail => return error.InvalidPlacement,
             .gallery => |gallery| try gallery.validate(),
             .file => |file| try file.validate(),
             .separator => |separator| try separator.validate(),

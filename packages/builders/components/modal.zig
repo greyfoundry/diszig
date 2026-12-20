@@ -449,8 +449,8 @@ pub const Value = union(enum) {
             .null => .null,
             .string => |text| .{ .text = text },
             .bool => |value| .{ .boolean = value },
-            .integer => |value| if (value >= 0 and value <= 0xFFFFFF) .{ .color = @intCast(value) } else error.InvalidValue,
-            else => error.InvalidValue,
+            .integer => |value| if (value >= 0 and value <= 0xFFFFFF) .{ .color = @intCast(value) } else error.UnexpectedToken,
+            else => error.UnexpectedToken,
         };
     }
 };
@@ -482,9 +482,9 @@ pub const Incoming = struct {
             component: ?Leaf = null,
         };
         const wire = try std.json.innerParse(Wire, allocator, source, options);
-        const leaf: Leaf = if (wire.type == 18) wire.component orelse return error.MissingValue else .{
+        const leaf: Leaf = if (wire.type == 18) wire.component orelse return error.MissingField else .{
             .type = wire.type,
-            .custom_id = wire.custom_id orelse return error.UnknownCustomId,
+            .custom_id = wire.custom_id orelse return error.MissingField,
             .id = wire.id,
             .value = wire.value,
             .values = wire.values,
@@ -682,7 +682,7 @@ test "color picker distinguishes absent null black and white and parses labels" 
         }
     }
     for ([_][]const u8{ "-1", "16777216", "1.5", "[]", "{}" }) |bad| {
-        try std.testing.expectError(error.InvalidValue, std.json.parseFromSlice(Value, std.testing.allocator, bad, .{}));
+        try std.testing.expectError(error.UnexpectedToken, std.json.parseFromSlice(Value, std.testing.allocator, bad, .{}));
     }
     const required = LabelChild{ .color_picker = .{ .custom_id = "color" } };
     const empty = [_]Incoming{.{ .component_type = 28, .custom_id = "color", .value = .null }};

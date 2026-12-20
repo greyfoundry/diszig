@@ -773,3 +773,25 @@ pub const MenuActionItemInteractionData = struct {
     custom_id: []const u8,
     component_type: InboundMessageComponentTypes,
 };
+
+test "new inbound component types and thumbnail sizes retain future values" {
+    const allocator = std.testing.allocator;
+    for ([_]i64{ 24, 25, 26, 28, 99 }) |number| {
+        var buffer: [32]u8 = undefined;
+        const bytes = try std.fmt.bufPrint(&buffer, "{d}", .{number});
+        var value = try std.json.parseFromSlice(InboundMessageComponentTypes, allocator, bytes, .{});
+        defer value.deinit();
+        try std.testing.expectEqual(number != 99, value.value.known() != null);
+    }
+    var future = try std.json.parseFromSlice(InboundThumbnailSize, allocator, "99", .{});
+    defer future.deinit();
+    try std.testing.expect(future.value.known() == null);
+    try std.testing.expectEqual(@as(i64, 99), future.value.raw.integer);
+    var interaction = try std.json.parseFromSlice(MenuActionItemInteractionData, allocator, "{\"custom_id\":\"action\",\"component_type\":26}", .{});
+    defer interaction.deinit();
+    try std.testing.expectEqual(MessageComponentTypes.menu_action_item, interaction.value.component_type.known().?);
+    const encoded = try std.json.Stringify.valueAlloc(allocator, ThumbnailSize.small, .{});
+    defer allocator.free(encoded);
+    try std.testing.expectEqualStrings("4", encoded);
+    try std.testing.expectEqual(@as(?ThumbnailSize, null), std.enums.fromInt(ThumbnailSize, 99));
+}

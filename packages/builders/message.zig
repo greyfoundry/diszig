@@ -127,9 +127,11 @@ pub const Message = struct {
     components: ?[]const v2.TopLevel = null,
 
     pub fn validate(self: Message) Error!void {
+        if (v2.modeFromFlags(self.flags orelse 0) == .v2) {
+            try v2.validateMode(null, .v2, self.content != .absent, self.embeds.len, 0, false);
+        }
         if (self.components) |components| {
             if (v2.modeFromFlags(self.flags orelse 0) != .v2) return error.V2FlagRequired;
-            try v2.validateMode(null, .v2, self.content.get() != null, self.embeds.len, 0, false);
             try v2.validateComponents(components);
         }
         if (self.content.get()) |content| {
@@ -365,6 +367,21 @@ test "missing attachment reference is rejected" {
         }},
     };
     try std.testing.expectError(error.UnknownAttachmentReference, message.validate());
+}
+
+test "complete V2 message enforces flag fields and descendant identifiers" {
+    const components = [_]v2.TopLevel{.{ .text = .{ .content = "hello" } }};
+    var buffer: [512]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try (Message{ .flags = v2.is_components_v2, .components = &components }).writeJson(&writer);
+    var parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, writer.buffered(), .{});
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(i64, 32768), parsed.value.object.get("flags").?.integer);
+    try std.testing.expectEqual(@as(usize, 1), parsed.value.object.get("components").?.array.items.len);
+    try std.testing.expectError(error.V2FlagRequired, (Message{ .components = &components }).validate());
+    try std.testing.expectError(error.ForbiddenLegacyContent, (Message{ .flags = v2.is_components_v2, .content = .null }).validate());
+    try std.testing.expectError(error.ForbiddenLegacyContent, (Message{ .flags = v2.is_components_v2, .content = .{ .value = "legacy" } }).validate());
+    try std.testing.expectError(error.InvalidPlacement, v2.validateComponents(&.{.{ .thumbnail = .{ .media = .{ .url = "https://example.com/a.png" } } }}));
 }
 
 test "mention parsing and serialization" {

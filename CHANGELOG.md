@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Added overflow menus and menu actions, mixed action rows, collapsibles,
+  thumbnail sizing and modal color pickers, with whole-message component and
+  identifier validation.
+- Added AVIF CDN URLs and Gateway poll-result typing while retaining unknown
+  inbound values and original poll references.
+- Added opt-in managed Gateway reconnect with bounded attempts, cancellation
+  during backoff and shared Identify coordination.
+- Preserve omitted member nicknames and distinguish omitted/null member avatar
+  decorations. See migration notes for new union cases and presence handling.
+- Run heavy verification in hosted CI, including a pinned advisory development
+  compiler; Zig 0.17.1 remains the supported baseline.
+
 - Preserve Gateway channel obfuscation in partial cache entries, omit redacted
   metadata, and refresh partial or stale channels through REST.
 - Restrict typed application webhook updates to developer-writable statuses

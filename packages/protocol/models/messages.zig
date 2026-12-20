@@ -8,6 +8,14 @@ const components = @import("components.zig");
 const resources = @import("resources.zig");
 const users = @import("users.zig");
 
+pub const BaseTheme = enum(u8) { unset = 0, dark = 1, light = 2, darker = 3, midnight = 4 };
+pub const SharedClientThemeResponse = struct {
+    colors: []const []const u8,
+    gradient_angle: i64,
+    base_mix: i64,
+    base_theme: json.Presence(json.InboundEnum(BaseTheme)) = .absent,
+};
+
 pub const Error = error{
     TextTooLong,
     UrlTooLong,
