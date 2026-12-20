@@ -415,17 +415,17 @@ pub const Client = struct {
 
     fn readCancelable(self: *Client) !?proto.Message {
         const Read = struct {
-            fn run(client: *Client, done: *Io.Event) !?proto.Message {
-                defer done.set(client.io);
+            fn run(client: *Client, completion_event: *Io.Event) !?proto.Message {
+                defer completion_event.set(client.io);
                 return client.readLocked();
             }
         };
-        var done: Io.Event = .unset;
-        var future = try self.io.concurrent(Read.run, .{ self, &done });
+        var completion_event: Io.Event = .unset;
+        var future = try self.io.concurrent(Read.run, .{ self, &completion_event });
         defer _ = future.cancel(self.io) catch null;
-        while (!done.isSet()) {
+        while (!completion_event.isSet()) {
             if (self.isClosed()) return error.Closed;
-            done.waitTimeout(self.io, .{ .duration = .{
+            completion_event.waitTimeout(self.io, .{ .duration = .{
                 .raw = .fromMilliseconds(20),
                 .clock = .awake,
             } }) catch |err| switch (err) {
