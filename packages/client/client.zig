@@ -144,6 +144,7 @@ pub const Client = struct {
     gateway_options: ?GatewayOptions = null,
     resume_url_buffer: [gateway.recovery.max_resume_url]u8 = undefined,
     identify_not_before_ms: u64 = 0,
+    invalid_session_delay_ms: u64 = 0,
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
         const shard = try sharding.ShardId.init(options.shard_id, options.shard_total);
@@ -515,6 +516,7 @@ pub const Client = struct {
                 },
                 else => return err,
             };
+            if (result == .overloaded) return error.DispatchOverloaded;
             if (result != .closed and result != .reconnect_required) continue;
             const session = self.gateway orelse return error.RestOnly;
             switch (session.lastDecision() orelse return error.MissingRecoveryDecision) {
@@ -542,7 +544,10 @@ pub const Client = struct {
         url.path = initial_url.path;
         while (true) {
             const backoff = recovery.backoff.next() orelse return error.RecoveryExhausted;
-            const delay = @max(backoff, if (decision == .reidentify) self.identify_not_before_ms -| self.nowMs() else 0);
+            var random_bytes: [8]u8 = undefined;
+            self.io.random(&random_bytes);
+            const jitter = std.mem.readInt(u64, &random_bytes, .little) % (backoff / 2 + 1);
+            const delay = @max(@max(@min(recovery.backoff.max_ms, backoff +| jitter), self.invalid_session_delay_ms), if (decision == .reidentify) self.identify_not_before_ms -| self.nowMs() else 0);
             if (!try self.waitReconnect(delay)) return;
             const next = try self.allocator.create(gateway.Session);
             next.* = gateway.Session.connect(self.allocator, self.io, .{
@@ -583,6 +588,7 @@ pub const Client = struct {
             }
             try next.startHeartbeat();
             self.gateway = next;
+            self.invalid_session_delay_ms = 0;
             return;
         }
     }
@@ -3263,6 +3269,11 @@ pub const Client = struct {
                         return .handled;
                     },
                     .reconnect, .invalid_session => {
+                        if (parsed.kind == .invalid_session) {
+                            var random_bytes: [4]u8 = undefined;
+                            self.io.random(&random_bytes);
+                            self.invalid_session_delay_ms = 1000 + std.mem.readInt(u32, &random_bytes, .little) % 4001;
+                        }
                         self.ready.store(false, .release);
                         if (session.lastDecision()) |decision| try self.notifyGatewayReconnect(decision);
                         return .reconnect_required;

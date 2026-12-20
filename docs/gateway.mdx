@@ -103,6 +103,9 @@ are eight attempts with exponential delays from 1 to 60 seconds. READY/RESUMED
 reset the attempt counter. Normal closes stop; fatal codes and exhausted budgets
 return `error.FatalGatewayClose` or `error.RecoveryExhausted`.
 
+Retries include bounded jitter; Invalid Session waits 1-5 seconds as required
+by Discord. Dispatch queue saturation returns `error.DispatchOverloaded`.
+
 The managed loop joins and releases the old session before creating another,
 resumes with the stored session and sequence when permitted, and preserves the
 configured API version, encoding and TLS requirement. Retryable connection

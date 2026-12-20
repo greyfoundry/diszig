@@ -4264,7 +4264,7 @@
     {
       "id": "components.december",
       "kind": "capability",
-      "status": "partial",
+      "status": "implemented",
       "typed": true,
       "raw": false,
       "symbols": [
@@ -4282,12 +4282,12 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/f97af6638fef6c6a9bf372c22ac8a1bde754b37b/developers/components/reference.mdx",
       "live_verified": false,
-      "reason": "Implementation and regression coverage added; hosted CI acceptance pending."
+      "reason": "Offline regressions are part of hosted CI; live Discord behavior is not claimed."
     },
     {
       "id": "gateway.managed-reconnect",
       "kind": "capability",
-      "status": "partial",
+      "status": "implemented",
       "typed": true,
       "raw": false,
       "symbols": [
@@ -4301,12 +4301,12 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/f97af6638fef6c6a9bf372c22ac8a1bde754b37b/developers/events/gateway.mdx",
       "live_verified": false,
-      "reason": "Implementation and regression coverage added; hosted CI acceptance pending."
+      "reason": "Offline regressions are part of hosted CI; live Discord behavior is not claimed."
     },
     {
       "id": "gateway.poll-result-theme",
       "kind": "capability",
-      "status": "partial",
+      "status": "implemented",
       "typed": true,
       "raw": false,
       "symbols": [
@@ -4320,12 +4320,12 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/f97af6638fef6c6a9bf372c22ac8a1bde754b37b/developers/resources/message.mdx",
       "live_verified": false,
-      "reason": "Implementation and regression coverage added; hosted CI acceptance pending."
+      "reason": "Offline regressions are part of hosted CI; live Discord behavior is not claimed."
     },
     {
       "id": "cdn.avif",
       "kind": "capability",
-      "status": "partial",
+      "status": "implemented",
       "typed": true,
       "raw": false,
       "symbols": [
@@ -4340,7 +4340,7 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/f97af6638fef6c6a9bf372c22ac8a1bde754b37b/developers/reference.mdx",
       "live_verified": false,
-      "reason": "Implementation and regression coverage added; hosted CI acceptance pending."
+      "reason": "Offline regressions are part of hosted CI; live Discord behavior is not claimed."
     }
   ]
 }
