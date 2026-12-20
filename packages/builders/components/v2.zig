@@ -32,6 +32,12 @@ pub const Error = error{
     V2FlagRequired,
     ForbiddenLegacyContent,
     ImmutableV2,
+    InvalidItemCount,
+    InvalidItemLabel,
+    TooManyComponents,
+    DuplicateComponentId,
+    DuplicateCustomId,
+    InvalidComponentId,
 };
 
 /// Validation may surface legacy component errors from embedded rows/buttons.
@@ -102,6 +108,7 @@ pub const Thumbnail = struct {
     description: ?[]const u8 = null,
     spoiler: ?bool = null,
     id: ?i64 = null,
+    size: ?protocol.models.components.ThumbnailSize = null,
 
     pub fn validate(self: Thumbnail) Error!void {
         try self.media.validate();
@@ -111,6 +118,7 @@ pub const Thumbnail = struct {
     pub fn writeJson(self: Thumbnail, writer: anytype) !void {
         try self.validate();
         try writer.writeAll("{\"type\":11");
+        if (self.size) |size| try writer.print(",\"size\":{d}", .{@backingInt(size)});
         if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
         try writer.writeAll(",\"media\":");
         try self.media.writeJson(writer);
@@ -220,6 +228,78 @@ pub const Separator = struct {
 pub const Accessory = union(enum) {
     button: legacy.Button,
     thumbnail: Thumbnail,
+    overflow_menu: legacy.OverflowMenu,
+};
+
+/// A collapsible cannot contain another collapsible or a container.
+pub const CollapsibleItemChild = union(enum) {
+    action_row: legacy.ActionRow,
+    text: TextDisplay,
+    section: Section,
+    gallery: MediaGallery,
+    separator: Separator,
+    file: File,
+
+    pub fn validate(self: CollapsibleItemChild) ValidationError!void {
+        switch (self) {
+            inline else => |value| try value.validate(),
+        }
+    }
+
+    pub fn writeJson(self: CollapsibleItemChild, writer: anytype) !void {
+        switch (self) {
+            inline else => |value| try value.writeJson(writer),
+        }
+    }
+};
+
+pub const Collapsible = struct {
+    items: []const Item,
+    id: ?i64 = null,
+
+    pub const Item = struct {
+        label: []const u8,
+        components: []const CollapsibleItemChild,
+        description: ?[]const u8 = null,
+        expanded: ?bool = null,
+    };
+
+    pub fn validate(self: Collapsible) ValidationError!void {
+        if (self.items.len == 0 or self.items.len > 10) return error.InvalidItemCount;
+        for (self.items) |item| {
+            if (item.label.len == 0 or item.label.len > 100) return error.InvalidItemLabel;
+            if (item.description) |text| {
+                if (text.len == 0 or text.len > 100) return error.DescriptionTooLong;
+            }
+            if (item.components.len == 0) return error.EmptyContainer;
+            if (item.components.len > 39) return error.TooManyComponents;
+            for (item.components) |child| try child.validate();
+        }
+    }
+
+    pub fn writeJson(self: Collapsible, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":24");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        try writer.writeAll(",\"items\":[");
+        for (self.items, 0..) |item, index| {
+            if (index != 0) try writer.writeAll(",");
+            try writer.writeAll("{\"label\":");
+            try std.json.Stringify.value(item.label, .{}, writer);
+            if (item.description) |text| {
+                try writer.writeAll(",\"description\":");
+                try std.json.Stringify.value(text, .{}, writer);
+            }
+            if (item.expanded) |expanded| try writer.print(",\"expanded\":{s}", .{if (expanded) "true" else "false"});
+            try writer.writeAll(",\"components\":[");
+            for (item.components, 0..) |child, child_index| {
+                if (child_index != 0) try writer.writeAll(",");
+                try child.writeJson(writer);
+            }
+            try writer.writeAll("]}");
+        }
+        try writer.writeAll("]}");
+    }
 };
 
 pub const Section = struct {
@@ -234,6 +314,7 @@ pub const Section = struct {
         switch (self.accessory) {
             .button => |button| try button.validate(),
             .thumbnail => |thumbnail| try thumbnail.validate(),
+            .overflow_menu => |menu| try menu.validate(),
         }
     }
 
@@ -250,6 +331,7 @@ pub const Section = struct {
         switch (self.accessory) {
             .button => |button| try button.writeJson(writer),
             .thumbnail => |thumbnail| try thumbnail.writeJson(writer),
+            .overflow_menu => |menu| try menu.writeJson(writer),
         }
         try writer.writeAll("}");
     }
@@ -263,6 +345,7 @@ pub const Child = union(enum) {
     gallery: MediaGallery,
     separator: Separator,
     file: File,
+    collapsible: Collapsible,
 
     pub fn validate(self: Child) ValidationError!void {
         switch (self) {
@@ -272,6 +355,7 @@ pub const Child = union(enum) {
             .gallery => |gallery| try gallery.validate(),
             .separator => |separator| try separator.validate(),
             .file => |file| try file.validate(),
+            .collapsible => |value| try value.validate(),
         }
     }
 
@@ -283,6 +367,7 @@ pub const Child = union(enum) {
             .gallery => |gallery| try gallery.writeJson(writer),
             .separator => |separator| try separator.writeJson(writer),
             .file => |file| try file.writeJson(writer),
+            .collapsible => |value| try value.writeJson(writer),
         }
     }
 };
@@ -328,6 +413,7 @@ pub const TopLevel = union(enum) {
     file: File,
     separator: Separator,
     container: Container,
+    collapsible: Collapsible,
 
     pub fn validate(self: TopLevel) ValidationError!void {
         switch (self) {
@@ -339,6 +425,7 @@ pub const TopLevel = union(enum) {
             .file => |file| try file.validate(),
             .separator => |separator| try separator.validate(),
             .container => |container| try container.validate(),
+            .collapsible => |value| try value.validate(),
         }
     }
 
@@ -352,6 +439,7 @@ pub const TopLevel = union(enum) {
             .file => |file| try file.writeJson(writer),
             .separator => |separator| try separator.writeJson(writer),
             .container => |container| try container.writeJson(writer),
+            .collapsible => |value| try value.writeJson(writer),
         }
     }
 };
@@ -360,6 +448,124 @@ fn validateDescription(description: ?[]const u8) Error!void {
     if (description) |text| {
         if (text.len > 1024) return error.DescriptionTooLong;
     }
+}
+
+/// Checks the complete message, including descendant components and identifiers.
+/// Borrowed slices are only inspected; validation allocates nothing.
+pub fn validateComponents(components: []const TopLevel) ValidationError!void {
+    if (components.len > 40) return error.TooManyComponents;
+    var budget = ComponentBudget{};
+    for (components) |component| {
+        try budget.visit(component);
+        try component.validate();
+    }
+}
+
+const ComponentBudget = struct {
+    count: usize = 0,
+    ids: [40]?i64 = @splat(null),
+    custom_ids: [40]?[]const u8 = @splat(null),
+
+    fn add(self: *ComponentBudget, id: ?i64, custom_id: ?[]const u8) Error!void {
+        if (self.count == 40) return error.TooManyComponents;
+        if (id) |value| {
+            if (value < 0 or value > std.math.maxInt(u32)) return error.InvalidComponentId;
+            if (value != 0) for (self.ids[0..self.count]) |previous| {
+                if (previous == value) return error.DuplicateComponentId;
+            };
+        }
+        if (custom_id) |value| for (self.custom_ids[0..self.count]) |previous| {
+            if (previous) |text| {
+                if (std.mem.eql(u8, text, value)) return error.DuplicateCustomId;
+            }
+        };
+        self.ids[self.count] = id;
+        self.custom_ids[self.count] = custom_id;
+        self.count += 1;
+    }
+
+    fn visit(self: *ComponentBudget, component: anytype) Error!void {
+        const T = @TypeOf(component);
+        if (T == legacy.ActionRow) {
+            try self.add(null, null);
+            switch (component) {
+                .buttons => |buttons| for (buttons) |button| try self.visit(button),
+                .mixed => |items| for (items) |item| try self.visit(item),
+                .select => |select| try self.visit(select),
+            }
+        } else if (@typeInfo(T) == .@"union") {
+            switch (component) {
+                inline else => |value| try self.visit(value),
+            }
+        } else {
+            if (T != Collapsible.Item and T != legacy.OverflowMenu.Group) {
+                try self.add(if (@hasField(T, "id")) component.id else null, if (@hasField(T, "custom_id")) component.custom_id else null);
+            }
+            if (@hasField(T, "components")) for (component.components) |child| try self.visit(child);
+            if (@hasField(T, "items") and T == Collapsible) for (component.items) |item| try self.visit(item);
+            if (@hasField(T, "groups")) for (component.groups) |group| try self.visit(group);
+            if (@hasField(T, "accessory")) try self.visit(component.accessory);
+        }
+    }
+};
+
+test "thumbnail sizes serialize numerically and omission stays unchanged" {
+    const Size = protocol.models.components.ThumbnailSize;
+    for ([_]Size{ .large_responsive, .large, .medium_responsive, .medium, .small }, 0..) |size, index| {
+        var buffer: [256]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&buffer);
+        try (Thumbnail{ .media = .{ .url = "https://example.com/a.avif" }, .size = size }).writeJson(&writer);
+        var parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, writer.buffered(), .{});
+        defer parsed.deinit();
+        try std.testing.expectEqual(@as(i64, @intCast(index)), parsed.value.object.get("size").?.integer);
+    }
+    var buffer: [256]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try (Thumbnail{ .media = .{ .url = "https://example.com/a.png" } }).writeJson(&writer);
+    try std.testing.expectEqualStrings("{\"type\":11,\"media\":{\"url\":\"https://example.com/a.png\"}}", writer.buffered());
+}
+
+test "collapsible groups are not components and descendants have a forty component budget" {
+    const text = CollapsibleItemChild{ .text = .{ .content = "body" } };
+    const children: [39]CollapsibleItemChild = @splat(text);
+    const collapsible = TopLevel{ .collapsible = .{ .items = &.{.{ .label = "Details", .components = &children }} } };
+    try validateComponents(&.{collapsible});
+    try std.testing.expectError(error.TooManyComponents, validateComponents(&.{ collapsible, .{ .text = .{ .content = "extra" } } }));
+    try std.testing.expectError(error.InvalidItemCount, (Collapsible{ .items = &.{} }).validate());
+    try std.testing.expectError(error.EmptyContainer, (Collapsible{ .items = &.{.{ .label = "Empty", .components = &.{} }} }).validate());
+    try std.testing.expect(!@hasField(CollapsibleItemChild, "collapsible"));
+    try std.testing.expect(!@hasField(CollapsibleItemChild, "container"));
+    var buffer: [4096]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try collapsible.writeJson(&writer);
+    try std.testing.expect(std.mem.indexOf(u8, writer.buffered(), "\"type\":24") != null);
+}
+
+test "overflow mixed rows and accessories validate identifiers and descendant counts" {
+    const menu = legacy.OverflowMenu{ .groups = &.{.{ .components = &.{
+        .{ .label = "Action", .custom_id = "action", .disabled = true },
+        .{ .label = "Docs", .style = .link, .url = "https://example.com" },
+    } }} };
+    const row = TopLevel{ .action_row = .{ .mixed = &.{
+        .{ .button = .{ .style = .primary, .custom_id = "button" } },
+        .{ .overflow_menu = menu },
+    } } };
+    try validateComponents(&.{row});
+    const section = TopLevel{ .section = .{ .components = &.{.{ .content = "Choose" }}, .accessory = .{ .overflow_menu = menu } } };
+    try validateComponents(&.{section});
+    try std.testing.expectError(error.DuplicateCustomId, validateComponents(&.{ row, section }));
+    try std.testing.expectError(error.DuplicateComponentId, validateComponents(&.{
+        .{ .text = .{ .content = "one", .id = 1 } }, .{ .text = .{ .content = "two", .id = 1 } },
+    }));
+    var buffer: [2048]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try row.writeJson(&writer);
+    try std.testing.expect(std.mem.indexOf(u8, writer.buffered(), "\"type\":25") != null);
+    try std.testing.expect(std.mem.indexOf(u8, writer.buffered(), "\"disabled\":true") != null);
+    const actions: [8]legacy.MenuActionItem = @splat(.{ .label = "Action", .custom_id = "id" });
+    try std.testing.expectError(error.TooManyActions, (legacy.OverflowMenu{ .groups = &.{ .{ .components = &actions }, .{ .components = actions[0..1] } } }).validate());
+    try std.testing.expectError(error.CustomIdNotAllowed, (legacy.MenuActionItem{ .label = "Link", .style = .link, .custom_id = "id", .url = "https://example.com" }).validate());
+    try std.testing.expectError(error.FieldNotAllowed, (legacy.MenuActionItem{ .label = "Action", .custom_id = "id", .url = "https://example.com" }).validate());
 }
 
 test "text display, separator and media bounds" {

@@ -11,6 +11,7 @@ pub const ImageFormat = enum {
     jpg,
     png,
     webp,
+    avif,
     gif,
     lottie,
 
@@ -19,6 +20,7 @@ pub const ImageFormat = enum {
             .jpg => ".jpg",
             .png => ".png",
             .webp => ".webp",
+            .avif => ".avif",
             .gif => ".gif",
             .lottie => ".json",
         };
@@ -85,6 +87,7 @@ test "formats expose documented extensions" {
     try std.testing.expectEqualStrings(".jpg", ImageFormat.jpg.extension());
     try std.testing.expectEqualStrings(".png", ImageFormat.png.extension());
     try std.testing.expectEqualStrings(".webp", ImageFormat.webp.extension());
+    try std.testing.expectEqualStrings(".avif", ImageFormat.avif.extension());
     try std.testing.expectEqualStrings(".gif", ImageFormat.gif.extension());
     try std.testing.expectEqualStrings(".json", ImageFormat.lottie.extension());
 }

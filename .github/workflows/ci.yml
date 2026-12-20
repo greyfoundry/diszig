@@ -59,10 +59,11 @@ jobs:
           set -euo pipefail
           zig version
           zig fmt --check $(git ls-files '*.zig')
-          zig build check
-          zig build test -Doptimize=safe
+          zig build api-updates -j2
+          zig build check -j2
+          zig build test -Doptimize=safe -j2
           for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-macos aarch64-macos aarch64-windows-gnu; do
-            zig build cross-check "-Dtarget=$target" -Doptimize=safe
+            zig build cross-check "-Dtarget=$target" -Doptimize=safe -j2
           done
 
   voice-native:

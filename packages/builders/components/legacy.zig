@@ -32,6 +32,8 @@ pub const Error = error{
     DefaultNotInOptions,
     FieldNotAllowed,
     InvalidEmoji,
+    InvalidGroupCount,
+    TooManyActions,
 };
 
 pub const Emoji = struct {
@@ -300,9 +302,111 @@ pub const Select = struct {
     }
 };
 
+pub const MenuActionItem = struct {
+    label: []const u8,
+    style: protocol.models.components.MenuActionItemStyle = .default,
+    custom_id: ?[]const u8 = null,
+    url: ?[]const u8 = null,
+    description: ?[]const u8 = null,
+    emoji: ?Emoji = null,
+    disabled: ?bool = null,
+    id: ?i64 = null,
+
+    pub fn validate(self: MenuActionItem) Error!void {
+        if (self.label.len == 0 or self.label.len > 80) return error.InvalidOptionLabel;
+        if (self.description) |text| {
+            if (text.len == 0 or text.len > 100) return error.InvalidOptionDescription;
+        }
+        if (self.emoji) |emoji| try emoji.validate();
+        if (self.style == .link) {
+            if (self.custom_id != null) return error.CustomIdNotAllowed;
+            try validateUrl(self.url orelse return error.MissingUrl);
+        } else {
+            try validateCustomId(self.custom_id orelse return error.MissingCustomId);
+            if (self.url != null) return error.FieldNotAllowed;
+        }
+    }
+
+    pub fn writeJson(self: MenuActionItem, writer: anytype) !void {
+        try self.validate();
+        try writer.print("{{\"type\":26,\"style\":{d},\"label\":", .{@backingInt(self.style)});
+        try std.json.Stringify.value(self.label, .{}, writer);
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        if (self.custom_id) |id| {
+            try writer.writeAll(",\"custom_id\":");
+            try std.json.Stringify.value(id, .{}, writer);
+        }
+        if (self.url) |url| {
+            try writer.writeAll(",\"url\":");
+            try std.json.Stringify.value(url, .{}, writer);
+        }
+        if (self.description) |text| {
+            try writer.writeAll(",\"description\":");
+            try std.json.Stringify.value(text, .{}, writer);
+        }
+        if (self.emoji) |emoji| {
+            try writer.writeAll(",\"emoji\":");
+            try emoji.writeJson(writer);
+        }
+        if (self.disabled) |disabled| try writer.print(",\"disabled\":{s}", .{if (disabled) "true" else "false"});
+        try writer.writeAll("}");
+    }
+};
+
+pub const OverflowMenu = struct {
+    groups: []const Group,
+    id: ?i64 = null,
+
+    pub const Group = struct {
+        components: []const MenuActionItem,
+        label: ?[]const u8 = null,
+    };
+
+    pub fn validate(self: OverflowMenu) Error!void {
+        if (self.groups.len == 0 or self.groups.len > 8) return error.InvalidGroupCount;
+        var count: usize = 0;
+        for (self.groups) |group| {
+            if (group.label) |label| {
+                if (label.len == 0 or label.len > 80) return error.InvalidOptionLabel;
+            }
+            if (group.components.len == 0 or group.components.len > 8) return error.TooManyActions;
+            count += group.components.len;
+            if (count > 8) return error.TooManyActions;
+            for (group.components) |item| try item.validate();
+        }
+    }
+
+    pub fn writeJson(self: OverflowMenu, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":25");
+        if (self.id) |id| try writer.print(",\"id\":{d}", .{id});
+        try writer.writeAll(",\"groups\":[");
+        for (self.groups, 0..) |group, index| {
+            if (index != 0) try writer.writeAll(",");
+            try writer.writeAll("{");
+            if (group.label) |label| {
+                try writer.writeAll("\"label\":");
+                try std.json.Stringify.value(label, .{}, writer);
+                try writer.writeAll(",");
+            }
+            try writer.writeAll("\"components\":[");
+            for (group.components, 0..) |item, item_index| {
+                if (item_index != 0) try writer.writeAll(",");
+                try item.writeJson(writer);
+            }
+            try writer.writeAll("]}");
+        }
+        try writer.writeAll("]}");
+    }
+};
+
+pub const RowItem = union(enum) { button: Button, overflow_menu: OverflowMenu };
+
 pub const ActionRow = union(enum) {
     buttons: []const Button,
     select: Select,
+    /// Components V2 only. Buttons and overflow menus share the five-slot row.
+    mixed: []const RowItem,
 
     pub fn validate(self: ActionRow) Error!void {
         switch (self) {
@@ -312,6 +416,13 @@ pub const ActionRow = union(enum) {
                 for (buttons) |button| try button.validate();
             },
             .select => |select| try select.validate(),
+            .mixed => |items| {
+                if (items.len == 0) return error.EmptyRow;
+                if (items.len > 5) return error.TooManyButtons;
+                for (items) |item| switch (item) {
+                    inline else => |value| try value.validate(),
+                };
+            },
         }
     }
 
@@ -326,6 +437,12 @@ pub const ActionRow = union(enum) {
                 }
             },
             .select => |select| try select.writeJson(writer),
+            .mixed => |items| for (items, 0..) |item, index| {
+                if (index != 0) try writer.writeAll(",");
+                switch (item) {
+                    inline else => |value| try value.writeJson(writer),
+                }
+            },
         }
         try writer.writeAll("]}");
     }

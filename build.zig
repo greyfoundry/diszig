@@ -415,6 +415,10 @@ pub fn build(b: *std.Build) void {
     });
     test_step.dependOn(&b.addRunArtifact(builders_tests).step);
 
+    const api_updates = b.step("api-updates", "Run protocol and builder regression tests");
+    api_updates.dependOn(&b.addRunArtifact(protocol_tests).step);
+    api_updates.dependOn(&b.addRunArtifact(builders_tests).step);
+
     const sharding_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("packages/sharding/root.zig"),
@@ -1584,6 +1588,9 @@ pub fn build(b: *std.Build) void {
     client_runtime_fixture.step.dependOn(&install_client_runtime_probe.step);
     client_runtime_fixture_step.dependOn(&client_runtime_fixture.step);
 
+    const reconnect_fixture = b.addSystemCommand(&.{ "python", "tests/client/reconnect_fixture.py" });
+    reconnect_fixture.addArtifactArg(client_runtime_probe);
+
     const check_step = b.step("check", "Run tests and repository/package gates");
     check_step.dependOn(test_step);
     check_step.dependOn(&package_check.step);
@@ -1599,6 +1606,7 @@ pub fn build(b: *std.Build) void {
     check_step.dependOn(&heartbeat_fixture.step);
     check_step.dependOn(&client_init_fixture.step);
     check_step.dependOn(&client_runtime_fixture.step);
+    check_step.dependOn(&reconnect_fixture.step);
 
     const examples_step = b.step("examples", "Compile public examples");
     const oauth2_example = b.addExecutable(.{

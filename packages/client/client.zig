@@ -58,6 +58,20 @@ pub const GatewayOptions = struct {
     handshake_timeout_ms: u32 = 10_000,
     initial_jitter: ?f64 = null,
     start_heartbeat: bool = true,
+    /// Shared, caller-owned Identify coordination; called before every Identify,
+    /// including initialization. A denial fails closed. Resume does not call it.
+    identify_gate: ?IdentifyGate = null,
+};
+
+pub const IdentifyGate = struct {
+    context: *anyopaque,
+    acquire: *const fn (context: *anyopaque, shard: sharding.ShardId) anyerror!void,
+};
+
+pub const ManagedReconnectOptions = struct {
+    base_ms: u64 = 1000,
+    max_ms: u64 = 60_000,
+    max_attempts: u32 = 8,
 };
 
 pub const Options = struct {
@@ -127,6 +141,9 @@ pub const Client = struct {
     worker_stop: std.atomic.Value(bool) = .init(false),
     stop_requested: std.atomic.Value(bool) = .init(false),
     handler_error: ?HandlerErrorSink = null,
+    gateway_options: ?GatewayOptions = null,
+    resume_url_buffer: [gateway.recovery.max_resume_url]u8 = undefined,
+    identify_not_before_ms: u64 = 0,
 
     pub fn init(allocator: std.mem.Allocator, io: std.Io, options: Options) !Client {
         const shard = try sharding.ShardId.init(options.shard_id, options.shard_total);
@@ -144,6 +161,7 @@ pub const Client = struct {
             .dispatch_queue = undefined,
             .resources = undefined,
             .handler_error = options.handler_error,
+            .gateway_options = options.gateway,
         };
         errdefer self.rest.deinit();
 
@@ -187,6 +205,9 @@ pub const Client = struct {
 
             var identify = gateway_options.identify;
             identify.shard = .{ shard.id, shard.total };
+            if (gateway_options.identify_gate) |gate| try gate.acquire(gate.context, shard);
+            if (!session.recovery.identify.tryConsume(self.nowMs())) return error.IdentifyBudgetExhausted;
+            self.identify_not_before_ms = self.nowMs() +| 5000;
             try session.sendIdentify(identify);
             if (gateway_options.start_heartbeat) try session.startHeartbeat();
             self.gateway = session;
@@ -471,7 +492,113 @@ pub const Client = struct {
         }
     }
 
-    /// Requests that a running `run` loop stops before its next pump.
+    /// Owns recovery after the initial successful connection. Call from one I/O
+    /// owner, never concurrently with run/pump/deinit. stop() cancels backoff;
+    /// like run(), a blocked socket read must first return before stop is seen.
+    pub fn runManaged(self: *Client, allocator: std.mem.Allocator, policy: ManagedReconnectOptions) !void {
+        const options = self.gateway_options orelse return error.RestOnly;
+        const initial = self.gateway orelse return error.RestOnly;
+        if (self.shard.total > 1 and options.identify_gate == null) return error.IdentifyCoordinatorRequired;
+        if (!options.start_heartbeat or policy.base_ms == 0 or policy.max_ms < policy.base_ms) return error.InvalidConfiguration;
+        initial.recovery.backoff = gateway.recovery.Backoff.init(policy.base_ms, policy.max_ms, policy.max_attempts);
+        if (self.worker == null) try self.startDispatch();
+        defer self.stopDispatch();
+        self.stop_requested.store(false, .release);
+        while (!self.stop_requested.load(.acquire)) {
+            const result = self.pump(allocator) catch |err| switch (err) {
+                error.Closed, error.ConnectionResetByPeer, error.Unexpected => blk: {
+                    const session = self.gateway orelse return err;
+                    const decision = session.lastDecision() orelse session.onTransportLost();
+                    self.ready.store(false, .release);
+                    try self.notifyGatewayReconnect(decision);
+                    break :blk PumpResult.reconnect_required;
+                },
+                else => return err,
+            };
+            if (result != .closed and result != .reconnect_required) continue;
+            const session = self.gateway orelse return error.RestOnly;
+            switch (session.lastDecision() orelse return error.MissingRecoveryDecision) {
+                .stop => return,
+                .fatal => return error.FatalGatewayClose,
+                .exhausted => return error.RecoveryExhausted,
+                .resume_session, .reidentify => |decision| try self.reconnectManaged(options, decision),
+            }
+        }
+    }
+
+    fn reconnectManaged(self: *Client, options: GatewayOptions, decision: gateway.Decision) !void {
+        const previous = self.gateway orelse return error.RestOnly;
+        var recovery = previous.recovery;
+        defer recovery.state.clear();
+        previous.deinit();
+        self.allocator.destroy(previous);
+        self.gateway = null;
+        const initial_url = try gateway.Url.parse(options.url);
+        const resume_url = recovery.state.url();
+        @memcpy(self.resume_url_buffer[0..resume_url.len], resume_url);
+        var url = if (decision == .resume_session) try gateway.Url.parse(self.resume_url_buffer[0..resume_url.len]) else initial_url;
+        if (initial_url.tls and !url.tls) return error.InsecureResumeUrl;
+        // Discord's Resume URL changes the host, not the configured API version.
+        url.path = initial_url.path;
+        while (true) {
+            const backoff = recovery.backoff.next() orelse return error.RecoveryExhausted;
+            const delay = @max(backoff, if (decision == .reidentify) self.identify_not_before_ms -| self.nowMs() else 0);
+            if (!try self.waitReconnect(delay)) return;
+            const next = try self.allocator.create(gateway.Session);
+            next.* = gateway.Session.connect(self.allocator, self.io, .{
+                .transport = .{
+                    .url = url,
+                    .compression = options.compression,
+                    .max_message_bytes = options.max_payload_bytes,
+                    .handshake_timeout_ms = options.handshake_timeout_ms,
+                },
+                .initial_jitter = options.initial_jitter,
+                .max_payload_bytes = options.max_payload_bytes,
+            }) catch |err| {
+                self.allocator.destroy(next);
+                switch (err) {
+                    error.ConnectionRefused, error.NetworkUnreachable, error.ConnectionResetByPeer, error.Closed, error.Timeout, error.ConnectionTimedOut, error.UnexpectedTimeout, error.ConnectionAborted, error.HostLacksNetworkAddresses => continue,
+                    else => return err,
+                }
+            };
+            errdefer {
+                next.deinit();
+                self.allocator.destroy(next);
+            }
+            next.recovery = recovery;
+            next.heartbeat.setSequence(recovery.state.sequence);
+            if (self.stop_requested.load(.acquire)) {
+                next.deinit();
+                self.allocator.destroy(next);
+                return;
+            }
+            if (decision == .resume_session) {
+                try next.sendResume(options.identify.token);
+            } else {
+                if (options.identify_gate) |gate| try gate.acquire(gate.context, self.shard);
+                var identify = options.identify;
+                identify.shard = .{ self.shard.id, self.shard.total };
+                self.identify_not_before_ms = self.nowMs() +| 5000;
+                try next.sendIdentify(identify);
+            }
+            try next.startHeartbeat();
+            self.gateway = next;
+            return;
+        }
+    }
+
+    fn waitReconnect(self: *Client, delay_ms: u64) !bool {
+        var remaining = delay_ms;
+        while (remaining > 0) {
+            if (self.stop_requested.load(.acquire)) return false;
+            const slice = @min(remaining, 50);
+            try std.Io.sleep(self.io, .fromMilliseconds(@intCast(slice)), .awake);
+            remaining -= slice;
+        }
+        return !self.stop_requested.load(.acquire);
+    }
+
+    /// Requests that a running loop stops before its next pump or backoff slice.
     pub fn stop(self: *Client) void {
         self.stop_requested.store(true, .release);
     }
@@ -3163,6 +3290,14 @@ fn testCallback(context: *anyopaque, event: gateway.events.Event) anyerror!void 
         },
         else => {},
     }
+}
+
+test "managed reconnect refuses REST-only and cancellation interrupts backoff" {
+    var client = try Client.init(std.testing.allocator, std.testing.io, .{});
+    defer client.deinit();
+    try std.testing.expectError(error.RestOnly, client.runManaged(std.testing.allocator, .{}));
+    client.stop();
+    try std.testing.expect(!try client.waitReconnect(60_000));
 }
 
 test "REST-only init never initializes a session" {

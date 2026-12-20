@@ -11,6 +11,7 @@
 const std = @import("std");
 const protocol = @import("protocol");
 const embed = @import("embed.zig");
+const v2 = @import("components/v2.zig");
 
 const Snowflake = protocol.Snowflake;
 const Presence = protocol.presence.Presence;
@@ -21,7 +22,7 @@ pub const flags = struct {
     pub const suppress_notifications: u64 = 1 << 12;
 };
 
-pub const Error = embed.Error || error{
+pub const Error = embed.Error || v2.ValidationError || error{
     ContentTooLong,
     TooManyEmbeds,
     TotalEmbedsTooLong,
@@ -122,8 +123,15 @@ pub const Message = struct {
     reply: ?Reply = null,
     tts: ?bool = null,
     flags: ?u64 = null,
+    /// V2 components borrow their nested slices until serialization finishes.
+    components: ?[]const v2.TopLevel = null,
 
     pub fn validate(self: Message) Error!void {
+        if (self.components) |components| {
+            if (v2.modeFromFlags(self.flags orelse 0) != .v2) return error.V2FlagRequired;
+            try v2.validateMode(null, .v2, self.content.get() != null, self.embeds.len, 0, false);
+            try v2.validateComponents(components);
+        }
         if (self.content.get()) |content| {
             if (content.len > 2000) return error.ContentTooLong;
         }
@@ -164,8 +172,18 @@ pub const Message = struct {
     }
 
     pub fn writeJson(self: Message, writer: anytype) !void {
+        try self.validate();
         try writer.writeByte('{');
         var first = true;
+        if (self.components) |components| {
+            try key(writer, &first, "components");
+            try writer.writeByte('[');
+            for (components, 0..) |component, index| {
+                if (index != 0) try writer.writeByte(',');
+                try component.writeJson(writer);
+            }
+            try writer.writeByte(']');
+        }
         switch (self.content) {
             .absent => {},
             .null => {

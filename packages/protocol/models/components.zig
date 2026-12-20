@@ -54,9 +54,36 @@ pub const MessageComponentTypes = enum(u8) {
     radio_group = 21,
     checkbox_group = 22,
     checkbox = 23,
+    collapsible = 24,
+    overflow_menu = 25,
+    menu_action_item = 26,
+    color_picker = 28,
 };
 
 pub const InboundMessageComponentTypes = json.InboundEnum(MessageComponentTypes);
+
+pub const ThumbnailSize = enum(u8) {
+    large_responsive = 0,
+    large = 1,
+    medium_responsive = 2,
+    medium = 3,
+    small = 4,
+
+    pub fn jsonStringify(self: @This(), writer: anytype) !void {
+        try writer.write(@backingInt(self));
+    }
+};
+pub const InboundThumbnailSize = json.InboundEnum(ThumbnailSize);
+pub const MenuActionItemStyle = enum(u8) {
+    default = 1,
+    danger = 2,
+    link = 3,
+
+    pub fn jsonStringify(self: @This(), writer: anytype) !void {
+        try writer.write(@backingInt(self));
+    }
+};
+pub const InboundMenuActionItemStyle = json.InboundEnum(MenuActionItemStyle);
 
 pub const SnowflakeSelectDefaultValueTypes = enum {
     user,
@@ -313,6 +340,7 @@ pub const ThumbnailComponentForMessageRequest = struct {
     description: ?[]const u8 = null,
     id: ?i64 = null,
     spoiler: ?bool = null,
+    size: ?ThumbnailSize = null,
 };
 
 pub const ThumbnailComponentResponse = struct {
@@ -321,6 +349,7 @@ pub const ThumbnailComponentResponse = struct {
     media: UnfurledMediaResponse,
     description: []const u8,
     spoiler: bool,
+    size: ?InboundThumbnailSize = null,
 };
 
 pub const ButtonComponentForMessageRequest = struct {
@@ -486,6 +515,7 @@ pub const FileComponentResponse = struct {
 };
 
 pub const MessageActionRowChildRequest = union(enum) {
+    overflow_menu: OverflowMenuComponentForMessageRequest,
     button: ButtonComponentForMessageRequest,
     channel_select: ChannelSelectComponentForMessageRequest,
     mentionable_select: MentionableSelectComponentForMessageRequest,
@@ -495,6 +525,7 @@ pub const MessageActionRowChildRequest = union(enum) {
 };
 
 pub const MessageActionRowChildResponse = union(enum) {
+    overflow_menu: OverflowMenuComponentResponse,
     button: ButtonComponentResponse,
     channel_select: ChannelSelectComponentResponse,
     mentionable_select: MentionableSelectComponentResponse,
@@ -523,11 +554,13 @@ pub const ActionRowComponentForModalRequest = struct {
 };
 
 pub const SectionAccessoryRequest = union(enum) {
+    overflow_menu: OverflowMenuComponentForMessageRequest,
     button: ButtonComponentForMessageRequest,
     thumbnail: ThumbnailComponentForMessageRequest,
 };
 
 pub const SectionAccessoryResponse = union(enum) {
+    overflow_menu: OverflowMenuComponentResponse,
     button: ButtonComponentResponse,
     thumbnail: ThumbnailComponentResponse,
 };
@@ -547,6 +580,7 @@ pub const SectionComponentResponse = struct {
 };
 
 pub const ContainerChildRequest = union(enum) {
+    collapsible: CollapsibleComponentForMessageRequest,
     action_row: ActionRowComponentForMessageRequest,
     file: FileComponentForMessageRequest,
     media_gallery: MediaGalleryComponentForMessageRequest,
@@ -556,6 +590,7 @@ pub const ContainerChildRequest = union(enum) {
 };
 
 pub const ContainerChildResponse = union(enum) {
+    collapsible: CollapsibleComponentResponse,
     action_row: ActionRowComponentResponse,
     file: FileComponentResponse,
     media_gallery: MediaGalleryComponentResponse,
@@ -581,6 +616,7 @@ pub const ContainerComponentResponse = struct {
 };
 
 pub const LabelChildRequest = union(enum) {
+    color_picker: ColorPickerComponentForModalRequest,
     channel_select: ChannelSelectComponentForModalRequest,
     checkbox: CheckboxComponentForModalRequest,
     checkbox_group: CheckboxGroupComponentForModalRequest,
@@ -634,4 +670,106 @@ pub const ModalSubmitInteractionMetadataResponse = struct {
     triggering_interaction_metadata: ?std.json.Value = null,
     original_response_message_id: ?Snowflake = null,
     user: ?std.json.Value = null,
+};
+
+pub const MenuActionItemComponentForMessageRequest = struct {
+    type: MessageComponentTypes = .menu_action_item,
+    label: []const u8,
+    style: ?MenuActionItemStyle = null,
+    custom_id: ?[]const u8 = null,
+    url: ?[]const u8 = null,
+    description: ?[]const u8 = null,
+    emoji: ?ComponentEmojiForRequest = null,
+    disabled: ?bool = null,
+    id: ?i64 = null,
+};
+
+pub const MenuActionItemComponentResponse = struct {
+    type: InboundMessageComponentTypes,
+    id: i64,
+    label: []const u8,
+    style: ?InboundMenuActionItemStyle = null,
+    custom_id: ?[]const u8 = null,
+    url: ?[]const u8 = null,
+    description: ?[]const u8 = null,
+    emoji: ?ComponentEmojiResponse = null,
+    disabled: ?bool = null,
+};
+
+pub const OverflowMenuGroupForRequest = struct {
+    components: []const MenuActionItemComponentForMessageRequest,
+    label: ?[]const u8 = null,
+};
+pub const OverflowMenuGroupResponse = struct {
+    components: []const MenuActionItemComponentResponse,
+    label: ?[]const u8 = null,
+};
+pub const OverflowMenuComponentForMessageRequest = struct {
+    type: MessageComponentTypes = .overflow_menu,
+    groups: []const OverflowMenuGroupForRequest,
+    id: ?i64 = null,
+};
+pub const OverflowMenuComponentResponse = struct {
+    type: InboundMessageComponentTypes,
+    id: i64,
+    groups: []const OverflowMenuGroupResponse,
+};
+
+pub const CollapsibleItemChildRequest = union(enum) {
+    action_row: ActionRowComponentForMessageRequest,
+    section: SectionComponentForMessageRequest,
+    text_display: TextDisplayComponentForMessageRequest,
+    media_gallery: MediaGalleryComponentForMessageRequest,
+    file: FileComponentForMessageRequest,
+    separator: SeparatorComponentForMessageRequest,
+};
+pub const CollapsibleItemChildResponse = union(enum) {
+    action_row: ActionRowComponentResponse,
+    section: SectionComponentResponse,
+    text_display: TextDisplayComponentResponse,
+    media_gallery: MediaGalleryComponentResponse,
+    file: FileComponentResponse,
+    separator: SeparatorComponentResponse,
+};
+pub const CollapsibleItemForRequest = struct {
+    label: []const u8,
+    components: []const CollapsibleItemChildRequest,
+    description: ?[]const u8 = null,
+    expanded: ?bool = null,
+};
+pub const CollapsibleItemResponse = struct {
+    label: []const u8,
+    components: []const CollapsibleItemChildResponse,
+    description: ?[]const u8 = null,
+    expanded: ?bool = null,
+};
+pub const CollapsibleComponentForMessageRequest = struct {
+    type: MessageComponentTypes = .collapsible,
+    items: []const CollapsibleItemForRequest,
+    id: ?i64 = null,
+};
+pub const CollapsibleComponentResponse = struct {
+    type: InboundMessageComponentTypes,
+    id: i64,
+    items: []const CollapsibleItemResponse,
+};
+
+pub const ColorPickerComponentForModalRequest = struct {
+    type: MessageComponentTypes = .color_picker,
+    custom_id: []const u8,
+    id: ?i64 = null,
+    required: ?bool = null,
+    default: ?u24 = null,
+};
+pub const ColorPickerComponentResponse = struct {
+    type: InboundMessageComponentTypes,
+    id: i64,
+    custom_id: []const u8,
+    value: json.Presence(u24) = .absent,
+};
+
+/// Type 26 uses the normal message-component interaction envelope.
+pub const MenuActionItemInteractionData = struct {
+    custom_id: []const u8,
+    component_type: InboundMessageComponentTypes,
 };

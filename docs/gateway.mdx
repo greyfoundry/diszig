@@ -96,10 +96,28 @@ defaults to Discord's 1000 per 24 hours. Backoff is exponential from 1 second to
 60 seconds with a bounded attempt count. When a budget or attempt count is
 exhausted, the decision is `.exhausted`.
 
-Diszig does not run an automatic reconnect loop. The client facade returns
-`error.ReconnectRequired`; your application decides whether to reconnect, how
-long to wait and when to stop. Fatal codes and exhausted budgets must not be
-retried.
+`Client.run` retains caller-managed recovery and returns
+`error.ReconnectRequired`. Use `Client.runManaged(allocator, policy)` to opt into
+bounded automatic reconnect after the initial connection succeeds. Its defaults
+are eight attempts with exponential delays from 1 to 60 seconds. READY/RESUMED
+reset the attempt counter. Normal closes stop; fatal codes and exhausted budgets
+return `error.FatalGatewayClose` or `error.RecoveryExhausted`.
+
+The managed loop joins and releases the old session before creating another,
+resumes with the stored session and sequence when permitted, and preserves the
+configured API version, encoding and TLS requirement. Retryable connection
+failures consume attempts; protocol, validation and TLS failures are returned.
+Identify calls are separated by at least five seconds. Set
+`GatewayOptions.identify_gate` to a borrowed coordinator that grants every
+Identify, including the initial one; Resume does not consume that grant. The
+coordinator must enforce the authoritative session-start limit and concurrency
+buckets across all clients or processes using the same token. Multi-shard managed
+loops require this gate and fail closed without it.
+
+`stop()` interrupts managed backoff within a 50 ms sleep slice. As with `run`, a
+blocked socket read must return before the stop request is observed. One owner
+must call run/pump; do not call deinit concurrently. Cancellation does not make
+event delivery exactly once, and handlers must tolerate replay.
 
 ## Dispatch and backpressure
 

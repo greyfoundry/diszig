@@ -33,6 +33,7 @@ pub const MessageType = enum(u8) {
     stage_speaker = 29,
     stage_topic = 30,
     guild_application_premium_subscription = 31,
+    poll_result = 46,
 };
 
 pub const Attachment = struct {
@@ -97,6 +98,15 @@ pub const MessageDeleteBulk = struct {
     channel_id: Snowflake,
     guild_id: ?Snowflake = null,
 };
+
+test "poll result message retains original poll reference and guild" {
+    var parsed = try std.json.parseFromSlice(Message, std.testing.allocator,
+        \\{"id":"1","type":46,"message_reference":{"message_id":"2","channel_id":"3","guild_id":"4"}}
+    , .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+    try std.testing.expectEqual(MessageType.poll_result, parsed.value.type.?.known().?);
+    try std.testing.expectEqualStrings("4", parsed.value.message_reference.?.object.get("guild_id").?.string);
+}
 
 test "message create keeps author, content and attachments" {
     var parsed = try std.json.parseFromSlice(Message, std.testing.allocator,

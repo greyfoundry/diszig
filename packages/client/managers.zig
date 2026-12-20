@@ -1188,7 +1188,7 @@ pub const Managers = struct {
                         }
                     }
                     if (event_guild.members) |rows| {
-                        for (rows) |row| try self.putMember(event_guild.id, row, now_ms);
+                        for (rows) |row| try self.putMember(event_guild.id, row, now_ms, false);
                     }
                 }
             },
@@ -1223,12 +1223,15 @@ pub const Managers = struct {
                 const value = Channel{ .id = thread.id, .guild_id = thread.guild_id };
                 self.channels.put(thread.id.toU64(), value, .deleted, now_ms);
             },
-            .guild_member_add, .guild_member_update => |event_member| {
-                try self.putMember(event_member.guild_id, event_member.member, now_ms);
+            .guild_member_add => |event_member| {
+                try self.putMember(event_member.guild_id, event_member.member, now_ms, false);
+            },
+            .guild_member_update => |event_member| {
+                try self.putMember(event_member.guild_id, event_member.member, now_ms, true);
             },
             .guild_members_chunk => |chunk| {
                 for (chunk.members) |event_member| {
-                    try self.putMember(chunk.guild_id, event_member, now_ms);
+                    try self.putMember(chunk.guild_id, event_member, now_ms, false);
                 }
             },
             .guild_member_remove => |removed| {
@@ -1294,11 +1297,18 @@ pub const Managers = struct {
         }
     }
 
-    fn putMember(self: *Managers, guild_id: Snowflake, event_member: protocol.events.shared.Member, now_ms: u64) !void {
+    fn putMember(self: *Managers, guild_id: Snowflake, event_member: protocol.events.shared.Member, now_ms: u64, update: bool) !void {
         const member_user = event_member.user orelse return;
         var value = Member{ .guild_id = guild_id, .user_id = member_user.id };
         errdefer value.deinit(self.allocator);
-        value.nick = try Text.fromPresence(self.allocator, event_member.nick);
+        // Optional update fields retain the previous value when omitted.
+        if (update and event_member.nick.isAbsent()) {
+            if (self.members.get(memberKey(guild_id, member_user.id))) |previous| {
+                value.nick = try previous.nick.clone(self.allocator);
+            }
+        } else {
+            value.nick = try Text.fromPresence(self.allocator, event_member.nick);
+        }
         if (event_member.roles.len != 0) value.roles = try self.allocator.dupe(Snowflake, event_member.roles);
         self.members.put(memberKey(guild_id, member_user.id), value, .present, now_ms);
     }
@@ -1976,6 +1986,18 @@ test "guild and channel deletion cascade to dependent caches" {
     defer channel_deleted.deinit();
     try managers.applyGatewayEvent(.{ .channel_delete = channel_deleted.value }, 3);
     try std.testing.expectEqual(Lookup.miss, managers.messageStatus(try Snowflake.parse("5"), 3));
+}
+
+test "partial member update retains omitted nickname and clears explicit null" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+    const guild = Snowflake.fromU64(1);
+    const user = protocol.events.shared.User{ .id = Snowflake.fromU64(2), .username = "user" };
+    try managers.putMember(guild, .{ .user = user, .nick = .{ .value = "nickname" } }, 0, false);
+    try managers.putMember(guild, .{ .user = user, .roles = &.{} }, 1, true);
+    try std.testing.expectEqualStrings("nickname", managers.member(guild, user.id).?.nick.get().?);
+    try managers.putMember(guild, .{ .user = user, .nick = .null }, 2, true);
+    try std.testing.expect(managers.member(guild, user.id).?.nick == .null);
 }
 
 test "storeMember caches an authoritative member row" {

@@ -138,6 +138,43 @@ attached to a message. Modal-only component layouts are covered by
 `builders.modal` below.
 
 
+## New message components
+
+Overflow menus use `legacy.OverflowMenu` and `legacy.MenuActionItem`. An
+`ActionRow.mixed` slice holds buttons and overflow menus in up to five slots;
+the existing `.buttons` and `.select` forms still work. A menu has 1-8 groups
+and at most eight actions altogether. Link actions require a URL and cannot
+carry a custom ID; other actions require a custom ID and cannot carry a URL.
+Menus also work as section accessories. They require Components V2.
+
+`v2.Collapsible` holds 1-10 labelled items, each with at least one
+`CollapsibleItemChild`. Items accept rows, sections, text, galleries, files and
+separators; containers and further collapsibles are excluded by type. A
+collapsible can appear at the top level or inside a container. Expanding an item
+does not produce an interaction.
+
+Use `Message.components` with the Components V2 flag to serialize the complete
+message. This validates the total budget of 40 components, including menu
+actions, section accessories and collapsible descendants. Group headers and
+collapsible item wrappers do not count. Duplicate nonzero numeric IDs and
+interactive custom IDs are rejected. `v2.validateComponents` provides the same
+check for callers serializing their own message envelope.
+
+`v2.Thumbnail.size` is optional: `.large_responsive` (0), `.large` (1),
+`.medium_responsive` (2), `.medium` (3), or `.small` (4). Omitting it preserves
+the existing payload and Discord's default. Inbound size wrappers retain future
+unknown values.
+
+### Color selection in modals
+
+`modal.ColorPicker` belongs inside a Label. Its optional `default` is a `u24`
+RGB value; omitting it omits the wire field. The default cannot be null.
+Incoming submission values distinguish an absent field, explicit null, black
+(`0`) and other colors. `Submission.resolve` returns `.color: ?u24`, rejects
+malformed or missing values, and permits null only for an optional picker.
+`Incoming` also decodes Discord's single Label wrapper. Values and returned
+strings borrow the parsed submission's allocator lifetime.
+
 ## Modal components
 
 `builders.modal` models modal payloads: Label (type 18) wraps exactly one

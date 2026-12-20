@@ -1,0 +1,44 @@
+name: Compiler advisory
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '**/*.zig'
+      - build.zig.zon
+      - .github/workflows/compiler-advisory.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compiler-advisory-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  development:
+    name: Zig 0.18 development (unsupported)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=zig-x86_64-linux-0.18.0-dev.1873+bcde4971f.tar.xz
+          curl -fsSLo "$archive" "https://ziglang.org/builds/$archive"
+          echo "eaf1f8d49c57d9be16ff13c0d69225f54e7206227f5798a51703529f37f76acd  $archive" | sha256sum -c -
+          tar -xJf "$archive"
+          echo "$PWD/${archive%.tar.xz}" >> "$GITHUB_PATH"
+      - name: Compiler identity
+        run: python tools/check_compiler.py --advisory
+      - name: Unit tests
+        run: zig build test -j2
+      - name: REST fixture
+        run: zig build transport -j2
+      - name: Gateway fixture
+        run: zig build gateway-fixture -j2
