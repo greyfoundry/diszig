@@ -1,8 +1,6 @@
-//! Gateway transport layer.
-//!
-//! Present: the WebSocket framing boundary, transport compression and URL
-//! parsing. Session state, heartbeats, Identify/Resume and dispatch are added
-//! by later packages; nothing here claims a working Gateway client.
+//! Gateway framing, compression, sessions, heartbeats, recovery and typed events.
+//! Low-level sessions keep reconnect scheduling with their caller; the client
+//! facade offers an optional managed recovery loop.
 
 const std = @import("std");
 

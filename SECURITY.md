@@ -1,7 +1,7 @@
 # Security policy
 
-Diszig has no supported production release. The pre-release `0.1.0-beta.1` is
-available for evaluation. Supported releases and compiler versions are listed in
+Diszig 0.1.0 is the current stable release. Security fixes target the latest
+stable version; there is no long-term support branch. Compiler versions are listed in
 COMPATIBILITY.md and docs/compatibility.mdx.
 
 Report suspected vulnerabilities privately through GitHub's private vulnerability

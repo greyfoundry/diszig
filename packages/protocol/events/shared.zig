@@ -47,6 +47,18 @@ pub const Member = struct {
     pending: ?bool = null,
     permissions: ?PermissionBits = null,
     communication_disabled_until: json.Presence([]const u8) = .absent,
-    avatar_decoration_data: ?std.json.Value = null,
+    avatar_decoration_data: json.Presence(std.json.Value) = .absent,
     collectibles: ?std.json.Value = null,
 };
+
+test "member decoration distinguishes omission null and a partial update value" {
+    for ([_][]const u8{ "{}", "{\"avatar_decoration_data\":null}", "{\"avatar_decoration_data\":{\"asset\":\"decoration\",\"sku_id\":\"1\"}}" }, 0..) |bytes, index| {
+        var parsed = try std.json.parseFromSlice(Member, std.testing.allocator, bytes, .{});
+        defer parsed.deinit();
+        switch (index) {
+            0 => try std.testing.expect(parsed.value.avatar_decoration_data.isAbsent()),
+            1 => try std.testing.expect(parsed.value.avatar_decoration_data.isNull()),
+            else => try std.testing.expectEqualStrings("decoration", parsed.value.avatar_decoration_data.get().?.object.get("asset").?.string),
+        }
+    }
+}

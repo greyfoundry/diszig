@@ -96,12 +96,41 @@ defaults to Discord's 1000 per 24 hours. Backoff is exponential from 1 second to
 60 seconds with a bounded attempt count. When a budget or attempt count is
 exhausted, the decision is `.exhausted`.
 
-Diszig does not run an automatic reconnect loop. The client facade returns
-`error.ReconnectRequired`; your application decides whether to reconnect, how
-long to wait and when to stop. Fatal codes and exhausted budgets must not be
-retried.
+`Client.run` retains caller-managed recovery and returns
+`error.ReconnectRequired`. Use `Client.runManaged(allocator, policy)` to opt into
+bounded automatic reconnect after the initial connection succeeds. Its defaults
+are eight attempts with exponential delays from 1 to 60 seconds. READY/RESUMED
+reset the attempt counter. Normal closes stop; fatal codes and exhausted budgets
+return `error.FatalGatewayClose` or `error.RecoveryExhausted`.
+
+Retries include bounded jitter; Invalid Session waits 1-5 seconds as required
+by Discord. Dispatch queue saturation returns `error.DispatchOverloaded`.
+
+The managed loop joins and releases the old session before creating another,
+resumes with the stored session and sequence when permitted, and preserves the
+configured API version, encoding and TLS requirement. Retryable connection
+failures consume attempts; protocol, validation and TLS failures are returned.
+Identify calls are separated by at least five seconds. Set
+`GatewayOptions.identify_gate` to a borrowed coordinator that grants every
+Identify, including the initial one; Resume does not consume that grant. The
+coordinator must enforce the authoritative session-start limit and concurrency
+buckets across all clients or processes using the same token. Multi-shard managed
+loops require this gate and fail closed without it.
+
+`stop()` interrupts managed backoff within a 50 ms sleep slice. As with `run`, a
+blocked socket read must return before the stop request is observed. One owner
+must call run/pump; do not call deinit concurrently. Cancellation does not make
+event delivery exactly once, and handlers must tolerate replay.
 
 ## Dispatch and backpressure
+
+Message events recognize `.poll_result` (type 46) and retain the original poll's
+message reference, including its guild ID when supplied. The optional
+`shared_client_theme` field uses `protocol.models.messages.SharedClientThemeResponse`:
+colors, gradient angle, base mix and an optional base-theme value. Unknown future
+base themes remain readable through the inbound enum wrapper. REST message
+responses retain their raw theme representation, which can be decoded with the
+same canonical type.
 
 `diszig.gateway.dispatch.Queue` is a fixed-capacity FIFO for one shard.
 
@@ -196,6 +225,14 @@ opcode, retry delay and metadata such as guild id and nonce. This is not an HTTP
 
 ## What is not automatic
 
-Diszig does not reconnect for you, load all members, cache every event or run a
-worker pool by default. It gives you the transport, recovery decision, typed
-events and bounded queue; your application owns the loop and the policy.
+The low-level session leaves reconnect policy to its caller. The client facade
+offers the explicit managed mode described above. Neither mode loads all members
+or caches every event; applications control subscriptions and cache capacity.
+
+## Managed recovery example
+
+```zig
+pub fn managedRecovery(client: *diszig.client.Client, allocator: std.mem.Allocator) !void {
+    try client.runManaged(allocator, .{ .max_attempts = 8, .base_ms = 1000, .max_ms = 60_000 });
+}
+```

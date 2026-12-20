@@ -14,6 +14,9 @@ heartbeat or builder logic.
 - One client owns one shard. Create one client per shard.
 - `run` starts a bounded dispatch worker and pumps until close, `stop` or a
   reconnect decision.
+- `runManaged` adds bounded reconnect and Resume after initialization. See
+  [Gateway recovery](/gateway#recovery-policy) for budgets, coordination and
+  cancellation behavior.
 - `deinit` stops and joins owned work; call it once after all users stop.
 
 Create a client from a token and intents:

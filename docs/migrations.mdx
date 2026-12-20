@@ -41,6 +41,21 @@ There is no compatibility layer that makes discord.js code run unchanged.
 
 ## Diszig versions
 
+The December component additions introduce alternatives in `legacy.ActionRow`,
+`v2.Child`, `v2.TopLevel`, `v2.Accessory`, `modal.LabelChild`, `modal.Value` and
+`modal.Resolved`, plus protocol component unions. Update exhaustive switches.
+Existing `.buttons` and `.select` initializers continue to work.
+
+Gateway member `avatar_decoration_data` now uses `Presence(std.json.Value)`.
+Use `.isAbsent()` to retain existing data, `.isNull()` to clear it, and `.get()`
+to inspect a supplied value. An omitted member nickname is retained on updates;
+explicit null clears it. The cache does not store avatar decoration objects.
+
+`Message.writeJson` validates before writing. V2 messages require the flag and
+reject legacy content fields even when explicitly null. A top-level thumbnail
+is rejected; place it in a section's accessory. `Client.run` stays manual;
+`runManaged` is an explicit opt-in.
+
 Diszig uses `x.y.z` versions. While the major version is `0`, the public API may
 change between minor releases. Read [CHANGELOG](https://github.com/greyfoundry/diszig/blob/master/CHANGELOG.md)
 before upgrading.

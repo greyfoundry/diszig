@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-20
+
+First stable source release. Zig 0.17.1 and Discord REST/Gateway v10 remain the
+supported baseline; optional voice and media retain their documented limits.
+
+- Added overflow menus and menu actions, mixed action rows, collapsibles,
+  thumbnail sizing and modal color pickers, with whole-message component and
+  identifier validation.
+- Added AVIF CDN URLs, Gateway shared-theme models and poll-result typing while retaining unknown
+  inbound values and original poll references.
+- Added opt-in managed Gateway reconnect with bounded attempts, cancellation
+  during backoff and shared Identify coordination.
+- Fix Windows WebSocket abort waiting behind a blocked read after a missed
+  heartbeat; cancel pending I/O before joining and closing the socket.
+- Preserve omitted member nicknames and distinguish omitted/null member avatar
+  decorations. See migration notes for new union cases and presence handling.
+- Run heavy verification in hosted CI, including a pinned advisory development
+  compiler; Zig 0.17.1 remains the supported baseline.
+
 - Preserve Gateway channel obfuscation in partial cache entries, omit redacted
   metadata, and refresh partial or stale channels through REST.
 - Restrict typed application webhook updates to developer-writable statuses

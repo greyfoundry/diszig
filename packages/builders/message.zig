@@ -11,6 +11,7 @@
 const std = @import("std");
 const protocol = @import("protocol");
 const embed = @import("embed.zig");
+const v2 = @import("components/v2.zig");
 
 const Snowflake = protocol.Snowflake;
 const Presence = protocol.presence.Presence;
@@ -21,7 +22,7 @@ pub const flags = struct {
     pub const suppress_notifications: u64 = 1 << 12;
 };
 
-pub const Error = embed.Error || error{
+pub const Error = embed.Error || v2.ValidationError || error{
     ContentTooLong,
     TooManyEmbeds,
     TotalEmbedsTooLong,
@@ -122,8 +123,17 @@ pub const Message = struct {
     reply: ?Reply = null,
     tts: ?bool = null,
     flags: ?u64 = null,
+    /// V2 components borrow their nested slices until serialization finishes.
+    components: ?[]const v2.TopLevel = null,
 
     pub fn validate(self: Message) Error!void {
+        if (v2.modeFromFlags(self.flags orelse 0) == .v2) {
+            try v2.validateMode(null, .v2, self.content != .absent, self.embeds.len, 0, false);
+        }
+        if (self.components) |components| {
+            if (v2.modeFromFlags(self.flags orelse 0) != .v2) return error.V2FlagRequired;
+            try v2.validateComponents(components);
+        }
         if (self.content.get()) |content| {
             if (content.len > 2000) return error.ContentTooLong;
         }
@@ -164,8 +174,18 @@ pub const Message = struct {
     }
 
     pub fn writeJson(self: Message, writer: anytype) !void {
+        try self.validate();
         try writer.writeByte('{');
         var first = true;
+        if (self.components) |components| {
+            try key(writer, &first, "components");
+            try writer.writeByte('[');
+            for (components, 0..) |component, index| {
+                if (index != 0) try writer.writeByte(',');
+                try component.writeJson(writer);
+            }
+            try writer.writeByte(']');
+        }
         switch (self.content) {
             .absent => {},
             .null => {
@@ -347,6 +367,23 @@ test "missing attachment reference is rejected" {
         }},
     };
     try std.testing.expectError(error.UnknownAttachmentReference, message.validate());
+}
+
+test "complete V2 message enforces flag fields and descendant identifiers" {
+    const components = [_]v2.TopLevel{.{ .text = .{ .content = "hello" } }};
+    var buffer: [512]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try (Message{ .flags = v2.is_components_v2, .components = &components }).writeJson(&writer);
+    var parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, writer.buffered(), .{});
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(i64, 32768), parsed.value.object.get("flags").?.integer);
+    try std.testing.expectEqual(@as(usize, 1), parsed.value.object.get("components").?.array.items.len);
+    try std.testing.expectError(error.V2FlagRequired, (Message{ .components = &components }).validate());
+    try std.testing.expectError(error.ForbiddenLegacyContent, (Message{ .flags = v2.is_components_v2, .content = .null }).validate());
+    try std.testing.expectError(error.ForbiddenLegacyContent, (Message{ .flags = v2.is_components_v2, .content = .{ .value = "legacy" } }).validate());
+    try std.testing.expectError(error.InvalidPlacement, v2.validateComponents(&.{.{ .thumbnail = .{ .media = .{ .url = "https://example.com/a.png" } } }}));
+    writer = std.Io.Writer.fixed(&buffer);
+    try std.testing.expectError(error.InvalidPlacement, (v2.TopLevel{ .thumbnail = .{ .media = .{ .url = "https://example.com/a.png" } } }).writeJson(&writer));
 }
 
 test "mention parsing and serialization" {

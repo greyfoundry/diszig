@@ -110,7 +110,7 @@ pub const Connection = struct {
     inflater: ?*compression.Inflater,
     message_buf: std.ArrayList(u8),
     max_message_bytes: usize,
-    closed: bool,
+    closed: std.atomic.Value(bool),
 
     pub fn connect(allocator: std.mem.Allocator, io: std.Io, options: Options) !Connection {
         if (options.max_message_bytes == 0) return error.InvalidConfiguration;
@@ -159,7 +159,7 @@ pub const Connection = struct {
             .inflater = inflater,
             .message_buf = .empty,
             .max_message_bytes = options.max_message_bytes,
-            .closed = false,
+            .closed = .init(false),
         };
     }
 
@@ -175,7 +175,7 @@ pub const Connection = struct {
     }
 
     pub fn isClosed(self: *const Connection) bool {
-        return self.closed or self.client.isClosed();
+        return self.closed.load(.acquire) or self.client.isClosed();
     }
 
     /// Returns the next gateway payload. Reads are blocking; cancel by closing
@@ -186,7 +186,7 @@ pub const Connection = struct {
     /// bug before the WebSocket client can map it to a timeout. Blocking reads
     /// plus explicit close are correct on every platform.
     pub fn next(self: *Connection) !Message {
-        if (self.closed) return error.Closed;
+        if (self.closed.load(.acquire)) return error.Closed;
         while (true) {
             const raw = try self.client.read() orelse return error.UnexpectedTimeout;
             defer self.client.done(raw);
@@ -213,7 +213,7 @@ pub const Connection = struct {
                 .ping => try self.answerPing(raw.data),
                 .pong => {},
                 .close => {
-                    self.closed = true;
+                    self.closed.store(true, .release);
                     const code: ?u16 = if (raw.data.len >= 2)
                         (@as(u16, raw.data[0]) << 8) | @as(u16, raw.data[1])
                     else
@@ -238,7 +238,7 @@ pub const Connection = struct {
     /// place, so a private copy is used and then wiped. This payload may
     /// contain an Identify token.
     pub fn sendText(self: *Connection, payload: []const u8) !void {
-        if (self.closed) return error.Closed;
+        if (self.closed.load(.acquire)) return error.Closed;
         if (payload.len > self.max_message_bytes) return error.MessageTooLarge;
         const copy = try self.allocator.dupe(u8, payload);
         defer {
@@ -251,7 +251,7 @@ pub const Connection = struct {
     /// Sends one binary message. Voice gateways use binary frames for DAVE
     /// opcodes; the payload is copied and zeroed for the same reason as text.
     pub fn sendBinary(self: *Connection, payload: []const u8) !void {
-        if (self.closed) return error.Closed;
+        if (self.closed.load(.acquire)) return error.Closed;
         if (payload.len > self.max_message_bytes) return error.MessageTooLarge;
         const copy = try self.allocator.dupe(u8, payload);
         defer {
@@ -265,7 +265,7 @@ pub const Connection = struct {
     /// already be gone; callers that need certainty should inspect `isClosed`.
     pub fn close(self: *Connection, code: ?u16, reason: []const u8) void {
         self.client.close(.{ .code = code, .reason = reason }) catch {};
-        self.closed = true;
+        self.closed.store(true, .release);
     }
 
     fn answerPing(self: *Connection, data: []u8) !void {

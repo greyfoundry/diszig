@@ -41,6 +41,27 @@ pub const TextInputStyle = enum(u8) {
     paragraph = 2,
 };
 
+pub const ColorPicker = struct {
+    custom_id: []const u8,
+    default: ?u24 = null,
+    required: ?bool = null,
+    id: ?i64 = null,
+
+    pub fn validate(self: ColorPicker) Error!void {
+        try validateCustomId(self.custom_id);
+    }
+
+    pub fn writeJson(self: ColorPicker, writer: anytype) !void {
+        try self.validate();
+        try writer.writeAll("{\"type\":28,\"custom_id\":");
+        try std.json.Stringify.value(self.custom_id, .{}, writer);
+        try writeId(self.id, writer);
+        if (self.default) |color| try writer.print(",\"default\":{d}", .{color});
+        if (self.required) |required| try writeBool("required", required, writer);
+        try writer.writeAll("}");
+    }
+};
+
 pub const TextInput = struct {
     custom_id: []const u8,
     style: TextInputStyle = .short,
@@ -292,6 +313,7 @@ pub const Select = struct {
 
 /// Label children are modal-only; message layouts are not representable.
 pub const LabelChild = union(enum) {
+    color_picker: ColorPicker,
     text_input: TextInput,
     select: Select,
     file_upload: FileUpload,
@@ -301,6 +323,7 @@ pub const LabelChild = union(enum) {
 
     pub fn validate(self: LabelChild) Error!void {
         switch (self) {
+            .color_picker => |value| try value.validate(),
             .text_input => |value| try value.validate(),
             .select => |value| try value.validate(),
             .file_upload => |value| try value.validate(),
@@ -312,6 +335,7 @@ pub const LabelChild = union(enum) {
 
     pub fn customId(self: LabelChild) []const u8 {
         return switch (self) {
+            .color_picker => |value| value.custom_id,
             .text_input => |value| value.custom_id,
             .select => |value| value.customId(),
             .file_upload => |value| value.custom_id,
@@ -323,6 +347,7 @@ pub const LabelChild = union(enum) {
 
     pub fn componentType(self: LabelChild) u8 {
         return switch (self) {
+            .color_picker => 28,
             .text_input => 4,
             .select => |value| value.componentType(),
             .file_upload => 19,
@@ -334,6 +359,7 @@ pub const LabelChild = union(enum) {
 
     pub fn writeJson(self: LabelChild, writer: anytype) !void {
         switch (self) {
+            .color_picker => |value| try value.writeJson(writer),
             .text_input => |value| try value.writeJson(writer),
             .select => |value| try value.writeJson(writer),
             .file_upload => |value| try value.writeJson(writer),
@@ -408,12 +434,25 @@ pub const Modal = struct {
     }
 };
 
-/// One submitted value. JSON `value` is a string for text/radio and a boolean
-/// for checkboxes, so both forms are kept distinct from absence.
+/// Text/radio strings, checkbox booleans and color integers/null remain distinct
+/// from an absent submitted value.
 pub const Value = union(enum) {
     absent,
     text: []const u8,
     boolean: bool,
+    null,
+    color: u24,
+
+    pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !Value {
+        const raw = try std.json.innerParse(std.json.Value, allocator, source, options);
+        return switch (raw) {
+            .null => .null,
+            .string => |text| .{ .text = text },
+            .bool => |value| .{ .boolean = value },
+            .integer => |value| if (value >= 0 and value <= 0xFFFFFF) .{ .color = @intCast(value) } else error.UnexpectedToken,
+            else => error.UnexpectedToken,
+        };
+    }
 };
 
 /// One submitted component from a MODAL_SUBMIT payload. Exactly the fields the
@@ -424,9 +463,38 @@ pub const Incoming = struct {
     id: ?i64 = null,
     value: Value = .absent,
     values: ?[]const []const u8 = null,
+
+    /// Accepts a direct submitted component or the single Label wrapper.
+    pub fn jsonParse(allocator: std.mem.Allocator, source: anytype, options: std.json.ParseOptions) !Incoming {
+        const Leaf = struct {
+            type: u8,
+            custom_id: []const u8,
+            id: ?i64 = null,
+            value: Value = .absent,
+            values: ?[]const []const u8 = null,
+        };
+        const Wire = struct {
+            type: u8,
+            custom_id: ?[]const u8 = null,
+            id: ?i64 = null,
+            value: Value = .absent,
+            values: ?[]const []const u8 = null,
+            component: ?Leaf = null,
+        };
+        const wire = try std.json.innerParse(Wire, allocator, source, options);
+        const leaf: Leaf = if (wire.type == 18) wire.component orelse return error.MissingField else .{
+            .type = wire.type,
+            .custom_id = wire.custom_id orelse return error.MissingField,
+            .id = wire.id,
+            .value = wire.value,
+            .values = wire.values,
+        };
+        return .{ .component_type = leaf.type, .custom_id = leaf.custom_id, .id = leaf.id, .value = leaf.value, .values = leaf.values };
+    }
 };
 
 pub const Resolved = union(enum) {
+    color: ?u24,
     text: []const u8,
     selection: []const []const u8,
     uploads: []const []const u8,
@@ -441,9 +509,16 @@ pub const Submission = struct {
     /// Resolves one label against the submitted records. Unknown custom ids fail
     /// closed; required components must be present.
     pub fn resolve(self: Submission, child: LabelChild, known_attachments: []const u64) Error!Resolved {
+        try child.validate();
+        var matches: usize = 0;
+        for (self.components) |record| {
+            if (std.mem.eql(u8, record.custom_id, child.customId())) matches += 1;
+        }
+        if (matches > 1) return error.DuplicateOption;
         const incoming = self.find(child.customId()) orelse {
             if (isRequired(child)) return error.RequiredMissing;
             return switch (child) {
+                .color_picker => .{ .color = null },
                 .checkbox => error.RequiredMissing,
                 .radio_group => .{ .radio = null },
                 .text_input => .{ .text = "" },
@@ -453,6 +528,11 @@ pub const Submission = struct {
         if (incoming.component_type != child.componentType()) return error.UnknownCustomId;
 
         return switch (child) {
+            .color_picker => |picker| switch (incoming.value) {
+                .color => |color| .{ .color = color },
+                .null => if (picker.required orelse true) error.RequiredMissing else .{ .color = null },
+                else => error.MissingValue,
+            },
             .text_input => |input| try resolveText(input, incoming),
             .select => |select| try resolveSelect(select, incoming),
             .file_upload => |upload| try resolveUpload(upload, incoming, known_attachments),
@@ -472,6 +552,7 @@ pub const Submission = struct {
 
 fn isRequired(child: LabelChild) bool {
     return switch (child) {
+        .color_picker => |value| value.required orelse true,
         .text_input => |value| value.required orelse true,
         .select => |value| value.required orelse true,
         .file_upload => |value| value.required orelse true,
@@ -484,14 +565,14 @@ fn isRequired(child: LabelChild) bool {
 fn resolveCheckbox(incoming: Incoming) Error!bool {
     return switch (incoming.value) {
         .boolean => |value| value,
-        .text, .absent => error.MissingValue,
+        else => error.MissingValue,
     };
 }
 
 fn resolveText(input: TextInput, incoming: Incoming) Error!Resolved {
     const text = switch (incoming.value) {
         .text => |value| value,
-        .boolean, .absent => return error.MissingValue,
+        else => return error.MissingValue,
     };
     const min = input.min_length orelse 0;
     const max = input.max_length orelse 4000;
@@ -544,8 +625,8 @@ fn resolveUpload(upload: FileUpload, incoming: Incoming, known: []const u64) Err
 fn resolveRadio(group: RadioGroup, incoming: Incoming) Error!Resolved {
     const value: ?[]const u8 = switch (incoming.value) {
         .text => |selected| selected,
-        .boolean => return error.MissingValue,
         .absent => null,
+        else => return error.MissingValue,
     };
     if (value) |selected| {
         var found = false;
@@ -579,6 +660,40 @@ fn resolveCheckboxGroup(group: CheckboxGroup, incoming: Incoming) Error!Resolved
         if (!found) return error.UnknownOption;
     }
     return .{ .selection = values };
+}
+
+test "color picker distinguishes absent null black and white and parses labels" {
+    const picker = LabelChild{ .color_picker = .{ .custom_id = "color", .required = false } };
+    for ([_][]const u8{
+        "{\"type\":28,\"custom_id\":\"color\"}",
+        "{\"type\":28,\"custom_id\":\"color\",\"value\":null}",
+        "{\"type\":18,\"component\":{\"type\":28,\"custom_id\":\"color\",\"value\":0}}",
+        "{\"type\":28,\"custom_id\":\"color\",\"value\":16777215}",
+    }, 0..) |bytes, index| {
+        var parsed = try std.json.parseFromSlice(Incoming, std.testing.allocator, bytes, .{});
+        defer parsed.deinit();
+        const submission = Submission{ .custom_id = "form", .components = &.{parsed.value} };
+        if (index == 0) {
+            try std.testing.expect(parsed.value.value == .absent);
+            try std.testing.expectError(error.MissingValue, submission.resolve(picker, &.{}));
+        } else {
+            const result = try submission.resolve(picker, &.{});
+            try std.testing.expectEqual(([_]?u24{ null, null, 0, 0xFFFFFF })[index], result.color);
+        }
+    }
+    for ([_][]const u8{ "-1", "16777216", "1.5", "[]", "{}" }) |bad| {
+        try std.testing.expectError(error.UnexpectedToken, std.json.parseFromSlice(Value, std.testing.allocator, bad, .{}));
+    }
+    const required = LabelChild{ .color_picker = .{ .custom_id = "color" } };
+    const empty = [_]Incoming{.{ .component_type = 28, .custom_id = "color", .value = .null }};
+    try std.testing.expectError(error.RequiredMissing, (Submission{ .custom_id = "form", .components = &empty }).resolve(required, &.{}));
+    var buffer: [256]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try picker.writeJson(&writer);
+    try std.testing.expect(std.mem.indexOf(u8, writer.buffered(), "default") == null);
+    writer.end = 0;
+    try (ColorPicker{ .custom_id = "color", .default = 0 }).writeJson(&writer);
+    try std.testing.expect(std.mem.indexOf(u8, writer.buffered(), "\"default\":0") != null);
 }
 
 fn hasOption(options: []const legacy.SelectOption, value: []const u8) bool {

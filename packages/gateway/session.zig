@@ -1,12 +1,10 @@
 //! Gateway session control: Hello, Identify/Resume payloads, recovery state,
 //! envelope parsing and heartbeat driving.
 //!
-//! This is not a complete Gateway client. The recovery policy and payloads are
-//! implemented, but the automatic reconnect loop and typed dispatch are later
-//! packages. The session owns one transport and one heartbeat deadline. Its I/O
-//! loop must call `next` from a single owner; user handlers belong on worker
-//! capacity (GW-04) and must never run on this path. The optional heartbeat
-//! thread only writes heartbeats.
+//! A session owns one transport and one heartbeat deadline. One I/O owner calls
+//! `next`; application handlers belong on separate worker capacity. The optional
+//! heartbeat thread only drives heartbeats. Reconnect scheduling belongs to the
+//! caller or the client facade's managed loop.
 
 const std = @import("std");
 const protocol = @import("protocol");

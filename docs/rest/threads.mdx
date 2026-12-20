@@ -27,5 +27,8 @@ These routes create threads from a message or a channel, manage thread membershi
 - Archived thread lists accept `before` and `limit`, where `before` is an archive timestamp string rather than a snowflake.
 - Thread search accepts `name`, `slop`, `min_id`, `max_id`, `tag`, `tag_setting`, `archived`, `sort_by`, `sort_order`, `limit`, and `offset`.
 - `@me` targets the bot in the member routes.
+- Membership operations can be used on archived threads subject to Discord's
+  permissions and endpoint rules. These wrappers do not reject an archived
+  thread locally or send an implicit unarchive request.
 
 See the [REST guide](/guides/rest) for pagination and error handling.

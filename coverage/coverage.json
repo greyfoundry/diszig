@@ -4260,6 +4260,87 @@
       ],
       "source": "https://github.com/discord/discord-api-docs/blob/5a61ef8ebaf5e5702d3dc80e052d57001229ab1b/developers/resources/channel.mdx",
       "live_verified": false
+    },
+    {
+      "id": "components.december",
+      "kind": "capability",
+      "status": "implemented",
+      "typed": true,
+      "raw": false,
+      "symbols": [
+        "packages/protocol/models/components.zig",
+        "packages/builders/components/v2.zig",
+        "packages/builders/components/modal.zig"
+      ],
+      "tests": [
+        "packages/builders/components/v2.zig",
+        "packages/builders/components/modal.zig",
+        "packages/builders/message.zig"
+      ],
+      "docs": [
+        "docs/builders.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/f97af6638fef6c6a9bf372c22ac8a1bde754b37b/developers/components/reference.mdx",
+      "live_verified": false,
+      "reason": "Offline regressions are part of hosted CI; live Discord behavior is not claimed."
+    },
+    {
+      "id": "gateway.managed-reconnect",
+      "kind": "capability",
+      "status": "implemented",
+      "typed": true,
+      "raw": false,
+      "symbols": [
+        "packages/client/client.zig"
+      ],
+      "tests": [
+        "packages/client/client.zig"
+      ],
+      "docs": [
+        "docs/gateway.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/f97af6638fef6c6a9bf372c22ac8a1bde754b37b/developers/events/gateway.mdx",
+      "live_verified": false,
+      "reason": "Offline regressions are part of hosted CI; live Discord behavior is not claimed."
+    },
+    {
+      "id": "gateway.poll-result-theme",
+      "kind": "capability",
+      "status": "implemented",
+      "typed": true,
+      "raw": false,
+      "symbols": [
+        "packages/protocol/events/messages.zig"
+      ],
+      "tests": [
+        "packages/protocol/events/messages.zig"
+      ],
+      "docs": [
+        "docs/gateway.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/f97af6638fef6c6a9bf372c22ac8a1bde754b37b/developers/resources/message.mdx",
+      "live_verified": false,
+      "reason": "Offline regressions are part of hosted CI; live Discord behavior is not claimed."
+    },
+    {
+      "id": "cdn.avif",
+      "kind": "capability",
+      "status": "implemented",
+      "typed": true,
+      "raw": false,
+      "symbols": [
+        "packages/protocol/cdn.zig",
+        "packages/rest/cdn.zig"
+      ],
+      "tests": [
+        "packages/rest/cdn.zig"
+      ],
+      "docs": [
+        "docs/guides/rest.mdx"
+      ],
+      "source": "https://github.com/discord/discord-api-docs/blob/f97af6638fef6c6a9bf372c22ac8a1bde754b37b/developers/reference.mdx",
+      "live_verified": false,
+      "reason": "Offline regressions are part of hosted CI; live Discord behavior is not claimed."
     }
   ]
 }

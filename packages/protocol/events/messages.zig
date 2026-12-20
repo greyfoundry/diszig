@@ -33,6 +33,7 @@ pub const MessageType = enum(u8) {
     stage_speaker = 29,
     stage_topic = 30,
     guild_application_premium_subscription = 31,
+    poll_result = 46,
 };
 
 pub const Attachment = struct {
@@ -72,6 +73,7 @@ pub const Message = struct {
     webhook_id: ?Snowflake = null,
     /// User who triggered the message when not the author, e.g. bot join.
     actor: ?shared.User = null,
+    shared_client_theme: ?@import("../models/messages.zig").SharedClientThemeResponse = null,
     type: ?json.InboundEnum(MessageType) = null,
     flags: ?u64 = null,
     message_reference: ?std.json.Value = null,
@@ -97,6 +99,26 @@ pub const MessageDeleteBulk = struct {
     channel_id: Snowflake,
     guild_id: ?Snowflake = null,
 };
+
+test "poll result message retains original poll reference and guild" {
+    var parsed = try std.json.parseFromSlice(Message, std.testing.allocator,
+        \\{"id":"1","type":46,"message_reference":{"message_id":"2","channel_id":"3","guild_id":"4"}}
+    , .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+    try std.testing.expectEqual(MessageType.poll_result, parsed.value.type.?.known().?);
+    try std.testing.expectEqualStrings("4", parsed.value.message_reference.?.object.get("guild_id").?.string);
+}
+
+test "shared client theme retains unknown base theme" {
+    var parsed = try std.json.parseFromSlice(Message, std.testing.allocator,
+        \\{"id":"1","shared_client_theme":{"colors":["#123456"],"gradient_angle":90,"base_mix":50,"base_theme":99}}
+    , .{ .ignore_unknown_fields = true });
+    defer parsed.deinit();
+    const theme = parsed.value.shared_client_theme.?;
+    try std.testing.expectEqualStrings("#123456", theme.colors[0]);
+    try std.testing.expectEqual(@as(i64, 90), theme.gradient_angle);
+    try std.testing.expect(theme.base_theme.get().?.known() == null);
+}
 
 test "message create keeps author, content and attachments" {
     var parsed = try std.json.parseFromSlice(Message, std.testing.allocator,

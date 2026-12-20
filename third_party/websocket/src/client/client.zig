@@ -405,12 +405,35 @@ pub const Client = struct {
             try self._read_lock.lock(self.io);
             defer self._read_lock.unlock(self.io);
             if (self.isClosed()) return error.Closed;
-            break :result self.readLocked();
+            break :result if (@import("builtin").os.tag == .windows) self.readCancelable() else self.readLocked();
         };
         return result catch |err| {
             if (err != error.Canceled) self.close(.{ .code = 1002 }) catch {};
             return err;
         };
+    }
+
+    fn readCancelable(self: *Client) !?proto.Message {
+        const Read = struct {
+            fn run(client: *Client, completion_event: *Io.Event) !?proto.Message {
+                defer completion_event.set(client.io);
+                return client.readLocked();
+            }
+        };
+        var completion_event: Io.Event = .unset;
+        var future = try self.io.concurrent(Read.run, .{ self, &completion_event });
+        defer _ = future.cancel(self.io) catch null;
+        while (!completion_event.isSet()) {
+            if (self.isClosed()) return error.Closed;
+            completion_event.waitTimeout(self.io, .{ .duration = .{
+                .raw = .fromMilliseconds(20),
+                .clock = .awake,
+            } }) catch |err| switch (err) {
+                error.Timeout => {},
+                else => return err,
+            };
+        }
+        return future.await(self.io);
     }
 
     fn readLocked(self: *Client) !?proto.Message {
@@ -618,12 +641,14 @@ pub const Stream = struct {
     }
 
     fn shutdownSocket(self: *Stream) void {
-        if (!@atomicLoad(bool, &self.socket_closed, .acquire)) self.stream.shutdown(self.io, .both) catch {};
+        if (@atomicLoad(bool, &self.socket_closed, .acquire)) return;
+        // Windows reads cancel/join through their owned Io future before close.
+        if (@import("builtin").os.tag != .windows) self.stream.shutdown(self.io, .both) catch {};
     }
 
     fn abort(self: *Stream) void {
         if (!@atomicRmw(bool, &self.socket_closed, .Xchg, true, .acq_rel)) {
-            self.stream.shutdown(self.io, .both) catch {};
+            if (@import("builtin").os.tag != .windows) self.stream.shutdown(self.io, .both) catch {};
             self.stream.close(self.io);
         }
     }

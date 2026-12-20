@@ -90,6 +90,19 @@ pub fn writeDefaultAvatar(writer: *std.Io.Writer, index: u8) Error!void {
     writer.print("{d}.png", .{index}) catch return error.WriteFailed;
 }
 
+test "AVIF works for emoji guild icons and animated user avatars" {
+    var buffer: [256]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try writeCustomEmoji(&writer, Snowflake.fromU64(1), .avif, .s128);
+    try std.testing.expectEqualStrings("https://cdn.discordapp.com/emojis/1.avif?size=128", writer.buffered());
+    writer = std.Io.Writer.fixed(&buffer);
+    try writeGuildIcon(&writer, Snowflake.fromU64(2), "0123456789abcdef0123456789abcdef", .avif, null);
+    try std.testing.expect(std.mem.endsWith(u8, writer.buffered(), ".avif"));
+    writer = std.Io.Writer.fixed(&buffer);
+    try writeUserAvatar(&writer, Snowflake.fromU64(3), "a_0123456789abcdef0123456789abcdef", .avif, null);
+    try std.testing.expect(std.mem.endsWith(u8, writer.buffered(), ".avif"));
+}
+
 test "documented CDN URLs are built with validated hashes" {
     const guild = Snowflake.fromU64(81384788765712384);
     const user = Snowflake.fromU64(175928847299117063);
