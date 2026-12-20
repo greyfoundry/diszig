@@ -121,11 +121,11 @@ handler does delay message reads and heartbeat acknowledgement processing.
 - or recovery policy decides a new connection is required
   (`error.ReconnectRequired`).
 
-Diszig implements heartbeat, Identify, Resume and close-code classification,
-but it does not reconnect automatically. Call `deinit`, create a new client and
-connect again when policy allows. Fatal close codes and exhausted identify or
-resume budgets are not retryable. See [Gateway transport](/gateway) for the full
-policy.
+`Client.run` keeps recovery caller-managed. For bounded automatic reconnect,
+call `runManaged(allocator, .{})` after initialization instead. Fatal close codes
+and exhausted Identify or resume budgets stop recovery. Applications sharing a
+token must coordinate Identify grants. See [Gateway transport](/gateway) for
+the full policy and cancellation limits.
 
 ## Shutdown
 

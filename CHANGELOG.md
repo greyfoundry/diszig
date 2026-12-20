@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-20
+
+First stable source release. Zig 0.17.1 and Discord REST/Gateway v10 remain the
+supported baseline; optional voice and media retain their documented limits.
+
 - Added overflow menus and menu actions, mixed action rows, collapsibles,
   thumbnail sizing and modal color pickers, with whole-message component and
   identifier validation.

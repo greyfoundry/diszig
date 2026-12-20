@@ -7,6 +7,8 @@ dependency. No repository-relative imports are available to the consumer.
 from __future__ import annotations
 
 import functools
+import argparse
+import hashlib
 import http.server
 import pathlib
 import re
@@ -24,7 +26,7 @@ if ZIG is None:
     raise SystemExit("FAIL: zig executable not found on PATH")
 
 sys.path.insert(0, str(ROOT / "tools"))
-from check_package import collect_from_paths, read_paths  # noqa: E402
+from check_package import collect_from_paths, read_paths, check_archive  # noqa: E402
 
 
 def make_archive(dest: pathlib.Path) -> pathlib.Path:
@@ -46,9 +48,21 @@ def serve(directory: pathlib.Path):
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--archive', type=pathlib.Path, help='Validate these exact release archive bytes')
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(tmp)
-        archive = make_archive(work)
+        if args.archive:
+            errors, _ = check_archive(args.archive)
+            if errors:
+                print('FAIL:', errors)
+                return 1
+            archive = work / 'diszig.tar.gz'
+            shutil.copyfile(args.archive, archive)
+            print('release archive sha256:', hashlib.sha256(archive.read_bytes()).hexdigest())
+        else:
+            archive = make_archive(work)
         server, port, thread = serve(work)
         try:
             url = f"http://127.0.0.1:{port}/{archive.name}"

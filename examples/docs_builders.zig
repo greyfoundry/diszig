@@ -25,5 +25,36 @@ pub fn buildMessage() !void {
 }
 
 pub fn main() void {
+    std.mem.doNotOptimizeAway(&buildMessage);
+    std.mem.doNotOptimizeAway(&buildComponents);
     std.debug.print("builder example compiles\n", .{});
+}
+
+pub fn buildComponents() !void {
+    const builders = diszig.builders;
+    const menu = builders.legacy.OverflowMenu{ .groups = &.{.{ .components = &.{
+        .{ .label = "Details", .custom_id = "details" },
+        .{ .label = "Documentation", .style = .link, .url = "https://docs.discord.com" },
+    } }} };
+    const message = builders.Message{
+        .flags = builders.v2.is_components_v2,
+        .components = &.{.{ .collapsible = .{ .items = &.{.{
+            .label = "Actions",
+            .components = &.{.{ .action_row = .{ .mixed = &.{.{ .overflow_menu = menu }} } }},
+        }} } }},
+    };
+    var buffer: [2048]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try message.writeJson(&writer);
+    const modal = builders.modal.Modal{
+        .custom_id = "theme",
+        .title = "Theme",
+        .components = &.{.{ .label = "Accent", .component = .{ .color_picker = .{
+            .custom_id = "accent",
+            .default = 0x5865F2,
+            .required = false,
+        } } }},
+    };
+    writer = std.Io.Writer.fixed(&buffer);
+    try modal.writeJson(&writer);
 }

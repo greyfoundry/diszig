@@ -3,11 +3,12 @@ title: 'Support and maturity'
 description: 'What Diszig supports today, what is partial and what is not available.'
 ---
 
-Diszig is pre-release. The current version is `0.1.0-beta.1`, tagged with a
-GitHub release archive and SHA-256 checksum. There is no package-registry
-release and no production support commitment.
+Diszig `0.1.0` is the first stable version, distributed as a source archive and
+SHA-256 checksum through GitHub releases. It targets Zig 0.17.1 and Discord v10.
+Stable versioning does not make every optional integration complete or expand
+the tested platform set.
 
-Use the checkout or release archive for evaluation and early projects. Read
+Use the checkout or release archive. Read
 [Compatibility](/compatibility) before choosing a platform.
 
 ## Availability
@@ -16,7 +17,7 @@ Use the checkout or release archive for evaluation and early projects. Read
 | --- | --- |
 | Protocol models | **Available.** Snowflakes, timestamps, permissions, intents, JSON bounds and typed wire models |
 | REST | **Available.** Bot and bearer auth, learned rate-limit admission, retries, multipart uploads, pagination, audit reasons, CDN helpers and v10 route wrappers |
-| Gateway | **Available with caller-owned reconnect.** Framing, zlib-stream compression, Identify/Resume, heartbeat, close classification, bounded dispatch and typed events |
+| Gateway | **Available.** Framing, zlib-stream compression, Identify/Resume, heartbeat, manual or opt-in managed recovery, bounded dispatch and typed events |
 | Client facade | **Available.** REST-only or Gateway mode, resource cache, fetch/mutation helpers and listeners |
 | Commands and interactions | **Available, with gaps.** Command builders, sync preview, signed HTTP verification, lifecycle and argument accessors |
 | Message builders | **Available.** Content, embeds, allowed mentions, attachments, legacy components, Components V2 and modals |
@@ -39,9 +40,9 @@ platform support promise.
 
 ## Known gaps
 
-- **Gateway reconnect loop.** Diszig classifies closes and returns a recovery
-  decision. It does not reconnect automatically; your application owns the
-  delay, retry and stop policy.
+- **Gateway cancellation.** Managed reconnect cancels backoff promptly, but a
+  blocked socket read must return before a stop request is observed. Applications
+  sharing a token must coordinate Identify budgets.
 - **Voice.** Receive/decrypt, move/rejoin, non-zero media paths and non-Windows
   packaging are not verified. The default build links no voice library.
 - **Media.** Queue and player state are implemented, but media download, audio

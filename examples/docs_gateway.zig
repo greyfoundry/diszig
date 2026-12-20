@@ -17,4 +17,11 @@ pub fn connectSnippet(allocator: std.mem.Allocator, io: std.Io) !void {
     defer connection.deinit();
 }
 
-pub fn main() void {}
+pub fn managedRecovery(client: *diszig.client.Client, allocator: std.mem.Allocator) !void {
+    try client.runManaged(allocator, .{ .max_attempts = 8, .base_ms = 1000, .max_ms = 60_000 });
+}
+
+pub fn main() void {
+    std.mem.doNotOptimizeAway(&connectSnippet);
+    std.mem.doNotOptimizeAway(&managedRecovery);
+}

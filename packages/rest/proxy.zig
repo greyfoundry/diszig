@@ -37,7 +37,7 @@ const client_mod = @import("client.zig");
 const audit = @import("audit.zig");
 const limiter = @import("limiter.zig");
 
-pub const version = "0.1.0-beta.1";
+pub const version = "0.1.0";
 
 /// Absolute hard ceilings. `Options` may lower these per handler but may never
 /// raise them, keeping stack and memory use predictable at untrusted boundaries.

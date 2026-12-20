@@ -464,6 +464,7 @@ pub fn validateComponents(components: []const TopLevel) ValidationError!void {
 
 const ComponentBudget = struct {
     count: usize = 0,
+    text_bytes: usize = 0,
     ids: [40]?i64 = @splat(null),
     custom_ids: [40]?[]const u8 = @splat(null),
 
@@ -499,6 +500,10 @@ const ComponentBudget = struct {
                 inline else => |value| try self.visit(value),
             }
         } else {
+            if (T == TextDisplay) {
+                self.text_bytes +|= component.content.len;
+                if (self.text_bytes > 4000) return error.ContentTooLong;
+            }
             if (T != Collapsible.Item and T != legacy.OverflowMenu.Group) {
                 try self.add(if (@hasField(T, "id")) component.id else null, if (@hasField(T, "custom_id")) component.custom_id else null);
             }
@@ -540,6 +545,15 @@ test "collapsible groups are not components and descendants have a forty compone
     var writer = std.Io.Writer.fixed(&buffer);
     try collapsible.writeJson(&writer);
     try std.testing.expect(std.mem.indexOf(u8, writer.buffered(), "\"type\":24") != null);
+}
+
+test "text display budget includes all nested text" {
+    const text: [2001]u8 = @splat('a');
+    const components = [_]TopLevel{
+        .{ .text = .{ .content = text[0..2000] } },
+        .{ .container = .{ .components = &.{.{ .text = .{ .content = &text } }} } },
+    };
+    try std.testing.expectError(error.ContentTooLong, validateComponents(&components));
 }
 
 test "overflow mixed rows and accessories validate identifiers and descendant counts" {

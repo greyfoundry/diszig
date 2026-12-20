@@ -214,6 +214,14 @@ opcode, retry delay and metadata such as guild id and nonce. This is not an HTTP
 
 ## What is not automatic
 
-Diszig does not reconnect for you, load all members, cache every event or run a
-worker pool by default. It gives you the transport, recovery decision, typed
-events and bounded queue; your application owns the loop and the policy.
+The low-level session leaves reconnect policy to its caller. The client facade
+offers the explicit managed mode described above. Neither mode loads all members
+or caches every event; applications control subscriptions and cache capacity.
+
+## Managed recovery example
+
+```zig
+pub fn managedRecovery(client: *diszig.client.Client, allocator: std.mem.Allocator) !void {
+    try client.runManaged(allocator, .{ .max_attempts = 8, .base_ms = 1000, .max_ms = 60_000 });
+}
+```

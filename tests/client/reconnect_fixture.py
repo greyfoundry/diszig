@@ -51,6 +51,8 @@ def run_case(exe, mode):
                     first.sendall(frame(8, struct.pack('!H', 4014)))
                 elif mode in ('reidentify', 'deny'):
                     first.sendall(frame(1, b'{"op":9,"d":false}'))
+                elif mode == 'resumable-invalid':
+                    first.sendall(frame(1, b'{"op":9,"d":true}'))
                 elif mode == 'zombie':
                     # Force an immediate heartbeat; deliberately do not acknowledge it.
                     first.sendall(frame(1, b'{"op":1}'))
@@ -60,7 +62,9 @@ def run_case(exe, mode):
                             break
                 else:
                     first.sendall(frame(1, b'{"op":7}'))
-                if mode in ('resume', 'reidentify', 'deny', 'zombie'):
+                if mode == 'connect-fail':
+                    listener.close()
+                if mode in ('resume', 'reidentify', 'deny', 'zombie', 'resumable-invalid'):
                     with accept(listener) as second:
                         if mode != 'deny':
                             auth = authentication(second)
@@ -71,7 +75,7 @@ def run_case(exe, mode):
                                 assert time.monotonic() - started >= 4.8, 'Identify spacing not enforced'
                             second.sendall(frame(8, struct.pack('!H', 1000)))
             out, err = process.communicate(timeout=15)
-            expected = {'fatal': 'FatalGatewayClose', 'deny': 'IdentifyDenied', 'exhausted': 'RecoveryExhausted'}.get(mode, 'stopped')
+            expected = {'fatal': 'FatalGatewayClose', 'deny': 'IdentifyDenied', 'exhausted': 'RecoveryExhausted', 'connect-fail': 'RecoveryExhausted'}.get(mode, 'stopped')
             assert process.returncode == 0 and f'outcome={expected}' in out, (mode, out, err)
             count = 2 if mode in ('reidentify', 'deny') else 1
             assert f'identifies={count}' in out, (mode, out)
@@ -85,5 +89,5 @@ def run_case(exe, mode):
 
 
 if __name__ == '__main__':
-    for case in ('resume', 'reidentify', 'fatal', 'deny', 'cancel', 'exhausted', 'zombie'):
+    for case in ('resume', 'reidentify', 'fatal', 'deny', 'cancel', 'exhausted', 'zombie', 'resumable-invalid', 'connect-fail'):
         run_case(sys.argv[1], case)

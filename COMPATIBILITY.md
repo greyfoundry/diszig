@@ -5,6 +5,10 @@ until they are tested and recorded. The compiler pin is checked by
 `python tools/check_compiler.py`; `--advisory` reports a candidate without
 expanding support.
 
+The hosted advisory check evaluates pinned Zig
+`0.18.0-dev.1873+bcde4971f` separately. It currently fails at the changed
+`std.Build.addTranslateC` API; no 0.18 support or migration is claimed.
+
 ## Platforms
 
 | Target | Status |

@@ -5,7 +5,7 @@ description: 'Supported compiler, platforms, Discord API versions and optional d
 
 ## Compiler
 
-Diszig targets **Zig 0.17.1**. Earlier and later compilers are not tested, and
+Diszig targets **Zig 0.17.1**. Earlier and later compilers are unsupported, and
 the build may use standard-library APIs that change between Zig releases.
 
 Diszig and Zig have independent version numbers. Future Zig upgrades are a
@@ -21,7 +21,7 @@ compiler.
 | Windows x86-64 (CI) | Tested in hosted CI |
 | macOS x86-64/ARM64 | Compile-only checks; not run |
 | Linux ARM64 | Compile-only checks; not run |
-| Windows ARM64 | Not verified |
+| Windows ARM64 | Compile-only checks; not run |
 
 Compile-only checks cover the protocol and REST modules. A successful
 cross-compile is not runtime support.

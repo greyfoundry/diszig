@@ -20,16 +20,22 @@ The API follows Zig ownership rules: you pass an allocator and `std.Io`, you
 choose when network work starts, and returned values tell you whether they are
 borrowed or owned.
 
-> **Pre-release `0.1.0-beta.1`.** A tag and GitHub release archive exist, but
-> there is no package-registry entry and no production support commitment. Voice
-> is optional and partly verified. Read
+> **Diszig `0.1.0`.** Source archives and checksums are distributed through
+> [GitHub releases](https://github.com/greyfoundry/diszig/releases). Zig 0.17.1
+> is required. Voice is optional and partly verified. Read
 > [Support and maturity](docs/status.mdx) before
 > depending on a feature.
 
 ## Install
 
-Diszig requires Zig **0.17.1**. While the package is in beta, add the checkout as
-a path dependency:
+Diszig requires Zig **0.17.1**. Fetch the release with its verified Zig package
+hash written automatically to your manifest:
+
+```bash
+zig fetch --save=diszig https://github.com/greyfoundry/diszig/releases/download/v0.1.0/diszig-0.1.0.tar.gz
+```
+
+For local development, add the checkout as a path dependency:
 
 ```zon
 .dependencies = .{

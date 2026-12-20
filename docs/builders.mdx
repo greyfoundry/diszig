@@ -133,9 +133,10 @@ nest inside containers.
 V2 requires the `1 << 15` (`IS_COMPONENTS_V2`) flag. Sending V2 with
 `content`, embeds, stickers or polls returns `error.ForbiddenLegacyContent` rather
 than silently stripping fields, and a message that already has the flag cannot be
-reverted to legacy (`error.ImmutableV2`). Text Display enforces 4000 characters
-per component here; the combined message limit is checked when components are
-attached to a message. Modal-only component layouts are covered by
+reverted to legacy (`error.ImmutableV2`). Text Display enforces 4000 bytes per
+component and across the complete message (a conservative bound for Unicode
+text). The combined limit is checked when components are attached to a message.
+Modal-only component layouts are covered by
 `builders.modal` below.
 
 
@@ -197,3 +198,36 @@ must exist in the caller-supplied attachment set. Missing required values,
 unknown radio/select options, undeclared custom ids and foreign attachments fail
 closed; a submitted `false` checkbox stays distinct from an absent one.
 
+
+## Component example
+
+```zig
+pub fn buildComponents() !void {
+    const builders = diszig.builders;
+    const menu = builders.legacy.OverflowMenu{ .groups = &.{.{ .components = &.{
+        .{ .label = "Details", .custom_id = "details" },
+        .{ .label = "Documentation", .style = .link, .url = "https://docs.discord.com" },
+    } }} };
+    const message = builders.Message{
+        .flags = builders.v2.is_components_v2,
+        .components = &.{.{ .collapsible = .{ .items = &.{.{
+            .label = "Actions",
+            .components = &.{.{ .action_row = .{ .mixed = &.{.{ .overflow_menu = menu }} } }},
+        }} } }},
+    };
+    var buffer: [2048]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try message.writeJson(&writer);
+    const modal = builders.modal.Modal{
+        .custom_id = "theme",
+        .title = "Theme",
+        .components = &.{.{ .label = "Accent", .component = .{ .color_picker = .{
+            .custom_id = "accent",
+            .default = 0x5865F2,
+            .required = false,
+        } } }},
+    };
+    writer = std.Io.Writer.fixed(&buffer);
+    try modal.writeJson(&writer);
+}
+```
