@@ -764,6 +764,27 @@ pub const ColorPickerComponentForModalRequest = struct {
     id: ?i64 = null,
     required: ?bool = null,
     default: ?u24 = null,
+
+    pub fn jsonStringify(self: @This(), writer: anytype) !void {
+        try writer.beginObject();
+        try writer.objectField("type");
+        try writer.write(self.type);
+        try writer.objectField("custom_id");
+        try writer.write(self.custom_id);
+        if (self.id) |id| {
+            try writer.objectField("id");
+            try writer.write(id);
+        }
+        if (self.required) |required| {
+            try writer.objectField("required");
+            try writer.write(required);
+        }
+        if (self.default) |color| {
+            try writer.objectField("default");
+            try writer.write(color);
+        }
+        try writer.endObject();
+    }
 };
 pub const ColorPickerComponentResponse = struct {
     type: InboundMessageComponentTypes,
@@ -801,4 +822,14 @@ test "new inbound component types and thumbnail sizes retain future values" {
     defer allocator.free(component_type);
     try std.testing.expectEqualStrings("28", component_type);
     try std.testing.expectEqual(@as(?ThumbnailSize, null), std.enums.fromInt(ThumbnailSize, 99));
+}
+
+test "color picker request omits an unspecified default with normal stringify options" {
+    const allocator = std.testing.allocator;
+    const absent = try std.json.Stringify.valueAlloc(allocator, ColorPickerComponentForModalRequest{ .custom_id = "color" }, .{});
+    defer allocator.free(absent);
+    try std.testing.expectEqualStrings("{\"type\":28,\"custom_id\":\"color\"}", absent);
+    const black = try std.json.Stringify.valueAlloc(allocator, ColorPickerComponentForModalRequest{ .custom_id = "color", .default = 0, .required = false }, .{});
+    defer allocator.free(black);
+    try std.testing.expectEqualStrings("{\"type\":28,\"custom_id\":\"color\",\"required\":false,\"default\":0}", black);
 }

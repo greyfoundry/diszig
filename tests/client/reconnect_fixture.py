@@ -74,6 +74,14 @@ def run_case(exe, mode):
                             if mode == 'reidentify':
                                 assert time.monotonic() - started >= 4.8, 'Identify spacing not enforced'
                             second.sendall(frame(8, struct.pack('!H', 1000)))
+                        else:
+                            # A refused grant must prevent Identify from reaching the wire.
+                            try:
+                                opcode, data = read_frame(second)
+                            except ConnectionError:
+                                pass
+                            else:
+                                assert opcode == 8, ('Identify sent after denied grant', opcode, data)
             out, err = process.communicate(timeout=15)
             expected = {'fatal': 'FatalGatewayClose', 'deny': 'IdentifyDenied', 'exhausted': 'RecoveryExhausted', 'connect-fail': 'RecoveryExhausted'}.get(mode, 'stopped')
             assert process.returncode == 0 and f'outcome={expected}' in out, (mode, out, err)
