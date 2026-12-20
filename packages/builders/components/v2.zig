@@ -431,6 +431,7 @@ pub const TopLevel = union(enum) {
     }
 
     pub fn writeJson(self: TopLevel, writer: anytype) !void {
+        try self.validate();
         switch (self) {
             .action_row => |row| try row.writeJson(writer),
             .text => |text| try text.writeJson(writer),

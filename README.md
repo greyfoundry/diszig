@@ -1,9 +1,9 @@
 # Diszig
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/readme-banner-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/readme-banner-light.png">
-  <img alt="Diszig - native Zig library for Discord" src="docs/assets/brand/readme-banner-light.png" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/greyfoundry/diszig/v0.1.0/docs/assets/brand/readme-banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/greyfoundry/diszig/v0.1.0/docs/assets/brand/readme-banner-light.png">
+  <img alt="Diszig - native Zig library for Discord" src="https://raw.githubusercontent.com/greyfoundry/diszig/v0.1.0/docs/assets/brand/readme-banner-light.png" width="100%">
 </picture>
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
@@ -23,7 +23,7 @@ borrowed or owned.
 > **Diszig `0.1.0`.** Source archives and checksums are distributed through
 > [GitHub releases](https://github.com/greyfoundry/diszig/releases). Zig 0.17.1
 > is required. Voice is optional and partly verified. Read
-> [Support and maturity](docs/status.mdx) before
+> [Support and maturity](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/status.mdx) before
 > depending on a feature.
 
 ## Install
@@ -49,8 +49,8 @@ Then import the root module:
 const diszig = @import("diszig");
 ```
 
-See [Installation](docs/installation.mdx) and
-[Quickstart](docs/quickstart.mdx) for complete
+See [Installation](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/installation.mdx) and
+[Quickstart](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/quickstart.mdx) for complete
 programs.
 
 ## What is included
@@ -75,12 +75,12 @@ programs.
 
 The full documentation lives in `docs/`. Start with:
 
-- [Installation](docs/installation.mdx)
-- [Quickstart](docs/quickstart.mdx)
-- [First bot](docs/guides/first-bot.mdx)
-- [REST guide](docs/guides/rest.mdx)
-- [API overview](docs/api.mdx)
-- [Examples](docs/examples.mdx)
+- [Installation](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/installation.mdx)
+- [Quickstart](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/quickstart.mdx)
+- [First bot](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/guides/first-bot.mdx)
+- [REST guide](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/guides/rest.mdx)
+- [API overview](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/api.mdx)
+- [Examples](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/examples.mdx)
 
 ## Development
 
@@ -117,7 +117,7 @@ tools/                     Maintenance checks
 
 Platform status: Windows 11 x86-64 is tested natively; Ubuntu and Windows x86-64
 run in CI. Other targets are compile-only unless
-[Compatibility](docs/compatibility.mdx) says
+[Compatibility](https://github.com/greyfoundry/diszig/blob/v0.1.0/docs/compatibility.mdx) says
 otherwise.
 
 ## Contributing

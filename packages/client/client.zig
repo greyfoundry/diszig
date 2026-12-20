@@ -562,7 +562,7 @@ pub const Client = struct {
             }) catch |err| {
                 self.allocator.destroy(next);
                 switch (err) {
-                    error.ConnectionRefused, error.NetworkUnreachable, error.ConnectionResetByPeer, error.Closed, error.Timeout, error.ConnectionTimedOut, error.UnexpectedTimeout, error.ConnectionAborted, error.HostLacksNetworkAddresses => continue,
+                    error.ConnectionRefused, error.NetworkUnreachable, error.ConnectionResetByPeer, error.Closed, error.Timeout, error.ConnectionTimedOut, error.UnexpectedTimeout, error.HelloTimeout, error.ConnectionAborted, error.HostLacksNetworkAddresses => continue,
                     else => return err,
                 }
             };

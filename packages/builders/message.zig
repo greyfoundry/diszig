@@ -382,6 +382,8 @@ test "complete V2 message enforces flag fields and descendant identifiers" {
     try std.testing.expectError(error.ForbiddenLegacyContent, (Message{ .flags = v2.is_components_v2, .content = .null }).validate());
     try std.testing.expectError(error.ForbiddenLegacyContent, (Message{ .flags = v2.is_components_v2, .content = .{ .value = "legacy" } }).validate());
     try std.testing.expectError(error.InvalidPlacement, v2.validateComponents(&.{.{ .thumbnail = .{ .media = .{ .url = "https://example.com/a.png" } } }}));
+    writer = std.Io.Writer.fixed(&buffer);
+    try std.testing.expectError(error.InvalidPlacement, (v2.TopLevel{ .thumbnail = .{ .media = .{ .url = "https://example.com/a.png" } } }).writeJson(&writer));
 }
 
 test "mention parsing and serialization" {
