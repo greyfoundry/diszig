@@ -1,6 +1,37 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "timezone": "Europe/London",
+  "enabledManagers": ["github-actions"],
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 2,
+  "prHourlyLimit": 1,
+  "rebaseWhen": "behind-base-branch",
+  "automerge": false,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "ignoreTests": false,
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "separateMajorMinor": true,
+  "packageRules": [
+    {
+      "description": "Batch compatible CI action updates; Renovate waits for all checks and an up-to-date branch.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "GitHub Actions non-major updates",
+      "automerge": true
+    },
+    {
+      "description": "SHA refreshes are not classified as semantic minor or patch releases; review them explicitly.",
+      "matchUpdateTypes": ["digest", "pin", "pinDigest", "replacement", "rollback"],
+      "automerge": false
+    },
+    {
+      "description": "Major action upgrades require a maintainer decision.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+      "automerge": false
+    }
   ]
 }

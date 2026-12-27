@@ -29,9 +29,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          archive=zig-x86_64-linux-0.18.0-dev.1873+bcde4971f.tar.xz
+          cd "$RUNNER_TEMP"
+          archive=zig-x86_64-linux-0.18.0-dev.2031+82a9aa7f7.tar.xz
           curl -fsSLo "$archive" "https://ziglang.org/builds/$archive"
-          echo "eaf1f8d49c57d9be16ff13c0d69225f54e7206227f5798a51703529f37f76acd  $archive" | sha256sum -c -
+          echo "70fe8a18a03d65f0e46caf924b172be822f5bfaade16b43b739e44d032e48e37  $archive" | sha256sum -c -
           tar -xJf "$archive"
           echo "$PWD/${archive%.tar.xz}" >> "$GITHUB_PATH"
       - name: Compiler identity

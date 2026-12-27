@@ -1,0 +1,40 @@
+name: Gateway parser comparison
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - benchmarks/gateway_parser.zig
+      - benchmarks/compare_gateway.py
+      - packages/gateway/session.zig
+      - packages/protocol/json.zig
+      - build.zig
+      - .github/workflows/parser-benchmark.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parser-comparison-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install supported compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive=zig-x86_64-linux-0.17.1.tar.xz
+          curl -fsSLo "$archive" "https://ziglang.org/download/0.17.1/$archive"
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  $archive" | sha256sum -c -
+          tar -xJf "$archive"
+          echo "$PWD/${archive%.tar.xz}" >> "$GITHUB_PATH"
+      - name: Compare identical header workloads
+        run: python benchmarks/compare_gateway.py

@@ -19,3 +19,9 @@ Use least-privilege agent permissions, keep credentials and confidential data ou
 Use your own understanding in issues, review comments and PR descriptions. Editing assistance is fine; unattended generated conversations and speculative answers aren't. Maintainership time matters. Keep submissions useful, focused and respectful. Maintainers may return or close unverified, insecure or excessive changes regardless of authoring method.
 
 Our policy is inspired by project-specific guidance from Vercel and Cloudflare, Google's engineering review practices, and OWASP secure AI-assisted development guidance; it is Diszig's own policy, not a claim of compliance or endorsement.
+
+The narrow exception is the maintainer-authorized dependency policy in
+CONTRIBUTING.md: Renovate may merge eligible non-major GitHub Actions updates
+after required checks. This is automation authorization, not a human review or
+approval claim. SDK implementation, major upgrades and manual pins retain the
+human review requirements above.

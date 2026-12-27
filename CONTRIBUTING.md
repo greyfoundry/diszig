@@ -50,3 +50,20 @@ Contributions are under Apache-2.0 unless a separately identified compatible thi
 ## Security and conduct
 
 Use SECURITY.md for vulnerabilities rather than a public issue. Follow CODE_OF_CONDUCT.md in project discussions. Don't post tokens, private Discord data or unredacted logs. Maintainers can close unreviewed, insecure, duplicated or unsupported submissions regardless of whether AI was used.
+
+## Dependency maintenance
+
+Renovate owns routine GitHub Actions version updates. Patch and minor releases
+are grouped, aged for three days and eligible for automatic PR merging only
+after required CI passes on an up-to-date branch. Two concurrent PRs and one
+new PR per hour bound CI demand. Actions remain pinned by SHA. Major updates
+require dashboard approval and manual review; digest-only updates are manual
+because a moving major tag does not identify a semantic patch/minor release.
+
+This maintainer-authorized policy is the limited review exception for the
+Renovate GitHub App. Other contributions still need human review. The bot can
+bypass required PR review, not required CI. There is no auto-approval bot and
+no `pull_request_target` workflow executing dependency changes with secrets.
+Compiler/toolchain archives, Zig package hashes, native voice dependencies and
+protocol research pins remain deliberate maintainer updates. Dependabot keeps
+security alerts and security PRs without duplicating Renovate's routine PRs.

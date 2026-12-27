@@ -9,6 +9,11 @@ updates:
       time: '04:45'
       timezone: Europe/London
     open-pull-requests-limit: 10
+    # Renovate owns routine version PRs. Dependabot continues security PRs
+    # (these are not disabled by a version-update ignore rule).
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
     commit-message:
       prefix: ci
       include: scope

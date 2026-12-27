@@ -65,6 +65,22 @@ with discord.js, Rust or Go SDKs, and no other SDK was run.
 - Optimize only an observed bottleneck in an equivalent workload. No speculative
   optimization is justified by these microbenchmarks.
 
+## Gateway parser comparison
+
+The optional **Gateway parser comparison** Actions workflow measures identical
+ordinary headers, escaped event names, 64 KiB payloads and invalid JSON against
+the pinned MIT-licensed `luas10c/discord-zig` Gateway scanner. Peer source and
+licence hashes are checked in temporary CI storage; no peer build scripts run
+and no peer source is bundled. Both paths use Zig 0.17.1, ReleaseFast and the
+same counting allocator, with one warmup and five trials of 1,000 operations.
+The peer's documented decoder fallback is included for escaped strings.
+
+The log records allocation counts, allocated bytes, acceptance, median/min/max
+latency and dispersion. Compare accepted inputs and fallback behavior before
+comparing timings: a parser accepting malformed data is not an equivalent
+workload. This narrow comparison does not measure complete SDK throughput or
+justify changing Diszig's parser without further evidence.
+
 ## Not measured
 
 - Live network latency, Discord rate limits, TLS handshakes or Gateway sessions.
