@@ -20,6 +20,12 @@ Use these routes to answer an interaction and to read, edit, or delete the messa
 
 - The callback accepts `with_response`, which asks Discord to return the response object.
 - Webhook execution accepts `wait`, `thread_id`, and `with_components`.
+- Interaction tokens and file uploads effectively force `wait=true` at Discord.
+  `Client.executeWebhook` returns null for HTTP 204 and decodes a successful
+  message response even when the requested `wait` was false. Malformed message
+  bodies return an error. The facade takes JSON; `rest.endpoints.interactions.execute`
+  accepts a caller-supplied content type and returns the raw response for multipart
+  uploads. Neither path blindly retries an ambiguous non-idempotent write.
 - Message edits accept `thread_id` and `with_components`; reads and deletes accept `thread_id`.
 - `@original` refers to the initial interaction response, not a message id.
 - Keep interaction and webhook tokens out of logs, diagnostics, and cached route templates.

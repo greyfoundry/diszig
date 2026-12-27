@@ -37,6 +37,7 @@ pub const Error = error{
     InvalidResponseType,
     InvalidCodeChallenge,
     MissingCodeVerifier,
+    InvalidCodeVerifier,
     ClientAuthenticationRequired,
     InvalidPermissions,
     InvalidCode,
@@ -124,7 +125,7 @@ pub const AuthorizationOptions = struct {
     permissions: ?u64 = null,
     guild_id: ?[]const u8 = null,
     disable_guild_select: bool = false,
-    /// S256 PKCE challenge; state the verifier alongside the caller's state.
+    /// S256 PKCE challenge; retain the verifier alongside the caller's state.
     code_challenge: ?[]const u8 = null,
 };
 
@@ -142,7 +143,11 @@ pub fn writeAuthorizationUrl(
     try validateScopes(grant, options.scopes);
     if (options.state) |state| try validateStateValue(state);
     if (options.redirect_uri) |uri| try validateRedirectUri(uri);
-    if (options.code_challenge) |challenge| try validateCodeChallenge(challenge);
+    if (options.code_challenge) |challenge| {
+        try validateCodeChallenge(challenge);
+        if (options.response_type != .code) return error.InvalidResponseType;
+        if (hasScope(options.scopes, .role_connections_write)) return error.ScopeNotAllowedForGrant;
+    }
 
     if (options.response_type == null and !hasScope(options.scopes, .bot)) {
         return error.MissingResponseType;
@@ -226,18 +231,25 @@ pub fn writeAuthorizationCodeBody(
 ) Error![]const u8 {
     if (exchange.code.len == 0) return error.InvalidCode;
     try validateRedirectUri(exchange.redirect_uri);
-    switch (auth) {
-        .none => |public| {
-            if (exchange.code_verifier == null and public.code_verifier == null) return error.MissingCodeVerifier;
-        },
-        else => {},
+    const legacy_verifier = switch (auth) {
+        .none => |public| public.code_verifier,
+        else => null,
+    };
+    if (exchange.code_verifier) |verifier| {
+        if (legacy_verifier) |legacy_verifier_value| {
+            if (!std.mem.eql(u8, verifier, legacy_verifier_value)) return error.InvalidCodeVerifier;
+        }
     }
+    const code_verifier = exchange.code_verifier orelse legacy_verifier;
+    if (auth == .none and code_verifier == null) return error.MissingCodeVerifier;
+    if (code_verifier) |verifier| try validateCodeVerifier(verifier);
 
     var form = FormBuilder{ .writer = writer };
     try form.add("grant_type", Grant.authorization_code.wire());
     try form.add("code", exchange.code);
     try form.add("redirect_uri", exchange.redirect_uri);
-    try writeAuthFields(&form, auth, exchange.code_verifier);
+    try writeAuthFields(&form, auth);
+    if (code_verifier) |verifier| try form.add("code_verifier", verifier);
     if ((exchange.external_auth_type == null) != (exchange.external_auth_token == null)) {
         return error.InvalidExternalAuth;
     }
@@ -258,7 +270,7 @@ pub fn writeRefreshBody(
     var form = FormBuilder{ .writer = writer };
     try form.add("grant_type", Grant.refresh_token.wire());
     try form.add("refresh_token", refresh.refresh_token);
-    try writeAuthFields(&form, auth, null);
+    try writeAuthFields(&form, auth);
     return form.done();
 }
 
@@ -276,7 +288,7 @@ pub fn writeClientCredentialsBody(
     var form = FormBuilder{ .writer = writer };
     try form.add("grant_type", Grant.client_credentials.wire());
     try form.addScopes("scope", credentials.scopes);
-    try writeAuthFields(&form, auth, null);
+    try writeAuthFields(&form, auth);
     return form.done();
 }
 
@@ -321,7 +333,7 @@ pub fn writeBasicAuth(
     return writer.buffered();
 }
 
-fn writeAuthFields(form: *FormBuilder, auth: TokenAuth, code_verifier: ?[]const u8) Error!void {
+fn writeAuthFields(form: *FormBuilder, auth: TokenAuth) Error!void {
     switch (auth) {
         .basic => {},
         .post => |credentials| {
@@ -332,9 +344,7 @@ fn writeAuthFields(form: *FormBuilder, auth: TokenAuth, code_verifier: ?[]const 
         },
         .none => |public| {
             try validateClientId(public.client_id);
-            const verifier = public.code_verifier orelse code_verifier;
             try form.add("client_id", public.client_id);
-            if (verifier) |value| try form.add("code_verifier", value);
         },
     }
 }
@@ -426,6 +436,15 @@ fn validateCodeChallenge(challenge: []const u8) Error!void {
     if (challenge.len < 43 or challenge.len > 128) return error.InvalidCodeChallenge;
     for (challenge) |c| {
         if (!std.ascii.isAlphanumeric(c) and c != '-' and c != '_') return error.InvalidCodeChallenge;
+    }
+}
+
+/// RFC 7636's unreserved ASCII alphabet; callers generate a fresh random value
+/// per authorization request and retain it only through the code exchange.
+pub fn validateCodeVerifier(verifier: []const u8) Error!void {
+    if (verifier.len < 43 or verifier.len > 128) return error.InvalidCodeVerifier;
+    for (verifier) |c| {
+        if (!std.ascii.isAlphanumeric(c) and c != '-' and c != '.' and c != '_' and c != '~') return error.InvalidCodeVerifier;
     }
 }
 
@@ -586,20 +605,20 @@ test "public client exchange sends client_id and verifier" {
     var buffer: [512]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buffer);
     const body = try writeAuthorizationCodeBody(&writer, .{
-        .none = .{ .client_id = "123456789012345678", .code_verifier = "verifier-value" },
+        .none = .{ .client_id = "123456789012345678", .code_verifier = "abcdefghijklmnopqrstuvwxyz0123456789-._~ABC" },
     }, .{
         .code = "abc",
         .redirect_uri = "http://localhost:3000/callback",
     });
     try std.testing.expect(std.mem.startsWith(u8, body, "grant_type=authorization_code&code=abc"));
-    try std.testing.expect(std.mem.endsWith(u8, body, "&client_id=123456789012345678&code_verifier=verifier-value"));
+    try std.testing.expect(std.mem.endsWith(u8, body, "&client_id=123456789012345678&code_verifier=abcdefghijklmnopqrstuvwxyz0123456789-._~ABC"));
 }
 
 test "account-merge exchange sends both external auth fields" {
     var buffer: [512]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buffer);
     const body = try writeAuthorizationCodeBody(&writer, .{
-        .none = .{ .client_id = "123456789012345678", .code_verifier = "verifier-value" },
+        .none = .{ .client_id = "123456789012345678", .code_verifier = "abcdefghijklmnopqrstuvwxyz0123456789-._~ABC" },
     }, .{
         .code = "abc",
         .redirect_uri = "http://localhost:3000/callback",
@@ -612,7 +631,7 @@ test "account-merge exchange sends both external auth fields" {
     var partial_buffer: [512]u8 = undefined;
     var partial_writer = std.Io.Writer.fixed(&partial_buffer);
     try std.testing.expectError(error.InvalidExternalAuth, writeAuthorizationCodeBody(&partial_writer, .{
-        .none = .{ .client_id = "123456789012345678", .code_verifier = "verifier-value" },
+        .none = .{ .client_id = "123456789012345678", .code_verifier = "abcdefghijklmnopqrstuvwxyz0123456789-._~ABC" },
     }, .{
         .code = "abc",
         .redirect_uri = "http://localhost:3000/callback",
@@ -707,4 +726,51 @@ test "non-2xx token responses are rejected before parsing" {
     );
     defer parsed.deinit();
     try std.testing.expectEqual(@as(i64, 604800), parsed.value.expires_in);
+}
+
+test "PKCE verifier is grant-specific for all client authentication methods" {
+    const verifier = "abcdefghijklmnopqrstuvwxyz0123456789-._~ABC";
+    const credentials = Credentials{ .client_id = "123", .client_secret = .{ .value = "secret" } };
+    const methods = [_]TokenAuth{ .{ .basic = credentials }, .{ .post = credentials }, .{ .none = .{ .client_id = "123" } } };
+    for (methods) |auth| {
+        var buffer: [1024]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&buffer);
+        const body = try writeAuthorizationCodeBody(&writer, auth, .{ .code = "abc", .redirect_uri = "https://example.com/callback", .code_verifier = verifier });
+        try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, body, "code_verifier="));
+        try std.testing.expect(std.mem.endsWith(u8, body, verifier));
+        writer = std.Io.Writer.fixed(&buffer);
+        const refresh = try writeRefreshBody(&writer, auth, .{ .refresh_token = "refresh" });
+        try std.testing.expect(std.mem.indexOf(u8, refresh, "code_verifier") == null);
+    }
+    var buffer: [1024]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    const refresh = try writeRefreshBody(&writer, .{ .none = .{ .client_id = "123", .code_verifier = verifier } }, .{ .refresh_token = "refresh" });
+    try std.testing.expectEqualStrings("grant_type=refresh_token&refresh_token=refresh&client_id=123", refresh);
+}
+
+test "PKCE verifier boundaries alphabet and conflicting legacy field" {
+    const short: [42]u8 = @splat('a');
+    const minimum: [43]u8 = @splat('a');
+    const maximum: [128]u8 = @splat('a');
+    const long: [129]u8 = @splat('a');
+    try validateCodeVerifier(&minimum);
+    try validateCodeVerifier(&maximum);
+    for ([_][]const u8{ "", &short, &long, "abcdefghijklmnopqrstuvwxyz0123456789-._~AB!", "abcdefghijklmnopqrstuvwxyz0123456789-._~AB\xc3\xa9" }) |invalid| {
+        try std.testing.expectError(error.InvalidCodeVerifier, validateCodeVerifier(invalid));
+        var buffer: [1024]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&buffer);
+        try std.testing.expectError(error.InvalidCodeVerifier, writeAuthorizationCodeBody(&writer, .{ .post = .{ .client_id = "123", .client_secret = .{ .value = "secret" } } }, .{ .code = "abc", .redirect_uri = "https://example.com/callback", .code_verifier = invalid }));
+    }
+    var buffer: [1024]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try std.testing.expectError(error.InvalidCodeVerifier, writeAuthorizationCodeBody(&writer, .{ .none = .{ .client_id = "123", .code_verifier = &maximum } }, .{ .code = "abc", .redirect_uri = "https://example.com/callback", .code_verifier = &minimum }));
+}
+
+test "PKCE restricts scope and response type without changing ordinary authorization" {
+    const challenge = "abcdefghijklmnopqrstuvwxyz0123456789_ABCDEF";
+    var buffer: [1024]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try std.testing.expectError(error.ScopeNotAllowedForGrant, writeAuthorizationUrl(&writer, .{ .client_id = "123", .scopes = &.{.role_connections_write}, .code_challenge = challenge }));
+    try std.testing.expectError(error.InvalidResponseType, writeAuthorizationUrl(&writer, .{ .client_id = "123", .scopes = &.{.identify}, .response_type = .token, .code_challenge = challenge }));
+    _ = try writeAuthorizationUrl(&writer, .{ .client_id = "123", .scopes = &.{.role_connections_write} });
 }

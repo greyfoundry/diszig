@@ -46,10 +46,21 @@ writing:
 - `basic` writes `Authorization: Basic base64(client_id:client_secret)` via
   `writeBasicAuth`. The secret never appears in the body.
 - `post` sends `client_id` and `client_secret` as form fields.
-- `none` sends `client_id` only and is intended for public clients; an
-  authorization-code exchange must include the S256 `code_verifier`, and the
-  client-credentials grant rejects `none` because it requires client
-  authentication.
+- `none` sends `client_id` without a secret. Any application can use it for a
+  code exchange with PKCE; refresh with `none` is accepted only for applications
+  configured as public clients. Client credentials requires authentication.
+
+Set `AuthorizationCodeExchange.code_verifier` for PKCE with any authentication
+method, including `basic` and `post`. It is written exactly once in the code
+exchange body and never in a refresh body. Generate a fresh random verifier per
+authorization: 43-128 ASCII letters, digits, `-`, `.`, `_` or `~`. Invalid values
+return `InvalidCodeVerifier`. The legacy `TokenAuth.none.code_verifier` remains
+accepted for code exchanges; conflicting values in both locations are rejected.
+
+PKCE requires the authorization-code response type and cannot request
+`role_connections.write`, even with a client secret. The URL builder rejects
+these combinations. Keep authorization and token-exchange options consistent;
+the token serializer cannot recover scopes from an opaque authorization code.
 
 Scope rules reject install-only scopes for client credentials, duplicates, and
 `role_connections.write` for the implicit grant, as documented. Other scope

@@ -818,6 +818,48 @@ pub fn main(init: std.process.Init) !void {
         try facade.deleteWebhook(webhook_id, "cleanup");
         try facade.deleteWebhookWithToken(webhook_id, token);
         try stdout.interface.print("webhook={s}\n", .{plain.name.?});
+    } else if (std.mem.eql(u8, mode, "webhook-responses")) {
+        var facade = try diszig.client.Client.init(init.gpa, init.io, .{ .rest = .{
+            .base_url = base,
+            .auth = .{ .bearer = "abc" },
+            .max_response_bytes = 4096,
+        } });
+        defer facade.deinit();
+        const webhook_id = diszig.Snowflake.fromU64(16);
+        if (try facade.executeWebhook(webhook_id, "empty", "{}", false, null)) |raw| {
+            var message = raw;
+            message.deinit(init.gpa);
+            return error.ExpectedNoContent;
+        }
+        var forced = (try facade.executeWebhook(webhook_id, "forced", "{}", false, null)) orelse return error.MissingForcedResponse;
+        defer forced.deinit(init.gpa);
+        if (!std.mem.eql(u8, forced.content.get().?, "hello")) return error.WrongWebhookMessage;
+        if (facade.executeWebhook(webhook_id, "malformed", "{}", false, null)) |raw| {
+            if (raw) |value| {
+                var message = value;
+                message.deinit(init.gpa);
+            }
+            return error.ExpectedMalformedResponse;
+        } else |err| {
+            if (err != error.MissingField) return err;
+        }
+        var path_buffer: [256]u8 = undefined;
+        var multipart = try diszig.rest.endpoints.interactions.execute(&facade.rest, &path_buffer, webhook_id, "multipart", "--diszig\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n\r\n{}\r\n--diszig--\r\n", "multipart/form-data; boundary=diszig", .{ .wait = false });
+        defer multipart.deinit();
+        if (multipart.status != 200) return error.WrongMultipartResponse;
+        var parsed = try std.json.parseFromSlice(std.json.Value, init.gpa, multipart.body, .{});
+        defer parsed.deinit();
+        if (!std.mem.eql(u8, parsed.value.object.get("content").?.string, "hello")) return error.WrongMultipartBody;
+        if (facade.executeWebhook(webhook_id, "failure", "{}", false, null)) |raw| {
+            if (raw) |value| {
+                var message = value;
+                message.deinit(init.gpa);
+            }
+            return error.ExpectedWebhookFailure;
+        } else |err| {
+            if (err != error.AmbiguousWrite) return err;
+        }
+        try stdout.interface.writeAll("webhook-responses=ok\n");
     } else if (std.mem.eql(u8, mode, "webhook-thread")) {
         var facade = try diszig.client.Client.init(init.gpa, init.io, .{
             .rest = .{

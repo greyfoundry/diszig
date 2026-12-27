@@ -29,3 +29,17 @@ These routes create and manage webhooks, work with messages a webhook posted, an
 - Generic `POST /webhooks/{}/{}` execution and interaction callbacks are covered on the [Interactions page](/rest/interactions).
 
 See the [REST guide](/guides/rest) for request and retry behavior. Discord reference: [Webhooks](https://discord.com/developers/docs/resources/webhook).
+
+## Mention defaults
+
+Discord parses users, roles and everyone mentions by default for ordinary bot
+messages and incoming (type 1) webhooks. Application (type 3) webhooks and
+interaction follow-ups default to user mentions only. Incoming webhooks do not
+use the same mention permission checks as bot-created messages.
+
+Set `allowed_mentions` explicitly when forwarding untrusted content. With
+`builders.Message`, use `.allowed_mentions = .{ .parse = .{}, .replied_user = false }`
+to suppress all parsed mentions and reply notifications. This works with
+Components V2 too. Repeat the policy on edits: omitting `allowed_mentions` on an
+edit recomputes mentions with that message's contextual defaults rather than
+retaining the original policy. Omission intentionally leaves Discord in control.
