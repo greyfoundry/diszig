@@ -238,3 +238,38 @@ pub fn buildComponents() !void {
     try modal.writeJson(&writer);
 }
 ```
+
+## Website component embeds
+
+`builders.ComponentEmbed` writes the website link-preview document with a single
+root `v2.Container`. It reuses the message components but applies the website
+context: at most 40 components, link-style buttons and menu actions only, no
+selects/files, and at most 10 gallery items across the entire preview. Media
+must use HTTP(S). Serialization stages at most 3,000 encoded JSON bytes before
+writing; `PayloadTooLarge` leaves the destination untouched. Writer failures
+can still leave a partial output. All component slices remain caller-owned.
+
+```zig
+pub fn buildWebsitePreview() !void {
+    const preview = diszig.builders.ComponentEmbed{ .component = .{ .components = &.{
+        .{ .text = .{ .content = "# Release notes" } },
+        .{ .action_row = .{ .buttons = &.{.{
+            .style = .link,
+            .label = "Documentation",
+            .url = "https://github.com/greyfoundry/diszig",
+        }} } },
+    } } };
+    var buffer: [3000]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try preview.writeJson(&writer);
+}
+```
+
+Serve this JSON as a linked resource and add a server-rendered
+`<link rel="discord:component-embed" type="application/json" href="https://example.com/preview.json">`
+in the page head. Follow Discord's same-site URL, crawler and fetch-time rules,
+and retain Open Graph tags as the fallback. This JSON is not a rich embed for
+the message API. If embedding it in an inline script instead, escape HTML
+delimiters (especially `<` in `</script>`) and recheck the 3,000-byte limit after
+escaping. `writeJson` outputs JSON, not HTML. Link previews may change upstream;
+see [Discord's component embed specification](https://docs.discord.com/developers/link-previews/component-embeds).

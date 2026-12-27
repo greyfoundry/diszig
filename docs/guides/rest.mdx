@@ -197,9 +197,17 @@ cursor.
 
 ## CDN URLs
 
-`rest.cdn` builds documented image and attachment URLs with format and size
-rules. It does not sign URLs. Signed attachment query parameters are
-credentials: do not log or cache them.
+`rest.cdn` builds custom emoji, guild icon, user avatar, avatar-decoration and
+default-avatar image URLs. It does not construct or sign attachment URLs; use
+Discord's supplied attachment URL. Signed query parameters are credentials.
+
+Existing `writeCustomEmoji`, `writeGuildIcon` and `writeUserAvatar` calls retain
+their static output. Their `WithOptions` variants accept `ImageOptions` with
+`size` and `animated`. Set `.animated = true` for animated WebP or AVIF;
+hash-based images must have an `a_` hash. Other formats reject that option.
+`writeAvatarDecoration(writer, asset, format, size)` accepts PNG, JPEG, WebP and
+AVIF and uses the `avatar-decoration-presets` path. Neither GIF nor Lottie is
+valid for decorations. All helpers write into caller-owned buffers.
 
 ## Ownership
 

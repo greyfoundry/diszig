@@ -70,7 +70,13 @@ pub fn parseEnvelope(
         s: ?i64 = null,
         t: ?[]const u8 = null,
     };
-    var parsed = try protocol.json.parseBounded(Wire, allocator, bytes, max_bytes, .{
+    // Keep the standard parser's complete-input/depth validation and copy the
+    // event name below before this scratch storage goes out of scope. The
+    // common header fits on the stack; unusual tokens still use the caller's
+    // allocator and retain its normal allocation-failure behavior.
+    var scratch: [512]u8 = undefined;
+    var stack_first = std.heap.BufferFirstAllocator.init(&scratch, allocator);
+    var parsed = try protocol.json.parseBounded(Wire, stack_first.allocator(), bytes, max_bytes, .{
         .ignore_unknown_fields = true,
     });
     defer parsed.deinit();
@@ -557,6 +563,48 @@ test "envelope extracts op and sequence and skips a nested d" {
     try std.testing.expectEqual(@as(i64, 0), parsed.op);
     try std.testing.expectEqual(Kind.dispatch, parsed.kind);
     try std.testing.expectEqual(@as(?i64, 42), parsed.sequence);
+}
+
+test "ordinary and escaped envelope names need no fallback allocation and remain owned" {
+    var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = 0 });
+    const ordinary = try parseEnvelope(failing.allocator(), "{\"op\":0,\"s\":1,\"t\":\"MESSAGE_CREATE\",\"d\":{}}", 1024);
+    const escaped = try parseEnvelope(failing.allocator(), "{\"op\":0,\"s\":2,\"t\":\"MESSAGE_\\u0043REATE\",\"d\":{}}", 1024);
+    _ = try parseEnvelope(failing.allocator(), "{\"op\":11}", 1024);
+    try std.testing.expectEqualStrings("MESSAGE_CREATE", ordinary.name());
+    try std.testing.expectEqualStrings("MESSAGE_CREATE", escaped.name());
+    try std.testing.expectEqual(@as(?i64, 1), ordinary.sequence);
+    try std.testing.expectEqual(@as(?i64, 2), escaped.sequence);
+    try std.testing.expectEqual(@as(usize, 0), failing.allocations);
+    try std.testing.expect(!failing.has_induced_failure);
+}
+
+fn oversizedEnvelopeName(allocator: std.mem.Allocator) !void {
+    // Escapes require a decoded string allocation; a plain long string can be
+    // borrowed and would not actually exercise the fallback allocator.
+    var payload: [8192]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&payload);
+    try writer.writeAll("{\"op\":0,\"t\":\"");
+    for (0..1024) |_| try writer.writeAll("\\u0078");
+    try writer.writeAll("\"}");
+    _ = parseEnvelope(allocator, writer.buffered(), payload.len) catch |err| switch (err) {
+        error.EventNameTooLong => return,
+        else => return err,
+    };
+    return error.ExpectedNameBound;
+}
+
+test "envelope heap fallback cleans up allocation failures and keeps input validation" {
+    var counting = std.testing.FailingAllocator.init(std.testing.allocator, .{});
+    try oversizedEnvelopeName(counting.allocator());
+    try std.testing.expect(counting.allocations > 0);
+    try std.testing.expectEqual(counting.allocated_bytes, counting.freed_bytes);
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, oversizedEnvelopeName, .{});
+    for ([_][]const u8{ "{\"op\":0,\"d\":[}", "{\"op\":0}null" }) |invalid| {
+        if (parseEnvelope(std.testing.allocator, invalid, 1024)) |_| {
+            return error.MalformedEnvelopeAccepted;
+        } else |_| {}
+    }
+    try std.testing.expectError(error.InputTooLarge, parseEnvelope(std.testing.allocator, "{\"op\":0}", 1));
 }
 
 test "hello requires a positive interval" {

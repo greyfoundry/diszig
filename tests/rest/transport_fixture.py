@@ -291,6 +291,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(200, POLL_JSON)
         elif self.path == "/webhooks/16/tok?wait=true":
             self._send(200, MESSAGE_JSON)
+        elif self.path == "/webhooks/16/empty":
+            self._send(204)
+        elif self.path == "/webhooks/16/forced":
+            self._send(200, MESSAGE_JSON)
+        elif self.path == "/webhooks/16/malformed":
+            self._send(200, b'{}')
+        elif self.path == "/webhooks/16/failure":
+            self._send(500, b'{"message":"server error"}')
+        elif self.path == "/webhooks/16/multipart?wait=false":
+            if self.headers.get("Content-Type") != "multipart/form-data; boundary=diszig":
+                self._send(415)
+            else:
+                self._send(200, MESSAGE_JSON)
         elif self.path == "/webhooks/16/tok?wait=true&thread_id=6":
             self._send(200, MESSAGE_JSON)
         else:
@@ -1039,6 +1052,16 @@ def main():
         # Token execute with a thread_id query, in addition to the plain wait
         # execute above, must build the documented query and return the message.
         records[p1] = []
+        result = run("webhook-responses", p1)
+        if result.returncode != 0 or "webhook-responses=ok" not in result.stdout:
+            failures.append("webhook-responses")
+        if records[p1] != [(path, "Bearer abc") for path in (
+            "/webhooks/16/empty", "/webhooks/16/forced", "/webhooks/16/malformed",
+            "/webhooks/16/multipart?wait=false",
+            "/webhooks/16/failure",
+        )]:
+            failures.append("webhook-responses-paths-or-retries")
+        records[p1].clear()
         result = run("webhook-thread", p1)
         if result.returncode != 0 or "webhook-thread=hello" not in result.stdout:
             failures.append("webhook-thread")

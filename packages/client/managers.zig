@@ -1229,6 +1229,14 @@ pub const Managers = struct {
             .guild_member_update => |event_member| {
                 try self.putMember(event_member.guild_id, event_member.member, now_ms, true);
             },
+            .voice_state_update => |state| {
+                const guild_id = state.guild_id orelse return;
+                const voice_member = state.member orelse return;
+                if (voice_member.user) |voice_user| {
+                    if (voice_user.id.toU64() != state.user_id.toU64()) return error.InvalidVoiceMember;
+                }
+                try self.putVoiceMember(guild_id, state.user_id, voice_member, now_ms);
+            },
             .guild_members_chunk => |chunk| {
                 for (chunk.members) |event_member| {
                     try self.putMember(chunk.guild_id, event_member, now_ms, false);
@@ -1295,6 +1303,43 @@ pub const Managers = struct {
             },
             .deleted, .unavailable => return,
         }
+    }
+
+    fn putVoiceMember(self: *Managers, guild_id: Snowflake, user_id: Snowflake, voice_member: protocol.events.shared.Member, now_ms: u64) !void {
+        const key = memberKey(guild_id, user_id);
+        const status = self.members.status(key, now_ms, self.ttl_ms);
+        if (status == .deleted or status == .unavailable) return;
+        var value = if (self.members.get(key)) |previous| try previous.clone(self.allocator) else Member{ .guild_id = guild_id, .user_id = user_id };
+        errdefer value.deinit(self.allocator);
+        try value.nick.merge(self.allocator, voice_member.nick);
+        // This shared wire model cannot distinguish omitted from empty roles.
+        // Voice events therefore never clear roles; authoritative member
+        // updates still can. New voice-only entries remain partial.
+        if (voice_member.roles.len != 0) {
+            const roles = try self.allocator.dupe(Snowflake, voice_member.roles);
+            if (value.roles) |old| self.allocator.free(old);
+            value.roles = roles;
+        }
+        var user_value: ?User = null;
+        errdefer if (user_value) |*voice_user| voice_user.deinit(self.allocator);
+        if (voice_member.user) |voice_user| {
+            if (self.users.get(user_id.toU64())) |previous| {
+                var copy = try previous.clone(self.allocator);
+                errdefer copy.deinit(self.allocator);
+                const username = try self.allocator.dupe(u8, voice_user.username);
+                freeText(self.allocator, &copy.username);
+                copy.username = username;
+                if (voice_user.global_name) |name| {
+                    const global_name = try self.allocator.dupe(u8, name);
+                    freeText(self.allocator, &copy.global_name);
+                    copy.global_name = global_name;
+                }
+                if (voice_user.bot) |bot| copy.bot = bot;
+                user_value = copy;
+            } else user_value = try userFrom(voice_user, self.allocator);
+        }
+        self.members.put(key, value, if (status == .present) .present else .partial, now_ms);
+        if (user_value) |voice_user| self.users.put(user_id.toU64(), voice_user, if (self.users.status(user_id.toU64(), now_ms, self.ttl_ms) == .present) .present else .partial, now_ms);
     }
 
     fn putMember(self: *Managers, guild_id: Snowflake, event_member: protocol.events.shared.Member, now_ms: u64, update: bool) !void {
@@ -2150,4 +2195,80 @@ test "guild create seeds roles, channels and members for permission checks" {
     const effective = try managers.effectivePermissions(guild_id, channel_id, user_id, 0);
     try std.testing.expect(effective.has(permissions.SEND_MESSAGES));
     try std.testing.expect(!effective.has(permissions.VIEW_CHANNEL));
+}
+fn voiceMemberFixture(allocator: std.mem.Allocator) !void {
+    var managers = try Managers.init(allocator, .{});
+    defer managers.deinit();
+    const guild = Snowflake.fromU64(1);
+    const user_id = Snowflake.fromU64(2);
+    const user = protocol.events.shared.User{ .id = user_id, .username = "voice-user" };
+    try managers.applyGatewayEvent(.{ .user_update = .{ .id = user_id, .username = "original", .global_name = "Full name", .bot = true } }, 0);
+    var roles = [_]Snowflake{Snowflake.fromU64(3)};
+    try managers.putMember(guild, .{ .user = user, .nick = .{ .value = "retained" }, .roles = &roles }, 0, false);
+    const state = protocol.events.voice.VoiceState{
+        .guild_id = guild,
+        .channel_id = null,
+        .user_id = user_id,
+        .member = .{ .user = user },
+        .session_id = "session",
+        .deaf = true,
+        .mute = true,
+        .self_deaf = false,
+        .self_mute = false,
+        .self_video = false,
+        .suppress = false,
+    };
+    try managers.applyGatewayEvent(.{ .voice_state_update = state }, 1);
+    try std.testing.expectEqualStrings("retained", managers.member(guild, user_id).?.nick.get().?);
+    try std.testing.expectEqual(@as(usize, 1), managers.member(guild, user_id).?.roles.?.len);
+    try std.testing.expectEqual(Lookup.present, managers.memberStatus(guild, user_id, 1));
+    try std.testing.expectEqualStrings("voice-user", managers.user(user_id).?.username.?);
+    try std.testing.expectEqualStrings("Full name", managers.user(user_id).?.global_name.?);
+    try std.testing.expectEqual(Lookup.present, managers.userStatus(user_id, 1));
+    try managers.applyGatewayEvent(.{ .voice_state_update = state }, 2);
+    var clear = state;
+    clear.member = .{ .nick = .null };
+    try managers.applyGatewayEvent(.{ .voice_state_update = clear }, 2);
+    try std.testing.expect(managers.member(guild, user_id).?.nick == .null);
+    try std.testing.expectEqual(@as(usize, 1), managers.member(guild, user_id).?.roles.?.len);
+}
+
+test "voice enrichment preserves complete member state and allocation cleanup" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, voiceMemberFixture, .{});
+}
+
+test "voice enrichment tolerates absent members users disabled caches and leaves" {
+    var managers = try Managers.init(std.testing.allocator, .{});
+    defer managers.deinit();
+    const guild = Snowflake.fromU64(1);
+    const user_id = Snowflake.fromU64(2);
+    var state = protocol.events.voice.VoiceState{
+        .guild_id = guild,
+        .channel_id = null,
+        .user_id = user_id,
+        .session_id = "session",
+        .deaf = false,
+        .mute = false,
+        .self_deaf = false,
+        .self_mute = false,
+        .self_video = false,
+        .suppress = false,
+    };
+    try managers.applyGatewayEvent(.{ .voice_state_update = state }, 0);
+    try std.testing.expectEqual(Lookup.miss, managers.memberStatus(guild, user_id, 0));
+    state.member = .{ .nick = .{ .value = "partial" } };
+    try managers.applyGatewayEvent(.{ .voice_state_update = state }, 1);
+    try std.testing.expectEqual(Lookup.partial, managers.memberStatus(guild, user_id, 1));
+    try std.testing.expectEqual(Lookup.miss, managers.userStatus(user_id, 1));
+    try std.testing.expectEqualStrings("partial", managers.member(guild, user_id).?.nick.get().?);
+    managers.cache_enabled = false;
+    state.member = .{ .nick = .null };
+    try managers.applyGatewayEvent(.{ .voice_state_update = state }, 2);
+    try std.testing.expectEqualStrings("partial", managers.member(guild, user_id).?.nick.get().?);
+    managers.cache_enabled = true;
+    state.member = .{ .user = .{ .id = Snowflake.fromU64(9), .username = "mismatch" } };
+    try std.testing.expectError(error.InvalidVoiceMember, managers.applyGatewayEvent(.{ .voice_state_update = state }, 3));
+    state.guild_id = null;
+    try managers.applyGatewayEvent(.{ .voice_state_update = state }, 4);
+    try std.testing.expectEqual(Lookup.miss, managers.userStatus(Snowflake.fromU64(9), 4));
 }

@@ -653,6 +653,17 @@ Autocomplete interactions (`type = 4`) dispatch by the same top-level name and
 must include a focused option; without one the registry returns
 `error.MissingData`. The focused option name is in `focused`.
 
+## Voice member caches
+
+Guild voice-state events enrich member and user caches when member data is
+supplied. A new voice-only member is partial, so it cannot satisfy a fetch that
+requires a complete cached member. Missing member data or a DM voice event
+does not create a guild cache entry; disabling caches disables enrichment.
+Nicknames distinguish omission from explicit null. Empty/omitted roles in the
+shared voice member model never clear an existing role list; authoritative
+member updates still can. Partial voice users preserve omitted cached names.
+These caches own copied strings and role slices; event buffers remain borrowed.
+
 ## Compiled examples
 
 `examples/commands.zig` shows registration, duplicate/unknown handling, a

@@ -8,6 +8,22 @@ not a drop-in port. The biggest difference is ownership: JavaScript objects are
 garbage-collected and lazily cached; Zig values have explicit allocators,
 lifetimes and cleanup.
 
+The historical comparison baseline is **discord.js 14.28.0**. The focused
+14.29.0 comparison uses commit
+[`55f44a8d7fc8f410408efe6c7a20e616f76e3290`](https://github.com/discordjs/discord.js/tree/55f44a8d7fc8f410408efe6c7a20e616f76e3290);
+it does not change that baseline or imply complete member parity.
+
+Components V2, message actors and audio embed fields have corresponding wire
+models. Inbound embed components and presence client statuses (including VR)
+remain raw JSON rather than dedicated getters or typed VR fields. Guild message
+search is available through `rest.endpoints.messages.searchMessages`; there is
+no high-level guild search manager. Collectors expose explicit timeout/idle
+options and draining; they do not expose discord.js's `resetTimer` API. Voice
+mute/deaf flags are decoded in events, without a persistent voice-state manager.
+REST's `base_url` is configurable; shard coordination does not create its own
+hidden REST client. These are intentional surface differences, not claims that
+raw access is equivalent to every discord.js convenience method.
+
 ## Concept map
 
 | discord.js | Diszig |

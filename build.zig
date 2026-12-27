@@ -1786,6 +1786,18 @@ pub fn build(b: *std.Build) void {
     cross_step.dependOn(&cross_protocol.step);
     cross_step.dependOn(&cross_rest.step);
 
+    // Only the explicit comparative benchmark imports external peer source.
+    // The hosted runner verifies its immutable revision and file SHA first.
+    if (b.option([]const u8, "parser-peer", "Verified absolute path to the comparison Gateway module")) |peer_path| {
+        const peer_module = b.createModule(.{ .root_source_file = .{ .cwd_relative = peer_path }, .target = target, .optimize = .ReleaseFast });
+        const parser_bench = b.addExecutable(.{ .name = "gateway_parser_bench", .root_module = b.createModule(.{
+            .root_source_file = b.path("benchmarks/gateway_parser.zig"),
+            .target = target,
+            .optimize = .ReleaseFast,
+            .imports = &.{ .{ .name = "diszig", .module = diszig }, .{ .name = "parser_peer", .module = peer_module } },
+        }) });
+        b.step("parser-bench", "Measure identical Gateway headers against a pinned peer").dependOn(&b.addRunArtifact(parser_bench).step);
+    }
     const bench_step = b.step("bench", "Compile local benchmark executables");
     inline for (.{ "dispatch", "rest", "sharding" }) |name| {
         const benchmark = b.addExecutable(.{

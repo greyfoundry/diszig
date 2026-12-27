@@ -401,3 +401,21 @@ test "mention parsing and serialization" {
     try writeMention(role, &writer);
     try std.testing.expectEqualStrings("<@&456>", writer.buffered());
 }
+
+test "explicit mention suppression survives creation edits and Components V2" {
+    const messages = [_]Message{
+        .{ .content = .{ .value = "@everyone <@123>" }, .allowed_mentions = .{ .parse = .{}, .replied_user = false } },
+        .{ .content = .null, .allowed_mentions = .{ .parse = .{}, .replied_user = false } },
+        .{ .flags = v2.is_components_v2, .components = &.{.{ .text = .{ .content = "@everyone <@123>" } }}, .allowed_mentions = .{ .parse = .{}, .replied_user = false } },
+    };
+    for (messages) |message_value| {
+        var buffer: [2048]u8 = undefined;
+        var writer = std.Io.Writer.fixed(&buffer);
+        try message_value.writeJson(&writer);
+        var parsed = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, writer.buffered(), .{});
+        defer parsed.deinit();
+        const mentions = parsed.value.object.get("allowed_mentions").?.object;
+        try std.testing.expectEqual(@as(usize, 0), mentions.get("parse").?.array.items.len);
+        try std.testing.expect(!mentions.get("replied_user").?.bool);
+    }
+}

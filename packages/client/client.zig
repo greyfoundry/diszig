@@ -2732,9 +2732,10 @@ pub const Client = struct {
         return try self.webhookFromBody(response.body, webhook_id);
     }
 
-    /// Executes a webhook. With `wait = true` Discord returns the created
-    /// message and it is decoded here; with `wait = false` the call returns
-    /// null. The write is never retried automatically after a transport error.
+    /// Executes a JSON webhook request. A 204 response returns null; a
+    /// successful message response is decoded even when `wait` was false
+    /// (Discord forces a response for interaction tokens and file uploads).
+    /// The write is never retried automatically after a transport error.
     pub fn executeWebhook(
         self: *Client,
         webhook_id: Snowflake,
@@ -2756,7 +2757,6 @@ pub const Client = struct {
         defer response.deinit();
         if (response.status == 204) return null;
         if (response.status < 200 or response.status >= 300) return error.UnexpectedStatus;
-        if (!wait) return null;
 
         var parsed = try std.json.parseFromSlice(
             protocol.models.messages.MessageResponse,

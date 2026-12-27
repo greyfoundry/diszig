@@ -6,8 +6,15 @@ until they are tested and recorded. The compiler pin is checked by
 expanding support.
 
 The hosted advisory check evaluates pinned Zig
-`0.18.0-dev.1873+bcde4971f` separately. It currently fails at the changed
-`std.Build.addTranslateC` API; no 0.18 support or migration is claimed.
+`0.18.0-dev.2031+82a9aa7f7` separately. The preceding candidate failed at
+`std.Build.addTranslateC`; the newer candidate's stdlib no longer exposes that
+method. Advisory results do not expand support. No 0.18 migration is claimed.
+
+Upstream removed the translation command and build step in
+[`f41161993606e69ca6f8eb5c459f6a69880ad0fd`](https://github.com/ziglang/zig/commit/f41161993606e69ca6f8eb5c459f6a69880ad0fd).
+Diszig's optional libdave/Opus binding generation therefore needs a separately
+reviewed translation strategy before a future compiler migration; changing
+the supported compiler or guessing a replacement build method is not sufficient.
 
 ## Platforms
 
