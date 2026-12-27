@@ -9,7 +9,7 @@ resource cache.
 
 ## Before you start
 
-- Complete [Quickstart](/quickstart) so the dependency and bot token work.
+- Complete [Quickstart](/diszig/quickstart) so the dependency and bot token work.
 - Enable the intents you need in the [Discord Developer
   Portal](https://discord.com/developers/applications). This example uses
   `GUILDS`, `GUILD_MESSAGES` and the privileged `MESSAGE_CONTENT` intent.
@@ -124,7 +124,7 @@ handler does delay message reads and heartbeat acknowledgement processing.
 `Client.run` keeps recovery caller-managed. For bounded automatic reconnect,
 call `runManaged(allocator, .{})` after initialization instead. Fatal close codes
 and exhausted Identify or resume budgets stop recovery. Applications sharing a
-token must coordinate Identify grants. See [Gateway transport](/gateway) for
+token must coordinate Identify grants. See [Gateway transport](/diszig/gateway) for
 the full policy and cancellation limits.
 
 ## Shutdown
@@ -137,7 +137,7 @@ free them while a handler may still use them.
 
 ## Next steps
 
-- [Gateway transport](/gateway): framing, compression, heartbeats and recovery.
-- [Interactions](/interactions): verify and answer slash commands.
-- [Builders](/builders): embeds, buttons, selects and modals.
-- [REST guide](/guides/rest): send messages, upload files and handle errors.
+- [Gateway transport](/diszig/gateway): framing, compression, heartbeats and recovery.
+- [Interactions](/diszig/interactions): verify and answer slash commands.
+- [Builders](/diszig/builders): embeds, buttons, selects and modals.
+- [REST guide](/diszig/guides/rest): send messages, upload files and handle errors.

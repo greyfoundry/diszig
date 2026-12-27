@@ -43,6 +43,24 @@ Documentation rules:
   should teach the task.
 - Never commit tokens, webhook URLs, private logs or unredacted user data.
 
+### Portable documentation bundle
+
+`.greyfoundry/docs.json` declares the shared documentation bundle: authored
+pages stay in `docs/`, and published assets come from `docs/public/`. Fumadocs
+navigation lives in `meta.json` files, with Diszig as an independent root.
+Internal public page and asset links use the `/diszig` namespace.
+
+Keep page paths and code examples stable. Check the manifest against the shared
+[schema](https://github.com/greyfoundry/docs/blob/main/manifest.schema.json), then
+qualify the exact source commit in the shared renderer, including navigation,
+assets, anchors, deep links and search. The portable tree uses native MDX HTML;
+it does not import application components from this repository.
+
+The existing Mintlify configuration and original assets remain available until
+shared-site integration and hosting cutover are verified. During that transition,
+keep navigation coverage consistent in both metadata formats. Do not retire
+hosting or change published-path redirects as part of a content-only update.
+
 ## Tests
 
 Core package roots aggregate inline tests with `std.testing.refAllDecls`. Put
@@ -57,4 +75,4 @@ commands you ran and any platform limitation.
 
 Report vulnerabilities through GitHub private vulnerability reporting. Do not
 open a public issue containing an exploit, token or private log. See
-[Security](/security).
+[Security](/diszig/security).
