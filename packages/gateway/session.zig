@@ -579,9 +579,14 @@ test "ordinary and escaped envelope names need no fallback allocation and remain
 }
 
 fn oversizedEnvelopeName(allocator: std.mem.Allocator) !void {
-    const padding: [2048]u8 = @splat('x');
-    const payload = "{\"op\":0,\"t\":\"" ++ padding ++ "\"}";
-    _ = parseEnvelope(allocator, payload, 4096) catch |err| switch (err) {
+    // Escapes require a decoded string allocation; a plain long string can be
+    // borrowed and would not actually exercise the fallback allocator.
+    var payload: [8192]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&payload);
+    try writer.writeAll("{\"op\":0,\"t\":\"");
+    for (0..1024) |_| try writer.writeAll("\\u0078");
+    try writer.writeAll("\"}");
+    _ = parseEnvelope(allocator, writer.buffered(), payload.len) catch |err| switch (err) {
         error.EventNameTooLong => return,
         else => return err,
     };
@@ -589,6 +594,10 @@ fn oversizedEnvelopeName(allocator: std.mem.Allocator) !void {
 }
 
 test "envelope heap fallback cleans up allocation failures and keeps input validation" {
+    var counting = std.testing.FailingAllocator.init(std.testing.allocator, .{});
+    try oversizedEnvelopeName(counting.allocator());
+    try std.testing.expect(counting.allocations > 0);
+    try std.testing.expectEqual(counting.allocated_bytes, counting.freed_bytes);
     try std.testing.checkAllAllocationFailures(std.testing.allocator, oversizedEnvelopeName, .{});
     for ([_][]const u8{ "{\"op\":0,\"d\":[}", "{\"op\":0}null" }) |invalid| {
         if (parseEnvelope(std.testing.allocator, invalid, 1024)) |_| {
