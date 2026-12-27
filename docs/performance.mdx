@@ -81,6 +81,14 @@ comparing timings: a parser accepting malformed data is not an equivalent
 workload. This narrow comparison does not measure complete SDK throughput or
 justify changing Diszig's parser without further evidence.
 
+The measured pre-change parser allocated twice for an ordinary header. The
+current parser wraps the same standard JSON parser in 512 bytes of stack-first
+scratch space with caller-allocator fallback. Names are copied into the returned
+value before scratch cleanup; size/depth and complete-input validation remain.
+Regression tests exercise zero fallback allocations for ordinary/escaped names,
+heap-fallback cleanup and malformed/trailing JSON. This is a bounded allocation
+change, not an end-to-end throughput claim.
+
 ## Not measured
 
 - Live network latency, Discord rate limits, TLS handshakes or Gateway sessions.

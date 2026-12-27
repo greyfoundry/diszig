@@ -18,6 +18,8 @@
   the unchanged 14.28.0 baseline, and refresh unsupported compiler advisory CI.
 - Add hosted Gateway parsing comparison and grouped non-major Renovate updates
   gated by required CI. Major upgrades and native/compiler pins remain manual.
+- Use bounded stack-first scratch storage for Gateway envelope parsing while
+  retaining complete-input validation, owned names and allocator fallback.
 
 ## 0.1.0 - 2026-12-20
 
