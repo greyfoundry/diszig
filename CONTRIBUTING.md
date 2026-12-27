@@ -55,7 +55,8 @@ Use SECURITY.md for vulnerabilities rather than a public issue. Follow CODE_OF_C
 
 Renovate owns routine GitHub Actions version updates. Patch and minor releases
 are grouped, aged for three days and eligible for automatic PR merging only
-after required CI passes on an up-to-date branch. Two concurrent PRs and one
+after required CI passes on an up-to-date branch. Release-age checks finish
+before the PR is opened, and GitHub enforces native auto-merge gates. Two concurrent PRs and one
 new PR per hour bound CI demand. Actions remain pinned by SHA. Major updates
 require dashboard approval and manual review; digest-only updates are manual
 because a moving major tag does not identify a semantic patch/minor release.

@@ -35,7 +35,7 @@ def main():
             if len(data) > 2 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != expected:
                 raise SystemExit(f"Unverified peer input: {name}")
             (root / pathlib.Path(name).name).write_bytes(data)
-        result = subprocess.run(["zig", "build", "parser-bench", f"-Dparser-peer={root / 'gateway.zig'}", "-j2"], capture_output=True, text=True, timeout=600)
+        result = subprocess.run(["zig", "build", "parser-bench", "-Doptimize=fast", f"-Dparser-peer={root / 'gateway.zig'}", "-j2"], capture_output=True, text=True, timeout=600)
         print(result.stdout, end="")
         print(result.stderr, end="")
         result.check_returncode()
