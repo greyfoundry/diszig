@@ -240,8 +240,8 @@ pub fn updateEventWebhook(client: *diszig.rest.Client, allocator: std.mem.Alloca
 
 `.disabled` sends 1 and `.enabled` sends 2. Status 3 (`disabled_by_discord`)
 is response-only; inbound decoding continues to accept it. See the
-[applications reference](/rest/applications) for the enum migration and raw
+[applications reference](/diszig/rest/applications) for the enum migration and raw
 request restrictions.
 
-Next: [Gateway transport](/gateway) or [Builders](/builders). The compiled
+Next: [Gateway transport](/diszig/gateway) or [Builders](/diszig/builders). The compiled
 versions of these snippets are in `examples/docs_rest.zig`.

@@ -26,9 +26,9 @@ These routes create and manage webhooks, work with messages a webhook posted, an
 - The token is an opaque path segment, not a header. Keep it out of logs, diagnostics, and cached route templates.
 - Bot-authenticated create, update, and delete accept an optional audit-log reason.
 - The GitHub and Slack execution routes accept `wait` and `thread_id`.
-- Generic `POST /webhooks/{}/{}` execution and interaction callbacks are covered on the [Interactions page](/rest/interactions).
+- Generic `POST /webhooks/{}/{}` execution and interaction callbacks are covered on the [Interactions page](/diszig/rest/interactions).
 
-See the [REST guide](/guides/rest) for request and retry behavior. Discord reference: [Webhooks](https://discord.com/developers/docs/resources/webhook).
+See the [REST guide](/diszig/guides/rest) for request and retry behavior. Discord reference: [Webhooks](https://discord.com/developers/docs/resources/webhook).
 
 ## Mention defaults
 

@@ -7,48 +7,48 @@ Each page below lists the documented v10 operations for one resource family. All
 wrappers use the shared REST scheduler and return a raw `Response`; decode it
 with `rest.typed` or read the body directly.
 
-Start with the [REST guide](/guides/rest) for authentication, retries, errors,
+Start with the [REST guide](/diszig/guides/rest) for authentication, retries, errors,
 uploads and pagination.
 
 ## Endpoint families
 
 | Family | Page |
 | --- | --- |
-| Applications and application commands | [Applications](/rest/applications) |
-| Audit logs | [Audit logs](/rest/audit) |
-| AutoModeration | [AutoModeration](/rest/automod) |
-| Bans | [Bans](/rest/bans) |
-| Channels | [Channels](/rest/channels) |
-| Application commands | [Commands](/rest/commands) |
-| Discovery | [Discovery](/rest/discovery) |
-| Emoji | [Emoji](/rest/emoji) |
-| Entitlements | [Entitlements](/rest/entitlements) |
-| Guilds | [Guilds](/rest/guilds) |
-| Identities | [Identities](/rest/identities) |
-| Interactions | [Interactions](/rest/interactions) |
-| Invites | [Invites](/rest/invites) |
-| Lobbies | [Lobbies](/rest/lobbies) |
-| Members | [Members](/rest/members) |
-| Messages | [Messages](/rest/messages) |
-| OAuth2 | [OAuth2](/rest/oauth) |
-| Partner SDK | [Partner SDK](/rest/partner) |
-| Permissions | [Permissions](/rest/permissions) |
-| Pins | [Pins](/rest/pins) |
-| Polls | [Polls](/rest/polls) |
-| Reactions | [Reactions](/rest/reactions) |
-| Role connections | [Role connections](/rest/role-connections) |
-| Roles | [Roles](/rest/roles) |
-| Scheduled events | [Scheduled events](/rest/scheduled) |
-| SKUs | [SKUs](/rest/skus) |
-| Soundboard | [Soundboard](/rest/soundboard) |
-| Stages | [Stages](/rest/stages) |
-| Stickers | [Stickers](/rest/stickers) |
-| Subscriptions | [Subscriptions](/rest/subscriptions) |
-| Templates | [Templates](/rest/templates) |
-| Threads | [Threads](/rest/threads) |
-| Users | [Users](/rest/users) |
-| Voice | [Voice state](/rest/voice) |
-| Webhooks | [Webhooks](/rest/webhooks) |
+| Applications and application commands | [Applications](/diszig/rest/applications) |
+| Audit logs | [Audit logs](/diszig/rest/audit) |
+| AutoModeration | [AutoModeration](/diszig/rest/automod) |
+| Bans | [Bans](/diszig/rest/bans) |
+| Channels | [Channels](/diszig/rest/channels) |
+| Application commands | [Commands](/diszig/rest/commands) |
+| Discovery | [Discovery](/diszig/rest/discovery) |
+| Emoji | [Emoji](/diszig/rest/emoji) |
+| Entitlements | [Entitlements](/diszig/rest/entitlements) |
+| Guilds | [Guilds](/diszig/rest/guilds) |
+| Identities | [Identities](/diszig/rest/identities) |
+| Interactions | [Interactions](/diszig/rest/interactions) |
+| Invites | [Invites](/diszig/rest/invites) |
+| Lobbies | [Lobbies](/diszig/rest/lobbies) |
+| Members | [Members](/diszig/rest/members) |
+| Messages | [Messages](/diszig/rest/messages) |
+| OAuth2 | [OAuth2](/diszig/rest/oauth) |
+| Partner SDK | [Partner SDK](/diszig/rest/partner) |
+| Permissions | [Permissions](/diszig/rest/permissions) |
+| Pins | [Pins](/diszig/rest/pins) |
+| Polls | [Polls](/diszig/rest/polls) |
+| Reactions | [Reactions](/diszig/rest/reactions) |
+| Role connections | [Role connections](/diszig/rest/role-connections) |
+| Roles | [Roles](/diszig/rest/roles) |
+| Scheduled events | [Scheduled events](/diszig/rest/scheduled) |
+| SKUs | [SKUs](/diszig/rest/skus) |
+| Soundboard | [Soundboard](/diszig/rest/soundboard) |
+| Stages | [Stages](/diszig/rest/stages) |
+| Stickers | [Stickers](/diszig/rest/stickers) |
+| Subscriptions | [Subscriptions](/diszig/rest/subscriptions) |
+| Templates | [Templates](/diszig/rest/templates) |
+| Threads | [Threads](/diszig/rest/threads) |
+| Users | [Users](/diszig/rest/users) |
+| Voice | [Voice state](/diszig/rest/voice) |
+| Webhooks | [Webhooks](/diszig/rest/webhooks) |
 
 ## Response handling
 
@@ -79,7 +79,7 @@ defer user.deinit();
 
 Fetch/mutation helpers, cache, permissions, collectors, pagination, transcripts,
 snapshots, apply, giveaways and queue/player state live in
-[Client facade](/client). Client methods are convenience wrappers; the REST
+[Client facade](/diszig/client). Client methods are convenience wrappers; the REST
 endpoint pages remain the route-level reference.
 
 ## Not every response is typed
@@ -90,6 +90,6 @@ additive Discord changes do not break parsing.
 
 ## Related
 
-- [REST guide](/guides/rest)
-- [API overview](/api)
-- [Coverage and verification](/coverage)
+- [REST guide](/diszig/guides/rest)
+- [API overview](/diszig/api)
+- [Coverage and verification](/diszig/coverage)

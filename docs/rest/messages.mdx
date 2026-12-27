@@ -19,8 +19,8 @@ These routes cover channel messages and guild message search. They use the clien
 ## Notes
 
 - The message list accepts `around`, `before`, `after`, and `limit`. Discord returns newest-first pages, so use the oldest returned id as the next `before` cursor.
-- `POST /channels/{}/messages` takes a caller-supplied body and content type. For file uploads, use the upload helpers described in the [REST guide](/guides/rest) instead of hand-building multipart bodies.
+- `POST /channels/{}/messages` takes a caller-supplied body and content type. For file uploads, use the upload helpers described in the [REST guide](/diszig/guides/rest) instead of hand-building multipart bodies.
 - Bulk delete sends the message ids in the request body.
 - Message search requires `content` and accepts filters such as `channel_id`, `author_id`, `mentions`, `has`, `pinned`, `before`, `after`, `around`, and `limit`.
 
-See the [REST guide](/guides/rest) for retry behavior and response ownership.
+See the [REST guide](/diszig/guides/rest) for retry behavior and response ownership.

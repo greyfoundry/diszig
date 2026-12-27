@@ -15,7 +15,7 @@ heartbeat or builder logic.
 - `run` starts a bounded dispatch worker and pumps until close, `stop` or a
   reconnect decision.
 - `runManaged` adds bounded reconnect and Resume after initialization. See
-  [Gateway recovery](/gateway#recovery-policy) for budgets, coordination and
+  [Gateway recovery](/diszig/gateway#recovery-policy) for budgets, coordination and
   cancellation behavior.
 - `deinit` stops and joins owned work; call it once after all users stop.
 
@@ -31,7 +31,7 @@ pub fn initClient(init: std.process.Init, token: []const u8) !void {
 }
 ```
 
-For a complete listener example, see [First bot](/guides/first-bot).
+For a complete listener example, see [First bot](/diszig/guides/first-bot).
 
 ## Fetch and mutation helpers
 
