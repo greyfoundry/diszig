@@ -8,12 +8,9 @@ updates:
       day: monday
       time: '04:45'
       timezone: Europe/London
-    open-pull-requests-limit: 10
-    # Renovate owns routine version PRs. Dependabot continues security PRs
-    # (these are not disabled by a version-update ignore rule).
-    ignore:
-      - dependency-name: '*'
-        update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+    # Zero disables routine version PRs only. Security PRs have GitHub's
+    # separate limit of ten; Renovate owns routine version updates.
+    open-pull-requests-limit: 0
     commit-message:
       prefix: ci
       include: scope
@@ -21,7 +18,3 @@ updates:
       actions-security:
         applies-to: security-updates
         patterns: ['*']
-      actions-minor-patch:
-        applies-to: version-updates
-        patterns: ['*']
-        update-types: [minor, patch]
