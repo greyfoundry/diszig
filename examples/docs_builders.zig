@@ -27,6 +27,7 @@ pub fn buildMessage() !void {
 pub fn main() void {
     std.mem.doNotOptimizeAway(&buildMessage);
     std.mem.doNotOptimizeAway(&buildComponents);
+    std.mem.doNotOptimizeAway(&buildWebsitePreview);
     std.debug.print("builder example compiles\n", .{});
 }
 
@@ -57,4 +58,18 @@ pub fn buildComponents() !void {
     };
     writer = std.Io.Writer.fixed(&buffer);
     try modal.writeJson(&writer);
+}
+
+pub fn buildWebsitePreview() !void {
+    const preview = diszig.builders.ComponentEmbed{ .component = .{ .components = &.{
+        .{ .text = .{ .content = "# Release notes" } },
+        .{ .action_row = .{ .buttons = &.{.{
+            .style = .link,
+            .label = "Documentation",
+            .url = "https://github.com/greyfoundry/diszig",
+        }} } },
+    } } };
+    var buffer: [3000]u8 = undefined;
+    var writer = std.Io.Writer.fixed(&buffer);
+    try preview.writeJson(&writer);
 }

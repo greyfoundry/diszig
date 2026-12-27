@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-27
+
+- Include and validate PKCE verifiers for confidential and public OAuth2 code
+  exchanges; reject restricted scope combinations and omit verifiers on refresh.
+- Decode successful webhook message responses even when `wait=false`, while
+  retaining 204 handling and non-idempotent transport protections.
+- Document contextual webhook mention defaults and verify explicit suppression
+  through message creation, edits and Components V2 serialization.
+- Add opt-in animated WebP/AVIF CDN options and avatar-decoration URLs without
+  changing existing helper output.
+- Add bounded website component-embed JSON using the existing component builders.
+- Enrich member/user caches from voice states without erasing fuller cache data.
+- Pin current official protocol references, compare discord.js 14.29.0 against
+  the unchanged 14.28.0 baseline, and refresh unsupported compiler advisory CI.
+- Add hosted Gateway parsing comparison and grouped non-major Renovate updates
+  gated by required CI. Major upgrades and native/compiler pins remain manual.
+
 ## 0.1.0 - 2026-12-20
 
 First stable source release. Zig 0.17.1 and Discord REST/Gateway v10 remain the

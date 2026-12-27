@@ -3,6 +3,23 @@ title: 'Migrations'
 description: 'Upgrade the Zig compiler, move from discord.js or upgrade Diszig.'
 ---
 
+## 0.1.1
+
+PKCE verifiers must now satisfy the documented 43-128 character unreserved
+ASCII format. Prefer `AuthorizationCodeExchange.code_verifier`; the legacy
+public-client field is still accepted, but conflicting values are errors.
+Refresh bodies omit that field. PKCE authorization URLs reject
+`role_connections.write` and non-code response types.
+
+`Client.executeWebhook` can now return a message for `wait=false` when Discord
+returns one. Deinitialize every returned message. HTTP 204 still returns null;
+invalid successful message bodies now surface decoding errors rather than
+being discarded. Transport retry policy is unchanged.
+
+CDN `WithOptions` helpers and `ComponentEmbed` are additive. Existing CDN calls
+produce unchanged URLs. Voice-only members enter caches as partial records;
+they never make an incomplete record satisfy a complete-cache fetch.
+
 ## Compiler upgrades
 
 Diszig is tested with Zig **0.17.1**. A newer compiler is a migration candidate,
